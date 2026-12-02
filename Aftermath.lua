@@ -139,10 +139,25 @@ end
 
 local st={noInfect=false,autoAction=false,infLight=false,fullbright=false,softSprint=false,espAll=false}
 
--- === ВКЛАДКА 1: БЕЗОПАСНЫЕ ФУНКЦИИ (0% РИСКА КИКА) ===
+pcall(function()
+	if hookmetamethod and getnamecallmethod then
+		local oldNamecall
+		oldNamecall=hookmetamethod(game,"__namecall",function(self,...)
+			local method=getnamecallmethod()
+			if st.noInfect and (method=="FireServer" or method=="Fire") then
+				local n=tostring(self.Name)
+				if n=="GameEnd_NotGood" or n=="InfectionDeath" then
+					return nil
+				end
+			end
+			return oldNamecall(self,...)
+		end)
+	end
+end)
+
 cat(pgs[1],"☣️ ЗАЩИТА И ИНСТРУМЕНТЫ")
 local bGrabHammer=btn(pgs[1],"Взять Молоток с пола (Дистанционно)",true)
-local bNoInf=btn(pgs[1],"Отключить зоны заражения (InfectedParts): OFF",false)
+local bNoInf=btn(pgs[1],"Анти-Инфекция (Сброс + Свет ламп): OFF",false)
 local bAutoAct=btn(pgs[1],"Авто-починка / Доски / Вентиль вблизи: OFF",false)
 local bLight=btn(pgs[1],"Бесконечный фонарик (Без разряда): OFF",false)
 local bBright=btn(pgs[1],"Яркий свет (Fullbright): OFF",false)
@@ -165,18 +180,7 @@ end)
 
 bNoInf.MouseButton1Click:Connect(function()
 	st.noInfect=not st.noInfect
-	tog(bNoInf,st.noInfect,"Отключить зоны заражения")
-	local ip=RS:FindFirstChild("InfectedParts")
-	if ip then
-		for _,p in ipairs(ip:GetDescendants()) do
-			if p:IsA("BasePart") then p.CanTouch=not st.noInfect end
-		end
-	end
-	for _,v in ipairs(workspace:GetDescendants()) do
-		if v:IsA("BasePart") and string.find(v.Name,"Lamp_") then
-			v.CanTouch=not st.noInfect
-		end
-	end
+	tog(bNoInf,st.noInfect,"Анти-Инфекция (Сброс + Лампы)")
 end)
 
 bAutoAct.MouseButton1Click:Connect(function() st.autoAction=not st.autoAction tog(bAutoAct,st.autoAction,"Авто-действие вблизи") end)
@@ -268,18 +272,26 @@ local function autoEquip(toolName)
 	return nil
 end
 
--- === БЕЗОПАСНЫЙ РАБОЧИЙ ЦИКЛ ===
+-- === МГНОВЕННЫЙ КАДРОВЫЙ ЦИКЛ ДЛЯ БЛОКИРОВКИ ИНФЕКЦИИ ===
+Run.RenderStepped:Connect(function()
+	if st.noInfect then
+		local inf=LP:FindFirstChild("Infected")
+		if inf and inf.Value>0 then inf.Value=0 end
+
+		for _,fx in ipairs(Lighting:GetChildren()) do
+			if fx:IsA("ColorCorrectionEffect") or fx:IsA("BlurEffect") then
+				fx.Enabled=false
+			end
+		end
+	end
+end)
+
+-- === ОСНОВНОЙ РАБОЧИЙ ЦИКЛ ===
 local tickT=0
 Run.Heartbeat:Connect(function(dt)
 	local c=LP.Character
 	local r=c and c:FindFirstChild("HumanoidRootPart")
 	if not r then return end
-
-	if st.noInfect then
-		for _,fx in ipairs(Lighting:GetChildren()) do
-			if fx:IsA("ColorCorrectionEffect") then fx.Enabled=false end
-		end
-	end
 
 	if st.softSprint then
 		local spr=LP:FindFirstChild("Sprint")
@@ -311,6 +323,14 @@ Run.Heartbeat:Connect(function(dt)
 
 		local g=workspace:FindFirstChild("Game")
 		if g then
+			if st.noInfect then
+				for _,obj in ipairs(g:GetChildren()) do
+					if string.find(obj.Name,"Lamp") and obj:FindFirstChild("IsOn") then
+						obj.IsOn.Value=true
+					end
+				end
+			end
+
 			local gen=g:FindFirstChild("Generator")
 			local genOn=gen and gen:FindFirstChild("IsOn")
 			if genOn then
@@ -337,7 +357,6 @@ Run.Heartbeat:Connect(function(dt)
 				lblGrid.TextColor3=pgBroken.Value and Color3.fromRGB(255,80,80) or Color3.fromRGB(120,255,120)
 			end
 
-			-- Авто-выбор нужного инструмента и авто-действие вблизи (без телепортов и киков)
 			if st.autoAction then
 				local genPart=gen and gen:FindFirstChild("GenFixPart")
 				if genPart and (genPart.Position-r.Position).Magnitude<=10 then
