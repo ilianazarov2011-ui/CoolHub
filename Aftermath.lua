@@ -1,25 +1,14 @@
-local P,CG,Run,Lighting,TS=game:GetService("Players"),game:GetService("CoreGui"),game:GetService("RunService"),game:GetService("Lighting"),game:GetService("TweenService")
+local P,CG,RS,Run,Lighting=game:GetService("Players"),game:GetService("CoreGui"),game:GetService("ReplicatedStorage"),game:GetService("RunService"),game:GetService("Lighting")
 local LP=P.LocalPlayer
 
 if CG:FindFirstChild("CoolHub_AM") then CG.CoolHub_AM:Destroy() end
-
-local function clearKickBarriers()
-	local kb=workspace:FindFirstChild("KickBarriers")
-	if kb then
-		for _,v in ipairs(kb:GetDescendants()) do
-			if v:IsA("TouchTransmitter") then pcall(function() v:Destroy() end) end
-		end
-		pcall(function() kb:Destroy() end)
-	end
-end
-clearKickBarriers()
 
 local SG=Instance.new("ScreenGui",CG)
 SG.Name="CoolHub_AM"
 
 local M=Instance.new("Frame",SG)
-M.Size=UDim2.new(0,280,0,340)
-M.Position=UDim2.new(0.5,-140,0.16,0)
+M.Size=UDim2.new(0,285,0,340)
+M.Position=UDim2.new(0.5,-142,0.16,0)
 M.BackgroundColor3=Color3.fromRGB(12,12,12)
 M.Active=true
 M.Draggable=true
@@ -68,7 +57,7 @@ local min=false
 MB.MouseButton1Click:Connect(function()
 	min=not min
 	B.Visible=not min
-	M.Size=min and UDim2.new(0,280,0,34) or UDim2.new(0,280,0,340)
+	M.Size=min and UDim2.new(0,285,0,34) or UDim2.new(0,285,0,340)
 	MB.Text=min and "+" or "—"
 end)
 
@@ -81,7 +70,7 @@ local function switchTab(idx)
 	end
 end
 
-for i,n in ipairs({"Убежище","Свет и Статус"}) do
+for i,n in ipairs({"Защита и Читы","Монитор Игры"}) do
 	local tb=Instance.new("TextButton",B)
 	tb.Size=UDim2.new(0.46,0,0,26)
 	tb.Position=UDim2.new(0.03+(i-1)*0.48,0,0,6)
@@ -148,24 +137,17 @@ local function tog(b,s,t)
 	b.TextColor3=s and Color3.fromRGB(10,10,10) or Color3.fromRGB(240,240,240)
 end
 
-local st={autoAction=false,fullbright=false,cleanScreen=false,softSprint=false,espObjects=false}
+local st={noInfect=false,autoAction=false,infLight=false,fullbright=false,softSprint=false,espAll=false}
 
--- === ВКЛАДКА 1: УБЕЖИЩЕ И БЫСТРЫЙ ПРОЛЁТ (СКОРОСТЬ 70) ===
-cat(pgs[1],"🔨 ДЕЙСТВИЯ И ПРОЛЁТ (СКОРОСТЬ 70)")
+-- === ВКЛАДКА 1: БЕЗОПАСНЫЕ ФУНКЦИИ (0% РИСКА КИКА) ===
+cat(pgs[1],"☣️ ЗАЩИТА И ИНСТРУМЕНТЫ")
 local bGrabHammer=btn(pgs[1],"Взять Молоток с пола (Дистанционно)",true)
+local bNoInf=btn(pgs[1],"Отключить зоны заражения (InfectedParts): OFF",false)
 local bAutoAct=btn(pgs[1],"Авто-починка / Доски / Вентиль вблизи: OFF",false)
-local bFlyGen=btn(pgs[1],"Подлететь и починить Генератор (Ключ)",false)
-local bFlyDoor=btn(pgs[1],"Подлететь и заколотить Дверь (Молоток)",false)
-local bFlyValve=btn(pgs[1],"Подлететь и покрутить Вентиль (Вода)",false)
-local bFlyGrid=btn(pgs[1],"Подлететь к Щитку (Powergrid)",false)
-local bDelKB=btn(pgs[1],"Удалить KickBarriers (Анти-кик стенок)",false)
-
-bDelKB.MouseButton1Click:Connect(function()
-	clearKickBarriers()
-	bDelKB.Text="KickBarriers удалены!"
-	task.wait(1.5)
-	bDelKB.Text="Удалить KickBarriers (Анти-кик стенок)"
-end)
+local bLight=btn(pgs[1],"Бесконечный фонарик (Без разряда): OFF",false)
+local bBright=btn(pgs[1],"Яркий свет (Fullbright): OFF",false)
+local bSprint=btn(pgs[1],"Мягкий спринт (Без кика скорости): OFF",false)
+local bEsp=btn(pgs[1],"Подсветить все точки (Рамки + Метки): OFF",false)
 
 bGrabHammer.MouseButton1Click:Connect(function()
 	local g=workspace:FindFirstChild("Game")
@@ -175,124 +157,42 @@ bGrabHammer.MouseButton1Click:Connect(function()
 		pcall(function() fireclickdetector(cd) end)
 		bGrabHammer.Text="Молоток подобран!"
 	else
-		bGrabHammer.Text="Молоток уже взят"
+		bGrabHammer.Text="Молоток уже в инвентаре"
 	end
 	task.wait(1.5)
 	bGrabHammer.Text="Взять Молоток с пола (Дистанционно)"
 end)
 
-bAutoAct.MouseButton1Click:Connect(function()
-	st.autoAction=not st.autoAction
-	tog(bAutoAct,st.autoAction,"Авто-действие вблизи")
-end)
-
-local function equipTool(name)
-	local c=LP.Character
-	local h=c and c:FindFirstChildOfClass("Humanoid")
-	local bp=LP:FindFirstChild("Backpack")
-	if not c or not h then return nil end
-	local inHand=c:FindFirstChild(name)
-	if inHand and inHand:IsA("Tool") then return inHand end
-	local tl=bp and bp:FindFirstChild(name)
-	if tl and tl:IsA("Tool") then h:EquipTool(tl) task.wait(0.08) return tl end
-	return nil
-end
-
-local flyBusy=false
-local function flyAndFix(targetObj,toolName)
-	if flyBusy then return end
-	clearKickBarriers()
-	local tool=toolName and equipTool(toolName)
-
-	local c=LP.Character
-	local r=c and c:FindFirstChild("HumanoidRootPart")
-	local h=c and c:FindFirstChildOfClass("Humanoid")
-	if not r or not h or not targetObj then return end
-
-	local posPart=targetObj:IsA("BasePart") and targetObj or (targetObj:IsA("Model") and (targetObj.PrimaryPart or targetObj:FindFirstChildWhichIsA("BasePart")))
-	if not posPart then return end
-
-	flyBusy=true
-	-- Удерживаем персонажа в воздухе, чтобы он не упал в пустоту за стенами
-	local bv=Instance.new("BodyVelocity",r)
-	bv.Velocity=Vector3.zero
-	bv.MaxForce=Vector3.new(9e9,9e9,9e9)
-
-	local bg=Instance.new("BodyGyro",r)
-	bg.P=9e4
-	bg.MaxTorque=Vector3.new(9e9,9e9,9e9)
-	bg.CFrame=r.CFrame
-
-	local destPos=Vector3.new(posPart.Position.X,posPart.Position.Y+1.5,posPart.Position.Z)
-	local dist=(destPos-r.Position).Magnitude
-	local duration=math.clamp(dist/70,0.12,2.0)
-
-	local noclipConn=Run.Stepped:Connect(function()
-		if c then
-			for _,v in ipairs(c:GetDescendants()) do
-				if v:IsA("BasePart") then v.CanCollide=false end
-			end
+bNoInf.MouseButton1Click:Connect(function()
+	st.noInfect=not st.noInfect
+	tog(bNoInf,st.noInfect,"Отключить зоны заражения")
+	local ip=RS:FindFirstChild("InfectedParts")
+	if ip then
+		for _,p in ipairs(ip:GetDescendants()) do
+			if p:IsA("BasePart") then p.CanTouch=not st.noInfect end
 		end
-	end)
-
-	local tw=TS:Create(r,TweenInfo.new(duration,Enum.EasingStyle.Linear),{CFrame=CFrame.new(destPos)})
-	tw:Play()
-	tw.Completed:Wait()
-
-	-- Сразу после подлёта чиним / заколачиваем / крутим вентиль
-	for i=1,3 do
-		if tool then pcall(function() tool:Activate() end) end
-		for _,v in ipairs(targetObj:GetDescendants()) do
-			if v:IsA("ClickDetector") then pcall(function() fireclickdetector(v) end) end
-		end
-		if targetObj:FindFirstChildOfClass("ClickDetector") then
-			pcall(function() fireclickdetector(targetObj:FindFirstChildOfClass("ClickDetector")) end)
-		end
-		task.wait(0.12)
 	end
-
-	noclipConn:Disconnect()
-	bv:Destroy()
-	bg:Destroy()
-	r.AssemblyLinearVelocity=Vector3.zero
-	for _,v in ipairs(c:GetDescendants()) do
-		if v:IsA("BasePart") then v.CanCollide=true end
+	for _,v in ipairs(workspace:GetDescendants()) do
+		if v:IsA("BasePart") and string.find(v.Name,"Lamp_") then
+			v.CanTouch=not st.noInfect
+		end
 	end
-	flyBusy=false
-end
-
-bFlyGen.MouseButton1Click:Connect(function()
-	local g=workspace:FindFirstChild("Game")
-	task.spawn(function() flyAndFix(g and g:FindFirstChild("Generator") and g.Generator:FindFirstChild("GenFixPart"),"Wrench") end)
 end)
 
-bFlyDoor.MouseButton1Click:Connect(function()
-	local g=workspace:FindFirstChild("Game")
-	task.spawn(function() flyAndFix(g and g:FindFirstChild("NoMovingBack") and g.NoMovingBack:FindFirstChild("FixDoorPart"),"Hammer") end)
-end)
+bAutoAct.MouseButton1Click:Connect(function() st.autoAction=not st.autoAction tog(bAutoAct,st.autoAction,"Авто-действие вблизи") end)
 
-bFlyValve.MouseButton1Click:Connect(function()
-	local g=workspace:FindFirstChild("Game")
-	task.spawn(function() flyAndFix(g and g:FindFirstChild("Valve") and g.Valve:FindFirstChild("Valve"),nil) end)
+bLight.MouseButton1Click:Connect(function()
+	st.infLight=not st.infLight
+	tog(bLight,st.infLight,"Бесконечный фонарик")
+	local c=LP.Character
+	local fl=c and c:FindFirstChild("Flashlight")
+	local cfg=fl and fl:FindFirstChild("Settings")
+	if cfg then
+		if cfg:FindFirstChild("DrainSpeed") then cfg.DrainSpeed.Value=st.infLight and 0 or 2 end
+		if cfg:FindFirstChild("RechargeCooldown") then cfg.RechargeCooldown.Value=st.infLight and 0 or 3 end
+		if cfg:FindFirstChild("ChargeSpeed") then cfg.ChargeSpeed.Value=st.infLight and 50 or 1 end
+	end
 end)
-
-bFlyGrid.MouseButton1Click:Connect(function()
-	local g=workspace:FindFirstChild("Game")
-	local pg=g and g:FindFirstChild("Powergrid") and g.Powergrid:FindFirstChild("Powergrid_Base")
-	task.spawn(function() flyAndFix(pg,nil) end)
-end)
--- === ВКЛАДКА 2: СВЕТ И МОНИТОР УБЕЖИЩА ===
-cat(pgs[2],"💡 СВЕТ И ПОМОЩЬ")
-local bBright=btn(pgs[2],"Яркий свет (Fullbright): OFF",true)
-local bClean=btn(pgs[2],"Убрать затемнение от инфекции: OFF",false)
-local bSprint=btn(pgs[2],"Мягкий бег (Поддержка Sprint): OFF",false)
-local bEsp=btn(pgs[2],"Подсветить все объекты (Рамки + Метки): OFF",false)
-
-cat(pgs[2],"📊 СТАТУС УБЕЖИЩА (LIVE)")
-local lblGen=btn(pgs[2],"Генератор: Проверка...",false)
-local lblDoor=btn(pgs[2],"Доски на двери: Проверка...",false)
-local lblGrid=btn(pgs[2],"Электрощиток: Проверка...",false)
-local lblPipes=btn(pgs[2],"Трубы и вода: Проверка...",false)
 
 local oldAmb,oldOut,oldBright=Lighting.Ambient,Lighting.OutdoorAmbient,Lighting.Brightness
 bBright.MouseButton1Click:Connect(function()
@@ -304,13 +204,11 @@ bBright.MouseButton1Click:Connect(function()
 	end
 end)
 
-bClean.MouseButton1Click:Connect(function() st.cleanScreen=not st.cleanScreen tog(bClean,st.cleanScreen,"Убрать затемнение от инфекции") end)
-bSprint.MouseButton1Click:Connect(function() st.softSprint=not st.softSprint tog(bSprint,st.softSprint,"Мягкий бег (Поддержка Sprint)") end)
-
+bSprint.MouseButton1Click:Connect(function() st.softSprint=not st.softSprint tog(bSprint,st.softSprint,"Мягкий спринт") end)
 local function addMarker(obj,labelText,col)
 	if not obj then return end
 	local part=obj:IsA("BasePart") and obj or (obj:IsA("Model") and (obj.PrimaryPart or obj:FindFirstChildWhichIsA("BasePart",true))) or obj:FindFirstChildWhichIsA("BasePart",true)
-	if not part then return end
+	if not part or part:FindFirstChild("AM_SafeMark") then return end
 
 	local box=Instance.new("SelectionBox",part)
 	box.Name="AM_SafeMark"
@@ -321,7 +219,7 @@ local function addMarker(obj,labelText,col)
 	local bg=Instance.new("BillboardGui",part)
 	bg.Name="AM_SafeMark"
 	bg.Adornee=part
-	bg.Size=UDim2.new(0,110,0,26)
+	bg.Size=UDim2.new(0,120,0,26)
 	bg.AlwaysOnTop=true
 
 	local tx=Instance.new("TextLabel",bg)
@@ -335,29 +233,49 @@ local function addMarker(obj,labelText,col)
 end
 
 bEsp.MouseButton1Click:Connect(function()
-	st.espObjects=not st.espObjects tog(bEsp,st.espObjects,"Подсветить все объекты")
+	st.espAll=not st.espAll tog(bEsp,st.espAll,"Подсветить все точки")
 	local g=workspace:FindFirstChild("Game")
 	if not g then return end
 	for _,v in ipairs(g:GetDescendants()) do
 		if v.Name=="AM_SafeMark" then v:Destroy() end
 	end
-	if st.espObjects then
+	if st.espAll then
 		addMarker(g:FindFirstChild("Generator") and g.Generator:FindFirstChild("GenFixPart") or g:FindFirstChild("Generator"),"⚡ ГЕНЕРАТОР",Color3.fromRGB(255,225,50))
 		addMarker(g:FindFirstChild("NoMovingBack") and g.NoMovingBack:FindFirstChild("FixDoorPart") or g:FindFirstChild("NoMovingBack"),"🚪 ДВЕРЬ (ДОСКИ)",Color3.fromRGB(255,140,40))
 		addMarker(g:FindFirstChild("Valve") and g.Valve:FindFirstChild("Valve") or g:FindFirstChild("Valve"),"💧 ВЕНТИЛЬ (ВОДА)",Color3.fromRGB(80,200,255))
-		addMarker(g:FindFirstChild("Powergrid") and g.Powergrid:FindFirstChild("Powergrid_Base") or g:FindFirstChild("Powergrid"),"🔌 ЩИТОК",Color3.fromRGB(180,120,255))
+		addMarker(g:FindFirstChild("Powergrid") and g.Powergrid:FindFirstChild("Powergrid_Base") and g.Powergrid.Powergrid_Base:FindFirstChild("FixGridPart"),"🔌 ЩИТОК",Color3.fromRGB(180,120,255))
 		addMarker(g:FindFirstChild("Hammer"),"🔨 МОЛОТОК",Color3.fromRGB(100,255,120))
 	end
 end)
 
--- === РАБОЧИЙ ЦИКЛ ===
+-- === ВКЛАДКА 2: ЖИВОЙ МОНИТОР УБЕЖИЩА ===
+cat(pgs[2],"📊 ВРЕМЯ, ВОДА И СОБЫТИЯ")
+local lblTime=btn(pgs[2],"Время и Вода: Проверка...",false)
+local lblEvent=btn(pgs[2],"События: Проверка...",false)
+local lblGen=btn(pgs[2],"Генератор: Проверка...",false)
+local lblDoor=btn(pgs[2],"Доски на двери: Проверка...",false)
+local lblGrid=btn(pgs[2],"Электрощиток: Проверка...",false)
+
+local function autoEquip(toolName)
+	local c=LP.Character
+	local h=c and c:FindFirstChildOfClass("Humanoid")
+	local bp=LP:FindFirstChild("Backpack")
+	if not c or not h then return nil end
+	local inHand=c:FindFirstChild(toolName)
+	if inHand and inHand:IsA("Tool") then return inHand end
+	local tl=bp and bp:FindFirstChild(toolName)
+	if tl and tl:IsA("Tool") then h:EquipTool(tl) return tl end
+	return nil
+end
+
+-- === БЕЗОПАСНЫЙ РАБОЧИЙ ЦИКЛ ===
 local tickT=0
 Run.Heartbeat:Connect(function(dt)
 	local c=LP.Character
 	local r=c and c:FindFirstChild("HumanoidRootPart")
 	if not r then return end
 
-	if st.cleanScreen then
+	if st.noInfect then
 		for _,fx in ipairs(Lighting:GetChildren()) do
 			if fx:IsA("ColorCorrectionEffect") then fx.Enabled=false end
 		end
@@ -371,11 +289,24 @@ Run.Heartbeat:Connect(function(dt)
 	tickT=tickT+dt
 	if tickT>=0.35 then
 		tickT=0
-		clearKickBarriers()
 
 		local inf=LP:FindFirstChild("Infected")
 		if inf then
 			T.Text=string.format("AFTERMATH // ИНФЕКЦИЯ: %d%%",math.floor(inf.Value))
+		end
+
+		local cfg=RS:FindFirstChild("GameConfig")
+		if cfg then
+			local gt=cfg:FindFirstChild("GameTime") and cfg.GameTime.Value or 0
+			local wl=cfg:FindFirstChild("WaterLevel") and cfg.WaterLevel.Value or 0
+			lblTime.Text=string.format("Время: %d сек | Вода: %d%%",math.floor(gt),math.floor(wl))
+
+			local evs={}
+			if cfg:FindFirstChild("BlackoutActive") and cfg.BlackoutActive.Value then table.insert(evs,"БЛЭКАУТ") end
+			if cfg:FindFirstChild("FlickerEvent") and cfg.FlickerEvent.Value then table.insert(evs,"МИГАНИЕ") end
+			if cfg:FindFirstChild("FogEvent") and cfg.FogEvent.Value then table.insert(evs,"ТУМАН") end
+			lblEvent.Text=(#evs>0) and ("⚠️ "..table.concat(evs,", ")) or "События: Спокойно"
+			lblEvent.TextColor3=(#evs>0) and Color3.fromRGB(255,90,90) or Color3.fromRGB(160,255,160)
 		end
 
 		local g=workspace:FindFirstChild("Game")
@@ -406,28 +337,24 @@ Run.Heartbeat:Connect(function(dt)
 				lblGrid.TextColor3=pgBroken.Value and Color3.fromRGB(255,80,80) or Color3.fromRGB(120,255,120)
 			end
 
-			local pipes=g:FindFirstChild("Pipes")
-			if pipes then
-				local brokenPipes=0
-				for _,p in ipairs(pipes:GetChildren()) do
-					local ib=p:FindFirstChild("IsBroken")
-					if ib and ib.Value==true then brokenPipes=brokenPipes+1 end
-				end
-				lblPipes.Text=(brokenPipes>0) and ("⚠️ СЛОМАНО ТРУБ: "..brokenPipes) or "Трубы: Все целы"
-				lblPipes.TextColor3=(brokenPipes>0) and Color3.fromRGB(255,80,80) or Color3.fromRGB(120,255,120)
-			end
-
+			-- Авто-выбор нужного инструмента и авто-действие вблизи (без телепортов и киков)
 			if st.autoAction then
-				local tl=c:FindFirstChildOfClass("Tool")
-
 				local genPart=gen and gen:FindFirstChild("GenFixPart")
 				if genPart and (genPart.Position-r.Position).Magnitude<=10 then
-					if tl and tl.Name=="Wrench" then pcall(function() tl:Activate() end) end
+					local tl=autoEquip("Wrench")
+					if tl then pcall(function() tl:Activate() end) end
 				end
 
 				local doorPart=nmb and nmb:FindFirstChild("FixDoorPart")
 				if doorPart and (doorPart.Position-r.Position).Magnitude<=10 then
-					if tl and tl.Name=="Hammer" then pcall(function() tl:Activate() end) end
+					local tl=autoEquip("Hammer")
+					if tl then pcall(function() tl:Activate() end) end
+				end
+
+				local fixGridPart=pgBase and pgBase:FindFirstChild("FixGridPart")
+				if fixGridPart and (fixGridPart.Position-r.Position).Magnitude<=10 then
+					local tl=autoEquip("Wrench")
+					if tl then pcall(function() tl:Activate() end) end
 				end
 
 				local valvePart=g:FindFirstChild("Valve") and g.Valve:FindFirstChild("Valve")
