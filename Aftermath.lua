@@ -7,8 +7,8 @@ local SG=Instance.new("ScreenGui",CG)
 SG.Name="CoolHub_AM"
 
 local M=Instance.new("Frame",SG)
-M.Size=UDim2.new(0,275,0,330)
-M.Position=UDim2.new(0.5,-137,0.17,0)
+M.Size=UDim2.new(0,280,0,340)
+M.Position=UDim2.new(0.5,-140,0.16,0)
 M.BackgroundColor3=Color3.fromRGB(12,12,12)
 M.Active=true
 M.Draggable=true
@@ -57,7 +57,7 @@ local min=false
 MB.MouseButton1Click:Connect(function()
 	min=not min
 	B.Visible=not min
-	M.Size=min and UDim2.new(0,275,0,34) or UDim2.new(0,275,0,330)
+	M.Size=min and UDim2.new(0,280,0,34) or UDim2.new(0,280,0,340)
 	MB.Text=min and "+" or "—"
 end)
 
@@ -70,7 +70,7 @@ local function switchTab(idx)
 	end
 end
 
-for i,n in ipairs({"Убежище","Ремонт и ТП","Движение"}) do
+for i,n in ipairs({"Автопилот","Защита","Движение"}) do
 	local tb=Instance.new("TextButton",B)
 	tb.Size=UDim2.new(0.305,0,0,26)
 	tb.Position=UDim2.new(0.03+(i-1)*0.318,0,0,6)
@@ -137,41 +137,131 @@ local function tog(b,s,t)
 	b.TextColor3=s and Color3.fromRGB(10,10,10) or Color3.fromRGB(240,240,240)
 end
 
-local st={espMonster=false,alarm=false,infStats=false,infLight=false,fullbright=false,autoRepair=false,spd=false,noclip=false,fly=false}
+local st={autoDoor=false,autoGen=false,autoValve=false,antiInfect=false,espMonster=false,infStats=false,infLight=false,fullbright=false,spd=false,noclip=false,fly=false}
+local busy=false
 
--- === ВКЛАДКА 1: УБЕЖИЩЕ И ЗАЩИТА ===
-cat(pgs[1],"🛡️ ВЫЖИВАНИЕ И РАДАР")
-local bEspM=btn(pgs[1],"ESP Мутанта (Workspace.Game): OFF",true)
-local bAlarm=btn(pgs[1],"Тревога при приближении монстра: OFF",false)
-local bStats=btn(pgs[1],"Бесконечные Кислород и Спринт: OFF",false)
-local bLight=btn(pgs[1],"Бесконечный заряд фонарика: OFF",false)
-local bBright=btn(pgs[1],"Яркий свет (Fullbright): OFF",false)
+-- === ВКЛАДКА 1: АВТОПИЛОТ УБЕЖИЩА ===
+cat(pgs[1],"🔨 СТАРТ И ПОЛНЫЙ АВТОМАТ")
+local bTakeHammer=btn(pgs[1],"Взять Молоток с пола (Старт игры)",true)
+local bHideGen=btn(pgs[1],"Спрятаться в генераторной + закрыть дверь",false)
+local bAutoDoor=btn(pgs[1],"Авто-доски на дверь (раз в 1 сек): OFF",false)
+local bAutoGen=btn(pgs[1],"Авто-починка генератора (15 сек): OFF",false)
+local bAutoValve=btn(pgs[1],"Авто-слив воды (крутить вентиль): OFF",false)
+
+cat(pgs[1],"⚡ РУЧНЫЕ ДЕЙСТВИЯ В 1 КЛИК")
+local bNowDoor=btn(pgs[1],"Заколотить дверь сейчас",false)
+local bNowGen=btn(pgs[1],"Починить генератор сейчас (Ключом)",false)
+local bNowValve=btn(pgs[1],"Слить воду сейчас (Вентиль)",false)
+
+local function equipByKw(keywords)
+	local c=LP.Character
+	local h=c and c:FindFirstChildOfClass("Humanoid")
+	local bp=LP:FindFirstChild("Backpack")
+	if not c or not h then return nil end
+	for _,tl in ipairs(c:GetChildren()) do
+		if tl:IsA("Tool") then
+			for _,kw in ipairs(keywords) do if string.find(string.lower(tl.Name),kw) then return tl end end
+		end
+	end
+	if bp then
+		for _,tl in ipairs(bp:GetChildren()) do
+			if tl:IsA("Tool") then
+				for _,kw in ipairs(keywords) do
+					if string.find(string.lower(tl.Name),kw) then h:EquipTool(tl) task.wait(0.08) return tl end
+				end
+			end
+		end
+	end
+	return nil
+end
+
+local evFolder=RS:FindFirstChild("Events")
+local function doTask(targetObj,toolKws,remoteName)
+	if busy then return end
+	local r=LP.Character and LP.Character:FindFirstChild("HumanoidRootPart")
+	if not r then return end
+	busy=true
+	local oldCF=r.CFrame
+	local tl=toolKws and equipByKw(toolKws)
+	if targetObj then
+		local posPart=targetObj:IsA("BasePart") and targetObj or (targetObj:IsA("Model") and (targetObj.PrimaryPart or targetObj:FindFirstChildWhichIsA("BasePart")))
+		if posPart then
+			r.CFrame=posPart.CFrame*CFrame.new(0,1.5,2.2)
+			task.wait(0.12)
+		end
+		if tl then pcall(function() tl:Activate() end) end
+		for _,v in ipairs(targetObj:GetDescendants()) do
+			if v:IsA("ClickDetector") then pcall(function() fireclickdetector(v) end)
+			elseif v:IsA("ProximityPrompt") then pcall(function() fireproximityprompt(v) end) end
+		end
+	end
+	if remoteName and evFolder and evFolder:FindFirstChild(remoteName) then
+		pcall(function() evFolder[remoteName]:FireServer() end)
+	end
+	task.wait(0.15)
+	r.CFrame=oldCF
+	busy=false
+end
+
+-- Подобрать молоток с пола в начале игры
+bTakeHammer.MouseButton1Click:Connect(function()
+	local r=LP.Character and LP.Character:FindFirstChild("HumanoidRootPart")
+	local bp=LP:FindFirstChild("Backpack")
+	if not r or not bp then return end
+	for _,obj in ipairs(workspace:GetDescendants()) do
+		local n=string.lower(obj.Name)
+		if string.find(n,"hammer") or string.find(n,"молоток") then
+			if obj:IsA("Tool") then pcall(function() obj.Parent=bp end)
+			elseif obj:IsA("ClickDetector") then pcall(function() fireclickdetector(obj) end)
+			elseif obj:IsA("ProximityPrompt") then pcall(function() fireproximityprompt(obj) end)
+			elseif obj:IsA("TouchTransmitter") and obj.Parent then pcall(function() firetouchinterest(r,obj.Parent,0) firetouchinterest(r,obj.Parent,1) end) end
+		end
+	end
+end)
+
+-- Спрятаться в комнате с генератором (для 3-5 утра и 6 утра) и закрыть дверь щитка/комнаты
+bHideGen.MouseButton1Click:Connect(function()
+	local r=LP.Character and LP.Character:FindFirstChild("HumanoidRootPart")
+	local g=workspace:FindFirstChild("Game")
+	if not r or not g then return end
+	local gen=g:FindFirstChild("Generator") or g:FindFirstChild("Powergrid")
+	if gen then
+		local p=gen:IsA("BasePart") and gen or (gen:IsA("Model") and (gen.PrimaryPart or gen:FindFirstChildWhichIsA("BasePart")))
+		if p then r.CFrame=p.CFrame*CFrame.new(0,2,2) end
+	end
+	local pgDoor=g:FindFirstChild("Powergrid") and g.Powergrid:FindFirstChild("Powergrid_Door") and g.Powergrid.Powergrid_Door:FindFirstChild("door")
+	if pgDoor and pgDoor:IsA("ClickDetector") then pcall(function() fireclickdetector(pgDoor) end) end
+end)
+
+bAutoDoor.MouseButton1Click:Connect(function() st.autoDoor=not st.autoDoor tog(bAutoDoor,st.autoDoor,"Авто-доски на дверь (1 сек)") end)
+bAutoGen.MouseButton1Click:Connect(function() st.autoGen=not st.autoGen tog(bAutoGen,st.autoGen,"Авто-починка генератора (15 сек)") end)
+bAutoValve.MouseButton1Click:Connect(function() st.autoValve=not st.autoValve tog(bAutoValve,st.autoValve,"Авто-слив воды (вентиль)") end)
+
+bNowDoor.MouseButton1Click:Connect(function() local g=workspace:FindFirstChild("Game") doTask(g and g:FindFirstChild("Door"),{"hammer","молоток"},nil) end)
+bNowGen.MouseButton1Click:Connect(function() local g=workspace:FindFirstChild("Game") doTask(g and (g:FindFirstChild("Generator") or g:FindFirstChild("Powergrid")),{"wrench","ключ"},"RepairGenerator") end)
+bNowValve.MouseButton1Click:Connect(function() local g=workspace:FindFirstChild("Game") doTask(g and g:FindFirstChild("Valve"),nil,"RepairPipe") end)
+-- === ВКЛАДКА 2: ЗАЩИТА ОТ ИНФЕКЦИИ И РАДАР ===
+cat(pgs[2],"☣️ ИММУНИТЕТ И ВИДИМОСТЬ")
+local bAntiInf=btn(pgs[2],"Анти-Инфекция (Не заражаться в темноте): OFF",true)
+local bEspM=btn(pgs[2],"ESP Мутанта за дверью: OFF",false)
+local bStats=btn(pgs[2],"Бесконечные Кислород и Спринт: OFF",false)
+local bLight=btn(pgs[2],"Бесконечный заряд фонарика: OFF",false)
+local bBright=btn(pgs[2],"Яркий свет (Убрать темноту): OFF",false)
+
+bAntiInf.MouseButton1Click:Connect(function() st.antiInfect=not st.antiInfect tog(bAntiInf,st.antiInfect,"Анти-Инфекция (Иммунитет)") end)
+bStats.MouseButton1Click:Connect(function() st.infStats=not st.infStats tog(bStats,st.infStats,"Бесконечные Кислород и Спринт") end)
+bLight.MouseButton1Click:Connect(function() st.infLight=not st.infLight tog(bLight,st.infLight,"Бесконечный заряд фонарика") end)
 
 bEspM.MouseButton1Click:Connect(function()
-	st.espMonster=not st.espMonster
-	tog(bEspM,st.espMonster,"ESP Мутанта (Workspace.Game)")
+	st.espMonster=not st.espMonster tog(bEspM,st.espMonster,"ESP Мутанта за дверью")
 	if not st.espMonster then
 		for _,v in ipairs(workspace:GetDescendants()) do if v:IsA("Highlight") and v.Name=="AM_MonsterESP" then v:Destroy() end end
 	end
 end)
 
-bAlarm.MouseButton1Click:Connect(function() st.alarm=not st.alarm tog(bAlarm,st.alarm,"Тревога при приближении монстра") end)
-bStats.MouseButton1Click:Connect(function() st.infStats=not st.infStats tog(bStats,st.infStats,"Бесконечные Кислород и Спринт") end)
-
-bLight.MouseButton1Click:Connect(function()
-	st.infLight=not st.infLight
-	tog(bLight,st.infLight,"Бесконечный заряд фонарика")
-	local c=LP.Character
-	if st.infLight and c then
-		local ds=c:FindFirstChild("DrainSpeed") if ds then ds.Value=0 end
-		local rc=c:FindFirstChild("RechargeCooldown") if rc then rc.Value=0 end
-		local cs=c:FindFirstChild("ChargeSpeed") if cs then cs.Value=50 end
-	end
-end)
-
 local oldAmb,oldOut,oldBright=Lighting.Ambient,Lighting.OutdoorAmbient,Lighting.Brightness
 bBright.MouseButton1Click:Connect(function()
-	st.fullbright=not st.fullbright tog(bBright,st.fullbright,"Яркий свет (Fullbright)")
+	st.fullbright=not st.fullbright tog(bBright,st.fullbright,"Яркий свет (Убрать темноту)")
 	if st.fullbright then
 		Lighting.Ambient=Color3.new(1,1,1) Lighting.OutdoorAmbient=Color3.new(1,1,1) Lighting.Brightness=2 Lighting.FogEnd=100000
 	else
@@ -179,53 +269,12 @@ bBright.MouseButton1Click:Connect(function()
 	end
 end)
 
--- === ВКЛАДКА 2: МГНОВЕННЫЙ РЕМОНТ И ДВЕРИ ===
-cat(pgs[2],"🔧 РЕМОНТ УБЕЖИЩА (REMOTES)")
-local bRepGen=btn(pgs[2],"Починить Генератор (RepairGenerator)",true)
-local bRepGrid=btn(pgs[2],"Починить Щиток (RepairPowergrid)",false)
-local bRepPipe=btn(pgs[2],"Починить Трубу (RepairPipe)",false)
-local bAutoRep=btn(pgs[2],"Авто-ремонт всего (Цикл): OFF",false)
-
-cat(pgs[2],"🚪 УПРАВЛЕНИЕ ДВЕРЯМИ И ВЕНТИЛЕМ")
-local bDoor=btn(pgs[2],"Открыть / Закрыть дверь убежища",false)
-local bGridDoor=btn(pgs[2],"Открыть / Закрыть дверь щитка",false)
-local bValve=btn(pgs[2],"Покрутить вентиль (Valve)",false)
-
-local evFolder=RS:FindFirstChild("Events")
-local function fireEv(name)
-	local ev=evFolder and evFolder:FindFirstChild(name)
-	if ev and ev:IsA("RemoteEvent") then pcall(function() ev:FireServer() end) end
-end
-
-bRepGen.MouseButton1Click:Connect(function() fireEv("RepairGenerator") end)
-bRepGrid.MouseButton1Click:Connect(function() fireEv("RepairPowergrid") end)
-bRepPipe.MouseButton1Click:Connect(function() fireEv("RepairPipe") end)
-bAutoRep.MouseButton1Click:Connect(function() st.autoRepair=not st.autoRepair tog(bAutoRep,st.autoRepair,"Авто-ремонт всего (Цикл)") end)
-
-bDoor.MouseButton1Click:Connect(function()
-	local g=workspace:FindFirstChild("Game")
-	local det=g and g:FindFirstChild("Door") and g.Door:FindFirstChild("Door") and g.Door.Door:FindFirstChild("Detector")
-	if det and det:IsA("ClickDetector") then pcall(function() fireclickdetector(det) end) end
-end)
-
-bGridDoor.MouseButton1Click:Connect(function()
-	local g=workspace:FindFirstChild("Game")
-	local det=g and g:FindFirstChild("Powergrid") and g.Powergrid:FindFirstChild("Powergrid_Door") and g.Powergrid.Powergrid_Door:FindFirstChild("door")
-	if det and det:IsA("ClickDetector") then pcall(function() fireclickdetector(det) end) end
-end)
-
-bValve.MouseButton1Click:Connect(function()
-	local g=workspace:FindFirstChild("Game")
-	local det=g and g:FindFirstChild("Valve") and g.Valve:FindFirstChild("Valve")
-	if det and det:IsA("ClickDetector") then pcall(function() fireclickdetector(det) end) end
-end)
 -- === ВКЛАДКА 3: ДВИЖЕНИЕ И ТЕЛЕПОРТЫ ===
 local bSpd=btn(pgs[3],"Быстрый бег (Скорость 25): OFF",true)
 local bNoclip=btn(pgs[3],"Сквозь стены (Noclip): OFF",false)
 local bFly=btn(pgs[3],"Полёт (Fly Джойстик): OFF",false)
 local bTpDoor=btn(pgs[3],"ТП к двери убежища",false)
-local bTpGrid=btn(pgs[3],"ТП к щитку (Powergrid)",false)
-local bTpValve=btn(pgs[3],"ТП к вентилю (Valve)",false)
+local bTpValve=btn(pgs[3],"ТП к вентилю (Слив воды)",false)
 
 bSpd.MouseButton1Click:Connect(function()
 	st.spd=not st.spd tog(bSpd,st.spd,"Быстрый бег (Скорость 25)")
@@ -266,11 +315,10 @@ local function tpToObj(obj)
 end
 
 bTpDoor.MouseButton1Click:Connect(function() local g=workspace:FindFirstChild("Game") tpToObj(g and g:FindFirstChild("Door")) end)
-bTpGrid.MouseButton1Click:Connect(function() local g=workspace:FindFirstChild("Game") tpToObj(g and g:FindFirstChild("Powergrid")) end)
 bTpValve.MouseButton1Click:Connect(function() local g=workspace:FindFirstChild("Game") tpToObj(g and g:FindFirstChild("Valve")) end)
 
--- === РАБОЧИЙ ЦИКЛ AFTERMATH ===
-local espTimer,repTimer=0,0
+-- === ЕДИНЫЙ ЦИКЛ ВЫЖИВАНИЯ AFTERMATH ===
+local doorT,genT,valveT,espT=0,0,0,0
 Run.Heartbeat:Connect(function(dt)
 	local c=LP.Character local r=c and c:FindFirstChild("HumanoidRootPart") local h=c and c:FindFirstChildOfClass("Humanoid")
 	if not r or not h then return end
@@ -284,59 +332,73 @@ Run.Heartbeat:Connect(function(dt)
 		flyBV.Velocity=(h.MoveDirection.Magnitude>0) and (cam.CFrame.LookVector*42) or Vector3.zero
 	end
 
-	-- Удержание кислорода (Oxygen), стамины (Sprint) и заряда фонарика
+	-- Защита от инфекции (обнуляем Infected и убираем затемнение экрана)
+	if st.antiInfect then
+		local inf=LP:FindFirstChild("Infected")
+		if inf and inf.Value>0 then inf.Value=0 end
+		for _,fx in ipairs(Lighting:GetChildren()) do
+			if fx:IsA("ColorCorrectionEffect") and string.find(string.lower(fx.Name),"infect") then
+				fx.Enabled=false
+			end
+		end
+	end
+
 	if st.infStats then
 		local oxy=LP:FindFirstChild("Oxygen") if oxy then oxy.Value=100 end
 		local spr=LP:FindFirstChild("Sprint") if spr then spr.Value=100 end
 	end
 
 	if st.infLight then
-		local ds=c:FindFirstChild("DrainSpeed") if ds and ds.Value~=0 then ds.Value=0 end
-		local rc=c:FindFirstChild("RechargeCooldown") if rc and rc.Value~=0 then rc.Value=0 end
+		local ds=c:FindFirstChild("DrainSpeed") if ds then ds.Value=0 end
+		local rc=c:FindFirstChild("RechargeCooldown") if rc then rc.Value=0 end
+		local ch=c:FindFirstChild("Charge") if ch then ch.Value=100 end
 	end
 
-	-- Авто-ремонт генератора, щитка и трубы раз в 2 секунды
-	if st.autoRepair then
-		repTimer=repTimer+dt
-		if repTimer>=2 then
-			repTimer=0
-			fireEv("RepairGenerator")
-			fireEv("RepairPowergrid")
-			fireEv("RepairPipe")
+	-- 1. Проверка и заколачивание двери каждую 1 секунду
+	if st.autoDoor then
+		doorT=doorT+dt
+		if doorT>=1.0 then
+			doorT=0
+			local g=workspace:FindFirstChild("Game")
+			task.spawn(function() doTask(g and g:FindFirstChild("Door"),{"hammer","молоток"},nil) end)
 		end
 	end
 
-	-- Отслеживание монстра внутри Workspace.Game
-	espTimer=espTimer+dt
-	if espTimer>=0.4 then
-		espTimer=0
+	-- 2. Починка генератора каждые 14 секунд (чуть быстрее цикла поломки в 15 сек)
+	if st.autoGen then
+		genT=genT+dt
+		if genT>=14.0 then
+			genT=0
+			local g=workspace:FindFirstChild("Game")
+			task.spawn(function() doTask(g and (g:FindFirstChild("Generator") or g:FindFirstChild("Powergrid")),{"wrench","ключ"},"RepairGenerator") end)
+		end
+	end
+
+	-- 3. Прокрутка вентиля каждые 8 секунд для слива воды
+	if st.autoValve then
+		valveT=valveT+dt
+		if valveT>=8.0 then
+			valveT=0
+			local g=workspace:FindFirstChild("Game")
+			task.spawn(function() doTask(g and g:FindFirstChild("Valve"),nil,"RepairPipe") end)
+		end
+	end
+
+	-- Показ уровня инфекции в шапке и ESP мутанта
+	espT=espT+dt
+	if espT>=0.5 then
+		espT=0
+		local inf=LP:FindFirstChild("Infected")
+		if inf then
+			T.Text=string.format("AFTERMATH // ИНФЕКЦИЯ: %d%%",math.floor(inf.Value))
+		end
 		local g=workspace:FindFirstChild("Game")
-		local minDist=math.huge
-		if g then
-			for _,m in ipairs(g:GetChildren()) do
-				if m:IsA("Model") and m:FindFirstChildOfClass("Humanoid") then
-					local mr=m:FindFirstChild("HumanoidRootPart") or m.PrimaryPart or m:FindFirstChildWhichIsA("BasePart")
-					if mr then
-						local d=(mr.Position-r.Position).Magnitude
-						if d<minDist then minDist=d end
-					end
-					if st.espMonster and not m:FindFirstChild("AM_MonsterESP") then
-						local hl=Instance.new("Highlight",m)
-						hl.Name="AM_MonsterESP"
-						hl.FillColor=Color3.fromRGB(255,30,30)
-						hl.OutlineColor=Color3.new(1,1,1)
-						hl.FillTransparency=0.35
-					end
+		if g and st.espMonster then
+			for _,m in ipairs(g:GetDescendants()) do
+				if m:IsA("Model") and m:FindFirstChildOfClass("Humanoid") and not P:GetPlayerFromCharacter(m) and not m:FindFirstChild("AM_MonsterESP") then
+					local hl=Instance.new("Highlight",m) hl.Name="AM_MonsterESP" hl.FillColor=Color3.fromRGB(255,30,30) hl.OutlineColor=Color3.new(1,1,1) hl.FillTransparency=0.35
 				end
 			end
-		end
-
-		if st.alarm and minDist<45 then
-			T.Text=string.format("⚠️ МУТАНТ РЯДОМ: %d м!",math.floor(minDist))
-			T.TextColor3=Color3.fromRGB(255,75,75)
-		else
-			T.Text="COOLHUB // AFTERMATH"
-			T.TextColor3=Color3.fromRGB(255,255,255)
 		end
 	end
 end)
