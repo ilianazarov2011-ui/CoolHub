@@ -2,9 +2,10 @@ local P,CG,MS=game:GetService("Players"),game:GetService("CoreGui"),game:GetServ
 local LP=P.LocalPlayer
 local BASE="https://".."raw.".."githubusercontent"..".com/ilianazarov2011-ui/CoolHub/main/"
 
--- Список скриптов в хабе (новые игры добавляются сюда одной строкой)
 local scripts={
-	{name="Dark SFOTH (BigJoinRU & 75x)",file="DarkSFOTH.lua",primary=true}
+	{name="Dark SFOTH (BigJoinRU & 75x)",file="DarkSFOTH.lua",primary=true},
+	{name="AFTERMATH (Убежище и Ремонт)",file="Aftermath.lua",primary=false},
+	{name="Universal Troll & Admin (Любая игра)",file="Universal.lua",primary=false}
 }
 
 if CG:FindFirstChild("CoolHub_Loader") then CG.CoolHub_Loader:Destroy() end
@@ -55,7 +56,6 @@ CloseBtn.TextColor3=Color3.fromRGB(10,10,10)
 Instance.new("UICorner",CloseBtn).CornerRadius=UDim.new(0,6)
 CloseBtn.MouseButton1Click:Connect(function() SG:Destroy() end)
 
--- Информация об игроке и текущей игре
 local gameName="Неизвестная игра"
 pcall(function() gameName=MS:GetProductInfo(game.PlaceId).Name end)
 
@@ -70,7 +70,6 @@ Info.TextSize=11
 Info.TextWrapped=true
 Info.TextXAlignment=Enum.TextXAlignment.Left
 
--- Прокручиваемый список всех скриптов хаба
 local Scroll=Instance.new("ScrollingFrame",M)
 Scroll.Size=UDim2.new(0.92,0,1,-118)
 Scroll.Position=UDim2.new(0.04,0,0,76)
@@ -119,7 +118,6 @@ for _,item in ipairs(scripts) do
 	b.MouseButton1Click:Connect(function() runScript(item.file,b) end)
 end
 
--- Нижняя кнопка копирования PlaceId
 local CopyBtn=Instance.new("TextButton",M)
 CopyBtn.Size=UDim2.new(0.92,0,0,28)
 CopyBtn.Position=UDim2.new(0.04,0,1,-34)
