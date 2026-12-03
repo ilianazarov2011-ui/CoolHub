@@ -13,7 +13,7 @@ SG.ResetOnSpawn=false
 SG.IgnoreGuiInset=false
 
 local M=Instance.new("Frame",SG)
-M.Size=UDim2.new(0,480,0,285)
+M.Size=UDim2.new(0,480,0,295)
 M.Position=UDim2.new(0.5,0,0.54,0)
 M.AnchorPoint=Vector2.new(0.5,0.5)
 M.BackgroundColor3=Color3.fromRGB(11,11,11)
@@ -21,18 +21,10 @@ Instance.new("UICorner",M).CornerRadius=UDim.new(0,12)
 
 local scObj=Instance.new("UIScale",M)
 local cam=workspace.CurrentCamera
-if cam and cam.ViewportSize.Y<420 then
-	scObj.Scale=math.clamp(cam.ViewportSize.Y/360,0.75,1)
-end
+if cam and cam.ViewportSize.Y<420 then scObj.Scale=math.clamp(cam.ViewportSize.Y/360,0.75,1) end
 
-local S=Instance.new("UIStroke",M)
-S.Color=Color3.fromRGB(245,245,245)
-S.Thickness=1.5
-
-local H=Instance.new("Frame",M)
-H.Size=UDim2.new(1,0,0,40)
-H.BackgroundColor3=Color3.fromRGB(20,20,20)
-H.BorderSizePixel=0
+local S=Instance.new("UIStroke",M) S.Color=Color3.fromRGB(245,245,245) S.Thickness=1.5
+local H=Instance.new("Frame",M) H.Size=UDim2.new(1,0,0,40) H.BackgroundColor3=Color3.fromRGB(20,20,20) H.BorderSizePixel=0
 Instance.new("UICorner",H).CornerRadius=UDim.new(0,12)
 
 local drag,dIn,dStart,sPos
@@ -45,62 +37,27 @@ end)
 H.InputChanged:Connect(function(i) if i.UserInputType==Enum.UserInputType.MouseMovement or i.UserInputType==Enum.UserInputType.Touch then dIn=i end end)
 UIS.InputChanged:Connect(function(i) if i==dIn and drag then local d=i.Position-dStart M.Position=UDim2.new(sPos.X.Scale,sPos.X.Offset+d.X,sPos.Y.Scale,sPos.Y.Offset+d.Y) end end)
 
-local T=Instance.new("TextLabel",H)
-T.Size=UDim2.new(1,-90,1,0)
-T.Position=UDim2.new(0,14,0,0)
-T.Text="COOLHUB // DARK SFOTH"
-T.TextColor3=Color3.new(1,1,1)
-T.BackgroundTransparency=1
-T.TextXAlignment=Enum.TextXAlignment.Left
-T.Font=Enum.Font.GothamBlack
-T.TextSize=14
+local T=Instance.new("TextLabel",H) T.Size=UDim2.new(1,-90,1,0) T.Position=UDim2.new(0,14,0,0) T.Text="COOLHUB // DARK SFOTH+"
+T.TextColor3=Color3.new(1,1,1) T.BackgroundTransparency=1 T.TextXAlignment=Enum.TextXAlignment.Left T.Font=Enum.Font.GothamBlack T.TextSize=14
 
-local MB=Instance.new("TextButton",H)
-MB.Size=UDim2.new(0,28,0,28)
-MB.Position=UDim2.new(1,-68,0,6)
-MB.Text="—"
-MB.Font=Enum.Font.GothamBold
-MB.TextSize=13
-MB.BackgroundColor3=Color3.fromRGB(245,245,245)
-MB.TextColor3=Color3.fromRGB(10,10,10)
+local MB=Instance.new("TextButton",H) MB.Size=UDim2.new(0,28,0,28) MB.Position=UDim2.new(1,-68,0,6) MB.Text="—"
+MB.Font=Enum.Font.GothamBold MB.TextSize=13 MB.BackgroundColor3=Color3.fromRGB(245,245,245) MB.TextColor3=Color3.fromRGB(10,10,10)
 Instance.new("UICorner",MB).CornerRadius=UDim.new(0,7)
 
-local CB=Instance.new("TextButton",H)
-CB.Size=UDim2.new(0,28,0,28)
-CB.Position=UDim2.new(1,-34,0,6)
-CB.Text="X"
-CB.Font=Enum.Font.GothamBold
-CB.TextSize=13
-CB.BackgroundColor3=Color3.fromRGB(245,245,245)
-CB.TextColor3=Color3.fromRGB(10,10,10)
+local CB=Instance.new("TextButton",H) CB.Size=UDim2.new(0,28,0,28) CB.Position=UDim2.new(1,-34,0,6) CB.Text="X"
+CB.Font=Enum.Font.GothamBold CB.TextSize=13 CB.BackgroundColor3=Color3.fromRGB(245,245,245) CB.TextColor3=Color3.fromRGB(10,10,10)
 Instance.new("UICorner",CB).CornerRadius=UDim.new(0,7)
-CB.MouseButton1Click:Connect(function() SG:Destroy() end)
 
-local Body=Instance.new("Frame",M)
-Body.Size=UDim2.new(1,0,1,-40)
-Body.Position=UDim2.new(0,0,0,40)
-Body.BackgroundTransparency=1
-
+local Body=Instance.new("Frame",M) Body.Size=UDim2.new(1,0,1,-40) Body.Position=UDim2.new(0,0,0,40) Body.BackgroundTransparency=1
 local min=false
-MB.MouseButton1Click:Connect(function()
-	min=not min Body.Visible=not min
-	M.Size=min and UDim2.new(0,480,0,40) or UDim2.new(0,480,0,285)
-	MB.Text=min and "+" or "—"
-end)
+MB.MouseButton1Click:Connect(function() min=not min Body.Visible=not min M.Size=min and UDim2.new(0,480,0,40) or UDim2.new(0,480,0,295) MB.Text=min and "+" or "—" end)
 
-local Side=Instance.new("Frame",Body)
-Side.Size=UDim2.new(0,128,1,-14)
-Side.Position=UDim2.new(0,8,0,7)
-Side.BackgroundColor3=Color3.fromRGB(16,16,16)
+local Side=Instance.new("Frame",Body) Side.Size=UDim2.new(0,128,1,-14) Side.Position=UDim2.new(0,8,0,7) Side.BackgroundColor3=Color3.fromRGB(16,16,16)
 Instance.new("UICorner",Side).CornerRadius=UDim.new(0,10)
-local sLay=Instance.new("UIListLayout",Side) sLay.Padding=UDim.new(0,5)
+Instance.new("UIListLayout",Side).Padding=UDim.new(0,5)
 local sPad=Instance.new("UIPadding",Side) sPad.PaddingTop=UDim.new(0,7) sPad.PaddingLeft=UDim.new(0,6) sPad.PaddingRight=UDim.new(0,6)
 
-local Cont=Instance.new("Frame",Body)
-Cont.Size=UDim2.new(1,-150,1,-14)
-Cont.Position=UDim2.new(0,142,0,7)
-Cont.BackgroundTransparency=1
-
+local Cont=Instance.new("Frame",Body) Cont.Size=UDim2.new(1,-150,1,-14) Cont.Position=UDim2.new(0,142,0,7) Cont.BackgroundTransparency=1
 local tabs,pgs={},{}
 local function switch(idx)
 	for j=1,4 do
@@ -110,53 +67,31 @@ local function switch(idx)
 	end
 end
 
-for i,n in ipairs({"Бой и Сервер","Троллинг","Тулы (Идеал)","Морфы и Бег"}) do
-	local tb=Instance.new("TextButton",Side)
-	tb.Size=UDim2.new(1,0,0,32)
-	tb.Text=n
-	tb.Font=Enum.Font.GothamBold
-	tb.TextSize=11
-	Instance.new("UICorner",tb).CornerRadius=UDim.new(0,7)
-	tabs[i]=tb
-
-	local sc=Instance.new("ScrollingFrame",Cont)
-	sc.Size=UDim2.new(1,0,1,0)
-	sc.BackgroundTransparency=1
-	sc.BorderSizePixel=0
-	sc.ScrollBarThickness=3
-	sc.ScrollBarImageColor3=Color3.fromRGB(245,245,245)
-	sc.AutomaticCanvasSize=Enum.AutomaticSize.Y
-	sc.CanvasSize=UDim2.new(0,0,0,0)
-	local lay=Instance.new("UIListLayout",sc) lay.Padding=UDim.new(0,5)
-	local pad=Instance.new("UIPadding",sc) pad.PaddingRight=UDim.new(0,6)
-	pgs[i]=sc
-	tb.MouseButton1Click:Connect(function() switch(i) end)
+for i,n in ipairs({"Бой и Защита","Троллинг","Мечи и Хитбокс","Морфы и Бег"}) do
+	local tb=Instance.new("TextButton",Side) tb.Size=UDim2.new(1,0,0,32) tb.Text=n tb.Font=Enum.Font.GothamBold tb.TextSize=11
+	Instance.new("UICorner",tb).CornerRadius=UDim.new(0,7) tabs[i]=tb
+	local sc=Instance.new("ScrollingFrame",Cont) sc.Size=UDim2.new(1,0,1,0) sc.BackgroundTransparency=1 sc.BorderSizePixel=0
+	sc.ScrollBarThickness=3 sc.ScrollBarImageColor3=Color3.fromRGB(245,245,245) sc.AutomaticCanvasSize=Enum.AutomaticSize.Y sc.CanvasSize=UDim2.new(0,0,0,0)
+	Instance.new("UIListLayout",sc).Padding=UDim.new(0,5) Instance.new("UIPadding",sc).PaddingRight=UDim.new(0,6)
+	pgs[i]=sc tb.MouseButton1Click:Connect(function() switch(i) end)
 end
 switch(1)
 
 local function btn(p,t,w)
-	local b=Instance.new("TextButton",p)
-	b.Size=UDim2.new(1,0,0,30)
-	b.Text=t
-	b.Font=Enum.Font.GothamSemibold
-	b.TextSize=11
-	b.BackgroundColor3=w and Color3.fromRGB(245,245,245) or Color3.fromRGB(24,24,24)
-	b.TextColor3=w and Color3.fromRGB(10,10,10) or Color3.fromRGB(240,240,240)
+	local b=Instance.new("TextButton",p) b.Size=UDim2.new(1,0,0,30) b.Text=t b.Font=Enum.Font.GothamSemibold b.TextSize=11
+	b.BackgroundColor3=w and Color3.fromRGB(245,245,245) or Color3.fromRGB(24,24,24) b.TextColor3=w and Color3.fromRGB(10,10,10) or Color3.fromRGB(240,240,240)
 	Instance.new("UICorner",b).CornerRadius=UDim.new(0,7)
-	local st=Instance.new("UIStroke",b) st.Color=w and Color3.new(1,1,1) or Color3.fromRGB(65,65,65) st.Thickness=1
-	return b
+	local st=Instance.new("UIStroke",b) st.Color=w and Color3.new(1,1,1) or Color3.fromRGB(65,65,65) st.Thickness=1 return b
 end
+local function tog(b,s,t) b.Text=t..(s and ": ON" or ": OFF") b.BackgroundColor3=s and Color3.fromRGB(245,245,245) or Color3.fromRGB(24,24,24) b.TextColor3=s and Color3.fromRGB(10,10,10) or Color3.fromRGB(240,240,240) end
 
-local function tog(b,s,t)
-	b.Text=t..(s and ": ON" or ": OFF")
-	b.BackgroundColor3=s and Color3.fromRGB(245,245,245) or Color3.fromRGB(24,24,24)
-	b.TextColor3=s and Color3.fromRGB(10,10,10) or Color3.fromRGB(240,240,240)
-end
-
-local st={invis=false,slip=false,parry=false,reach=false,reachSize=14,autoSwing=false,autoAbility=false,aimLock=false,grabPlr=false,sitHead=false,orbit=false,spin=false,spd=false,noclip=false,fly=false}
-
+local st={invis=false,slip=false,parry=false,antiDP=false,antiVoid=false,reach=false,reachSize=16,reachVis=true,autoSwing=false,autoAbility=false,aimLock=false,grabPlr=false,sitHead=false,orbit=false,spin=false,spd=false,noclip=false,fly=false}
+-- === ВКЛАДКА 1: БОЙ И ЗАЩИТА ===
 local bInvis=btn(pgs[1],"Серверная невидимость: OFF",true)
 local bParry=btn(pgs[1],"Авто-Парирование (Parry): OFF",false)
+local bHeal=btn(pgs[1],"Мгновенный хил (Телепорт на HealPad)",false)
+local bDP=btn(pgs[1],"Защита от плит смерти (DeathPlates): OFF",false)
+local bVoid=btn(pgs[1],"Защита от пустоты (Anti-Void): OFF",false)
 local bSlip=btn(pgs[1],"Спам скольжения (WaterSlip): OFF",false)
 local bOver=btn(pgs[1],"Скрыть / Показать ник над головой",false)
 
@@ -170,14 +105,30 @@ end)
 bParry.MouseButton1Click:Connect(function() st.parry=not st.parry tog(bParry,st.parry,"Авто-Парирование (Parry)") end)
 bSlip.MouseButton1Click:Connect(function() st.slip=not st.slip tog(bSlip,st.slip,"Спам скольжения (WaterSlip)") end)
 bOver.MouseButton1Click:Connect(function() local ev=RS:FindFirstChild("ToggleOverheadEvent") if ev then pcall(function() ev:FireServer() end) end end)
+
+bHeal.MouseButton1Click:Connect(function()
+	local r=LP.Character and LP.Character:FindFirstChild("HumanoidRootPart")
+	if not r then return end
+	for _,obj in ipairs(workspace:GetDescendants()) do
+		if obj.Name=="HealPad" then
+			local pt=obj:IsA("BasePart") and obj or obj:FindFirstChildWhichIsA("BasePart")
+			if pt then local old=r.CFrame r.CFrame=pt.CFrame+Vector3.new(0,3,0) task.wait(0.18) r.CFrame=old break end
+		end
+	end
+end)
+
+bDP.MouseButton1Click:Connect(function()
+	st.antiDP=not st.antiDP tog(bDP,st.antiDP,"Защита от плит смерти (DeathPlates)")
+	local dp=workspace:FindFirstChild("DeathPlates")
+	if dp then for _,p in ipairs(dp:GetDescendants()) do if p:IsA("BasePart") then p.CanTouch=not st.antiDP end end end
+end)
+
+bVoid.MouseButton1Click:Connect(function() st.antiVoid=not st.antiVoid tog(bVoid,st.antiVoid,"Защита от пустоты (Anti-Void)") end)
+
 -- === ВКЛАДКА 2: ТРОЛЛИНГ ===
 local nb=Instance.new("TextBox",pgs[2])
-nb.Size=UDim2.new(1,0,0,28)
-nb.PlaceholderText="Ник игрока (пусто = ближайший)"
-nb.Text=""
-nb.BackgroundColor3=Color3.fromRGB(24,24,24)
-nb.TextColor3=Color3.new(1,1,1)
-nb.TextSize=11
+nb.Size=UDim2.new(1,0,0,28) nb.PlaceholderText="Ник игрока (пусто = ближайший)" nb.Text=""
+nb.BackgroundColor3=Color3.fromRGB(24,24,24) nb.TextColor3=Color3.new(1,1,1) nb.TextSize=11
 Instance.new("UICorner",nb).CornerRadius=UDim.new(0,7)
 
 local function getT()
@@ -216,27 +167,72 @@ bSit.MouseButton1Click:Connect(function()
 	local h=LP.Character and LP.Character:FindFirstChildOfClass("Humanoid")
 	if h and not st.sitHead then h.Sit=false end
 end)
-
 bOrbit.MouseButton1Click:Connect(function() st.orbit=not st.orbit tog(bOrbit,st.orbit,"Орбита вокруг игрока") end)
 bSpin.MouseButton1Click:Connect(function() st.spin=not st.spin tog(bSpin,st.spin,"Бешеная юла") end)
 bTp.MouseButton1Click:Connect(function() local t=getT() if t and t.Character and LP.Character then LP.Character.HumanoidRootPart.CFrame=t.Character.HumanoidRootPart.CFrame*CFrame.new(0,0,3) end end)
+-- === ВКЛАДКА 3: МЕЧИ И ХИТБОКС ===
+local bReach=btn(pgs[3],"Хитбокс меча (Reach): OFF",true)
+local bReachVis=btn(pgs[3],"Подсветка хитбокса: ON",false)
 
--- === ВКЛАДКА 3: ТУЛЫ (ИДЕАЛ) ===
-local bGrabAll=btn(pgs[3],"Собрать ВСЕ мечи и вещи со стендов",true)
+local szRow=Instance.new("Frame",pgs[3])
+szRow.Size=UDim2.new(1,0,0,30) szRow.BackgroundColor3=Color3.fromRGB(24,24,24)
+Instance.new("UICorner",szRow).CornerRadius=UDim.new(0,7)
+local szSt=Instance.new("UIStroke",szRow) szSt.Color=Color3.fromRGB(65,65,65) szSt.Thickness=1
+
+local bMin=Instance.new("TextButton",szRow)
+bMin.Size=UDim2.new(0,38,1,0) bMin.Text="-2" bMin.Font=Enum.Font.GothamBlack bMin.TextSize=11
+bMin.BackgroundColor3=Color3.fromRGB(36,36,36) bMin.TextColor3=Color3.new(1,1,1)
+Instance.new("UICorner",bMin).CornerRadius=UDim.new(0,7)
+
+local szLbl=Instance.new("TextLabel",szRow)
+szLbl.Size=UDim2.new(1,-80,1,0) szLbl.Position=UDim2.new(0,40,0,0) szLbl.BackgroundTransparency=1
+szLbl.TextColor3=Color3.fromRGB(245,245,245) szLbl.Font=Enum.Font.GothamBold szLbl.TextSize=11
+szLbl.Text="Размер хитбокса: "..st.reachSize
+
+local bPls=Instance.new("TextButton",szRow)
+bPls.Size=UDim2.new(0,38,1,0) bPls.Position=UDim2.new(1,-38,0,0) bPls.Text="+2" bPls.Font=Enum.Font.GothamBlack bPls.TextSize=11
+bPls.BackgroundColor3=Color3.fromRGB(245,245,245) bPls.TextColor3=Color3.fromRGB(10,10,10)
+Instance.new("UICorner",bPls).CornerRadius=UDim.new(0,7)
+
+local bGrabAll=btn(pgs[3],"Собрать ВСЕ мечи и вещи со стендов",false)
 local bCarry=btn(pgs[3],"Взять игрока в правую руку: OFF",false)
-local bReach=btn(pgs[3],"Радиус удара меча (Reach): OFF",false)
-local bReachSz=btn(pgs[3],"Размер Reach: 14 (Оптимально)",false)
 local bSwing=btn(pgs[3],"Авто-удар / Авто-стрельба: OFF",false)
 local bAbil=btn(pgs[3],"Авто-способность (UseAbility): OFF",false)
 local bAim=btn(pgs[3],"Авто-наводка на врага (Lock-On): OFF",false)
 local bEquipAll=btn(pgs[3],"Взять в руки ВСЕ тулы сразу (Фан)",false)
 local bDropAll=btn(pgs[3],"Выкинуть все тулы из рук",false)
 
+local origSizes={}
+local function restoreTools()
+	for hd,sz in pairs(origSizes) do
+		if hd and hd.Parent then
+			hd.Size=sz hd.Massless=false
+			local sb=hd:FindFirstChild("CH_Box") if sb then sb:Destroy() end
+		end
+	end
+end
+
+bReach.MouseButton1Click:Connect(function()
+	st.reach=not st.reach tog(bReach,st.reach,"Хитбокс меча (Reach)")
+	if not st.reach then restoreTools() end
+end)
+
+bReachVis.MouseButton1Click:Connect(function()
+	st.reachVis=not st.reachVis tog(bReachVis,st.reachVis,"Подсветка хитбокса")
+	if not st.reachVis then
+		for hd,_ in pairs(origSizes) do
+			if hd and hd.Parent and hd:FindFirstChild("CH_Box") then hd.CH_Box:Destroy() end
+		end
+	end
+end)
+
+bMin.MouseButton1Click:Connect(function() st.reachSize=math.clamp(st.reachSize-2,4,60) szLbl.Text="Размер хитбокса: "..st.reachSize end)
+bPls.MouseButton1Click:Connect(function() st.reachSize=math.clamp(st.reachSize+2,4,60) szLbl.Text="Размер хитбокса: "..st.reachSize end)
+
 local grabbedPlr=nil
 local function releasePlr()
 	if grabbedPlr and grabbedPlr.Character then
-		local th=grabbedPlr.Character:FindFirstChildOfClass("Humanoid")
-		if th then th.PlatformStand=false end
+		local th=grabbedPlr.Character:FindFirstChildOfClass("Humanoid") if th then th.PlatformStand=false end
 		for _,pt in ipairs(grabbedPlr.Character:GetDescendants()) do if pt:IsA("BasePart") then pt.CanCollide=true end end
 	end
 	grabbedPlr=nil st.grabPlr=false tog(bCarry,false,"Взять игрока в правую руку")
@@ -248,44 +244,44 @@ bCarry.MouseButton1Click:Connect(function()
 end)
 
 bGrabAll.MouseButton1Click:Connect(function()
-	local r=LP.Character and LP.Character:FindFirstChild("HumanoidRootPart")
-	if not r then return end
+	local r=LP.Character and LP.Character:FindFirstChild("HumanoidRootPart") if not r then return end
 	for _,v in ipairs(workspace:GetDescendants()) do
-		if v:IsA("TouchTransmitter") and v.Parent then
-			pcall(function() firetouchinterest(r,v.Parent,0) firetouchinterest(r,v.Parent,1) end)
-		elseif v:IsA("ClickDetector") then
-			pcall(function() fireclickdetector(v) end)
-		end
+		if v:IsA("TouchTransmitter") and v.Parent then pcall(function() firetouchinterest(r,v.Parent,0) firetouchinterest(r,v.Parent,1) end)
+		elseif v:IsA("ClickDetector") then pcall(function() fireclickdetector(v) end) end
 	end
-	bGrabAll.Text="Все вещи собраны!"
-	task.wait(1.2)
-	bGrabAll.Text="Собрать ВСЕ мечи и вещи со стендов"
+	bGrabAll.Text="Все вещи собраны!" task.wait(1.2) bGrabAll.Text="Собрать ВСЕ мечи и вещи со стендов"
 end)
 
-local rSizes={10,14,20,30}
-local rIdx=2
-bReachSz.MouseButton1Click:Connect(function()
-	rIdx=(rIdx%#rSizes)+1
-	st.reachSize=rSizes[rIdx]
-	bReachSz.Text="Размер Reach: "..tostring(st.reachSize)
-end)
-
-bReach.MouseButton1Click:Connect(function() st.reach=not st.reach tog(bReach,st.reach,"Радиус удара меча (Reach)") end)
 bSwing.MouseButton1Click:Connect(function() st.autoSwing=not st.autoSwing tog(bSwing,st.autoSwing,"Авто-удар / Авто-стрельба") end)
 bAbil.MouseButton1Click:Connect(function() st.autoAbility=not st.autoAbility tog(bAbil,st.autoAbility,"Авто-способность (UseAbility)") end)
 bAim.MouseButton1Click:Connect(function() st.aimLock=not st.aimLock tog(bAim,st.aimLock,"Авто-наводка на врага (Lock-On)") end)
 
 bEquipAll.MouseButton1Click:Connect(function()
-	local c=LP.Character local bp=LP:FindFirstChild("Backpack")
-	if not c or not bp then return end
+	local c=LP.Character local bp=LP:FindFirstChild("Backpack") if not c or not bp then return end
 	for _,tl in ipairs(bp:GetChildren()) do if tl:IsA("Tool") then tl.Parent=c end end
 end)
 
 bDropAll.MouseButton1Click:Connect(function()
-	local c=LP.Character
-	if not c then return end
+	local c=LP.Character if not c then return end
 	for _,tl in ipairs(c:GetChildren()) do if tl:IsA("Tool") then tl.Parent=workspace end end
 end)
+-- Точечный сбор редких мечей и вещей из дампа
+local rareItems={"Illumina","Darkheart","Ghostwalker","Windforce","Ice Dagger","VoidWanderer","NightFall","BurnEdge","Vineshank","JetBoots","ShieldSphere","MedKit"}
+for _,itemName in ipairs(rareItems) do
+	local gb=btn(pgs[3],"Забрать: "..itemName,false)
+	gb.MouseButton1Click:Connect(function()
+		local r=LP.Character and LP.Character:FindFirstChild("HumanoidRootPart") if not r then return end
+		local found=nil
+		for _,o in ipairs(workspace:GetDescendants()) do if o:IsA("Tool") and o.Name==itemName then found=o break end end
+		if found then
+			local hd=found:FindFirstChild("Handle") or found:FindFirstChildWhichIsA("BasePart")
+			if hd then local old=r.CFrame gb.Text="Телепорт к "..itemName.."..." r.CFrame=hd.CFrame task.wait(0.18) r.CFrame=old gb.Text="Забрать: "..itemName end
+		else
+			gb.Text="Нет на карте: "..itemName task.wait(1) gb.Text="Забрать: "..itemName
+		end
+	end)
+end
+
 -- === ВКЛАДКА 4: МОРФЫ И ДВИЖЕНИЕ ===
 local snd=Instance.new("Sound",workspace) snd.Name="BM75" snd.SoundId="rbxassetid://1845554017" snd.Looped=true snd.Volume=1.2
 local bMe=btn(pgs[4],"Стать BigJoinRU (Стулья + Искры): OFF",true)
@@ -298,8 +294,7 @@ local bFly=btn(pgs[4],"Полёт (Fly Джойстик): OFF",false)
 bMus.MouseButton1Click:Connect(function() if snd.IsPlaying then snd:Stop() else snd:Play() end end)
 bSpd.MouseButton1Click:Connect(function()
 	st.spd=not st.spd tog(bSpd,st.spd,"Скорость бега 42")
-	local h=LP.Character and LP.Character:FindFirstChildOfClass("Humanoid")
-	if h and not st.spd then h.WalkSpeed=16 end
+	local h=LP.Character and LP.Character:FindFirstChildOfClass("Humanoid") if h and not st.spd then h.WalkSpeed=16 end
 end)
 bNoclip.MouseButton1Click:Connect(function()
 	st.noclip=not st.noclip tog(bNoclip,st.noclip,"Сквозь стены (Noclip)")
@@ -349,7 +344,6 @@ local function resetMorph()
 	activeMorph=nil tog(bMe,false,"Стать BigJoinRU (Стулья + Искры)") tog(bBoss,false,"Стать 75x75x75x2") snd:Stop()
 	if c and h and r then clearFx(c,r) loadSkin(LP.UserId,c) end
 end
-
 local function makeChair(parent)
 	local seat=Instance.new("Part",parent) seat.Size=Vector3.new(1.4,0.2,1.4) seat.Color=Color3.fromRGB(165,110,55) seat.Material=Enum.Material.WoodPlanks seat.CanCollide=false seat.Anchored=true
 	local back=Instance.new("Part",seat) back.Size=Vector3.new(1.4,1.5,0.2) back.Color=seat.Color back.Material=seat.Material back.CanCollide=false back.Anchored=true
@@ -382,14 +376,16 @@ bBoss.MouseButton1Click:Connect(function()
 	local pe=Instance.new("ParticleEmitter",r) pe.Name="KS" pe.Color=ColorSequence.new(Color3.new(1,0,0),Color3.new(0,0,0)) pe.Size=NumberSequence.new(1.5,0) pe.Rate=18 pe.Lifetime=NumberRange.new(0.6,1) pe.Speed=NumberRange.new(2,4)
 end)
 
--- === РАБОЧИЙ ЦИКЛ ===
 local legOff={Vector3.new(-0.55,-0.65,-0.55),Vector3.new(0.55,-0.65,-0.55),Vector3.new(-0.55,-0.65,0.55),Vector3.new(0.55,-0.65,0.55)}
 local ang,pelAng,evT=0,0,0
 
-Run.Heartbeat:Connect(function(dt)
+local hbConn
+hbConn=Run.Heartbeat:Connect(function(dt)
+	if not SG.Parent then hbConn:Disconnect() return end
 	local c=LP.Character local r=c and c:FindFirstChild("HumanoidRootPart") local h=c and c:FindFirstChildOfClass("Humanoid")
 	if not r or not h then return end
 
+	if st.antiVoid and r.Position.Y<-45 then r.AssemblyLinearVelocity=Vector3.zero r.CFrame=CFrame.new(0,25,0) end
 	if st.spd and h.WalkSpeed<42 then h.WalkSpeed=42 end
 	if st.noclip then for _,v in ipairs(c:GetDescendants()) do if v:IsA("BasePart") then v.CanCollide=false end end end
 	if st.fly and flyBV and flyBG then
@@ -402,7 +398,17 @@ Run.Heartbeat:Connect(function(dt)
 			if st.autoSwing then pcall(function() tl:Activate() end) end
 			if st.reach then
 				local hd=tl:FindFirstChild("Handle")
-				if hd then hd.Size=Vector3.new(st.reachSize,st.reachSize,st.reachSize) hd.Massless=true end
+				if hd and hd:IsA("BasePart") then
+					if not origSizes[hd] then origSizes[hd]=hd.Size end
+					hd.Size=Vector3.new(st.reachSize,st.reachSize,st.reachSize) hd.Massless=true
+					local sb=hd:FindFirstChild("CH_Box")
+					if st.reachVis then
+						if not sb then
+							sb=Instance.new("SelectionBox",hd) sb.Name="CH_Box" sb.Adornee=hd
+							sb.Color3=Color3.new(1,1,1) sb.LineThickness=0.04 sb.SurfaceTransparency=0.85 sb.SurfaceColor3=Color3.new(1,1,1)
+						end
+					elseif sb then sb:Destroy() end
+				end
 			end
 		end
 	end
@@ -444,15 +450,16 @@ Run.Heartbeat:Connect(function(dt)
 	if st.spin then r.CFrame=r.CFrame*CFrame.Angles(0,math.rad(42),0) end
 
 	if floweyMode and #pellets>0 then
-		pelAng=pelAng+dt*3
-		for i,ch in ipairs(pellets) do
-			if ch and ch.seat and ch.seat.Parent then
-				local a=pelAng+(i*(math.pi*2/6)) local bob=math.sin(pelAng*2+i)*0.45
-				local pos=r.Position+Vector3.new(math.cos(a)*4.6,bob,math.sin(a)*4.6)
-				local baseCF=CFrame.new(pos,r.Position)*CFrame.Angles(math.sin(pelAng+i)*0.2,pelAng*1.5,math.cos(pelAng+i)*0.2)
-				ch.seat.CFrame=baseCF ch.back.CFrame=baseCF*CFrame.new(0,0.85,0.6)
-				for idx,lg in ipairs(ch.legs) do lg.CFrame=baseCF*CFrame.new(legOff[idx]) end
-			end
-		end
+		pelAng=pelAng+dt*3 for i,ch in ipairs(pellets) do if ch and ch.seat and ch.seat.Parent then local a=pelAng+(i*(math.pi*2/6)) local bob=math.sin(pelAng*2+i)*0.45
+			local pos=r.Position+Vector3.new(math.cos(a)*4.6,bob,math.sin(a)*4.6)
+			local baseCF=CFrame.new(pos,r.Position)*CFrame.Angles(math.sin(pelAng+i)*0.2,pelAng*1.5,math.cos(pelAng+i)*0.2) ch.seat.CFrame=baseCF ch.back.CFrame=baseCF*CFrame.new(0,0.85,0.6) for idx,lg in ipairs(ch.legs) do lg.CFrame=baseCF*CFrame.new(legOff[idx]) end
+		end end
 	end
+end)
+
+CB.MouseButton1Click:Connect(function()
+	restoreTools()
+	if snd then snd:Destroy() end
+	if workspace:FindFirstChild("FloweyRing") then workspace.FloweyRing:Destroy() end
+	SG:Destroy()
 end)
