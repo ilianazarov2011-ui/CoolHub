@@ -82,49 +82,54 @@ local function btn(p,t,w)
 end
 local function tog(b,s,t) b.Text=t..(s and ": ON" or ": OFF") b.BackgroundColor3=s and Color3.fromRGB(245,245,245) or Color3.fromRGB(24,24,24) b.TextColor3=s and Color3.fromRGB(10,10,10) or Color3.fromRGB(240,240,240) end
 
-local st={autoGen=false,autoPlanks=false,autoValve=false,antiFlicker=false,autoAction=false,noInfect=false,infLight=false,fullbright=false,softSprint=false,espAll=false}
--- === ВКЛАДКА 1: ДИСТАНЦИОННЫЙ АВТОПИЛОТ (ВАРИАНТ 2) ===
-local bAutoGen=btn(pgs[1],"Авто-починка Генератора (Дист.): OFF",true)
-local bAutoPlanks=btn(pgs[1],"Авто-заколачивание двери (Дист.): OFF",false)
-local bAutoValve=btn(pgs[1],"Авто-откачка воды (Вентиль Дист.): OFF",false)
+local st={megaHitbox=false,autoGen=false,autoPlanks=false,autoValve=false,antiFlicker=false,autoAction=false,noInfect=false,infLight=false,fullbright=false,softSprint=false,espAll=false}
+-- === ВКЛАДКА 1: CLICKDETECTOR + PROXIMITYPROMPT (2048 СТ.) ===
+local bMaxClick=btn(pgs[1],"Дальность всех Click/Prompt (2048 ст.): OFF",true)
+local bAutoGen=btn(pgs[1],"Авто-починка Генератора (Ключ): OFF",false)
+local bAutoPlanks=btn(pgs[1],"Авто-доски на двери (Молоток): OFF",false)
+local bAutoValve=btn(pgs[1],"Авто-вентиль откачки воды: OFF",false)
 local bAntiFlicker=btn(pgs[1],"Авто-закрытие двери в 3-5 AM: OFF",false)
-local bAutoAct=btn(pgs[1],"Авто-действие вблизи (Ключ/Молоток): OFF",false)
-local bGrabHammer=btn(pgs[1],"Взять Молоток с пола (Дистанционно)",false)
-local bRemoteGen=btn(pgs[1],"Починить Генератор сейчас (Дист.)",false)
-local bRemoteDoor=btn(pgs[1],"Открыть / Закрыть Гермодверь (Дист.)",false)
+local bAutoAct=btn(pgs[1],"Авто-действие вблизи (10 ст.): OFF",false)
+local bGrabHammer=btn(pgs[1],"Взять Молоток с пола (Click/Prompt)",false)
 
-bAutoGen.MouseButton1Click:Connect(function() st.autoGen=not st.autoGen tog(bAutoGen,st.autoGen,"Авто-починка Генератора (Дист.)") end)
-bAutoPlanks.MouseButton1Click:Connect(function() st.autoPlanks=not st.autoPlanks tog(bAutoPlanks,st.autoPlanks,"Авто-заколачивание двери (Дист.)") end)
-bAutoValve.MouseButton1Click:Connect(function() st.autoValve=not st.autoValve tog(bAutoValve,st.autoValve,"Авто-откачка воды (Вентиль Дист.)") end)
+local function boostInteractables(root,enable)
+	if not root then return end
+	for _,obj in ipairs(root:GetDescendants()) do
+		if obj:IsA("ClickDetector") then
+			obj.MaxActivationDistance=enable and 2048 or 12
+		elseif obj:IsA("ProximityPrompt") then
+			obj.MaxActivationDistance=enable and 2048 or 10
+			if enable then obj.HoldDuration=0 end
+		end
+	end
+end
+
+bMaxClick.MouseButton1Click:Connect(function()
+	st.megaHitbox=not st.megaHitbox
+	tog(bMaxClick,st.megaHitbox,"Дальность всех Click/Prompt (2048 ст.)")
+	boostInteractables(workspace:FindFirstChild("Game"),st.megaHitbox)
+end)
+
+bAutoGen.MouseButton1Click:Connect(function() st.autoGen=not st.autoGen tog(bAutoGen,st.autoGen,"Авто-починка Генератора (Ключ)") end)
+bAutoPlanks.MouseButton1Click:Connect(function() st.autoPlanks=not st.autoPlanks tog(bAutoPlanks,st.autoPlanks,"Авто-доски на двери (Молоток)") end)
+bAutoValve.MouseButton1Click:Connect(function() st.autoValve=not st.autoValve tog(bAutoValve,st.autoValve,"Авто-вентиль откачки воды") end)
 bAntiFlicker.MouseButton1Click:Connect(function() st.antiFlicker=not st.antiFlicker tog(bAntiFlicker,st.antiFlicker,"Авто-закрытие двери в 3-5 AM") end)
-bAutoAct.MouseButton1Click:Connect(function() st.autoAction=not st.autoAction tog(bAutoAct,st.autoAction,"Авто-действие вблизи (Ключ/Молоток)") end)
+bAutoAct.MouseButton1Click:Connect(function() st.autoAction=not st.autoAction tog(bAutoAct,st.autoAction,"Авто-действие вблизи (10 ст.)") end)
 
 bGrabHammer.MouseButton1Click:Connect(function()
 	local g=workspace:FindFirstChild("Game")
 	local hm=g and g:FindFirstChild("Hammer")
-	local cd=hm and hm:FindFirstChildOfClass("ClickDetector")
-	if cd then pcall(function() fireclickdetector(cd) end) bGrabHammer.Text="Молоток подобран!"
-	else bGrabHammer.Text="Молоток уже в инвентаре" end
-	task.wait(1.4) bGrabHammer.Text="Взять Молоток с пола (Дистанционно)"
-end)
-
-bRemoteGen.MouseButton1Click:Connect(function()
-	local ev=RS:FindFirstChild("Events") and RS.Events:FindFirstChild("RepairGenerator")
-	if ev then pcall(function() ev:FireServer() end) end
-	local g=workspace:FindFirstChild("Game")
-	local gen=g and g:FindFirstChild("Generator")
-	local cd=gen and gen:FindFirstChildWhichIsA("ClickDetector",true)
-	if cd then pcall(function() fireclickdetector(cd) end) end
-	bRemoteGen.Text="Сигнал ремонта отправлен!"
-	task.wait(1.2)
-	bRemoteGen.Text="Починить Генератор сейчас (Дист.)"
-end)
-
-bRemoteDoor.MouseButton1Click:Connect(function()
-	local g=workspace:FindFirstChild("Game")
-	local shDoor=g and g:FindFirstChild("Door") and g.Door:FindFirstChild("Door")
-	local shCd=shDoor and shDoor:FindFirstChild("Detector") and shDoor.Detector:FindFirstChildOfClass("ClickDetector")
-	if shCd then pcall(function() fireclickdetector(shCd) end) end
+	if hm then
+		boostInteractables(hm,true)
+		for _,v in ipairs(hm:GetDescendants()) do
+			if v:IsA("ClickDetector") then pcall(function() fireclickdetector(v) end)
+			elseif v:IsA("ProximityPrompt") and fireproximityprompt then pcall(function() fireproximityprompt(v) end) end
+		end
+		bGrabHammer.Text="Молоток подобран!"
+	else
+		bGrabHammer.Text="Молоток уже в инвентаре"
+	end
+	task.wait(1.4) bGrabHammer.Text="Взять Молоток с пола (Click/Prompt)"
 end)
 
 -- === ВКЛАДКА 2: ЗАЩИТА И СВЕТ ===
@@ -218,6 +223,20 @@ rsConn=Run.RenderStepped:Connect(function()
 		for _,fx in ipairs(Lighting:GetChildren()) do if fx:IsA("ColorCorrectionEffect") or fx:IsA("BlurEffect") then fx.Enabled=false end end
 	end
 end)
+local function interactAllIn(parent)
+	if not parent then return end
+	for _,obj in ipairs(parent:GetDescendants()) do
+		if obj:IsA("ClickDetector") then
+			obj.MaxActivationDistance=2048
+			pcall(function() fireclickdetector(obj) end)
+		elseif obj:IsA("ProximityPrompt") then
+			obj.MaxActivationDistance=2048
+			obj.HoldDuration=0
+			if fireproximityprompt then pcall(function() fireproximityprompt(obj) end) end
+		end
+	end
+end
+
 local tickT=0
 local hbConn
 hbConn=Run.Heartbeat:Connect(function(dt)
@@ -247,7 +266,6 @@ hbConn=Run.Heartbeat:Connect(function(dt)
 		if inf then T.Text=string.format("AFTERMATH+ // ИНФЕКЦИЯ: %d%%",math.floor(inf.Value)) end
 
 		local cfg=RS:FindFirstChild("GameConfig")
-		local evFolder=RS:FindFirstChild("Events")
 		local g=workspace:FindFirstChild("Game")
 		local wl=0
 		local flicker=false
@@ -268,27 +286,24 @@ hbConn=Run.Heartbeat:Connect(function(dt)
 		end
 
 		if g then
+			if st.megaHitbox then boostInteractables(g,true) end
 			if st.noInfect then
 				for _,obj in ipairs(g:GetChildren()) do if string.find(obj.Name,"Lamp") and obj:FindFirstChild("IsOn") then obj.IsOn.Value=true end end
 			end
 
-			-- 1. Дистанционная починка генератора (без перемещения)
+			-- 1. Генератор (Ключ в руки + ClickDetector / ProximityPrompt)
 			local gen=g:FindFirstChild("Generator")
 			local genOn=gen and gen:FindFirstChild("IsOn")
 			if genOn then
 				lblGen.Text=genOn.Value and "Генератор: РАБОТАЕТ" or "⚠️ ГЕНЕРАТОР СЛОМАН!"
 				lblGen.TextColor3=genOn.Value and Color3.fromRGB(120,255,120) or Color3.fromRGB(255,80,80)
 				if st.autoGen and not genOn.Value then
-					local repEv=evFolder and evFolder:FindFirstChild("RepairGenerator")
-					if repEv then pcall(function() repEv:FireServer() end) end
-					local tl=autoEquip("Wrench")
-					if tl then pcall(function() tl:Activate() end) end
-					local cd=gen:FindFirstChildWhichIsA("ClickDetector",true)
-					if cd then pcall(function() fireclickdetector(cd) end) end
+					autoEquip("Wrench")
+					interactAllIn(gen)
 				end
 			end
 
-			-- 2. Дистанционное заколачивание досок (без перемещения)
+			-- 2. Дверь с досками (Молоток в руки + ClickDetector / ProximityPrompt)
 			local nmb=g:FindFirstChild("NoMovingBack")
 			if nmb then
 				local planksOn=0
@@ -296,41 +311,37 @@ hbConn=Run.Heartbeat:Connect(function(dt)
 				lblDoor.Text="Доски на двери: "..tostring(planksOn).." / 2"
 				lblDoor.TextColor3=(planksOn==2) and Color3.fromRGB(120,255,120) or Color3.fromRGB(255,180,60)
 				if st.autoPlanks and planksOn<2 then
-					local tl=autoEquip("Hammer")
-					if tl then pcall(function() tl:Activate() end) end
-					local cd=nmb:FindFirstChildWhichIsA("ClickDetector",true)
-					if cd then pcall(function() fireclickdetector(cd) end) end
+					autoEquip("Hammer")
+					interactAllIn(nmb)
 				end
 			end
 
-			-- 3. Дистанционный вентиль откачки воды (Valve)
+			-- 3. Вентиль откачки воды (ClickDetector / ProximityPrompt)
 			local valveModel=g:FindFirstChild("Valve")
-			local valvePart=valveModel and valveModel:FindFirstChild("Valve")
-			local valveCd=valvePart and valvePart:FindFirstChildOfClass("ClickDetector")
-			if st.autoValve and wl>20 and valveCd then
-				pcall(function() fireclickdetector(valveCd) end)
+			if st.autoValve and wl>20 and valveModel then
+				interactAllIn(valveModel)
 			end
 
-			-- 4. Дистанционное закрытие гермодвери при мигании (3-5 AM)
+			-- 4. Гермодверь к генератору (3-5 AM)
 			local shDoor=g:FindFirstChild("Door") and g.Door:FindFirstChild("Door")
 			local shStatus=shDoor and shDoor:FindFirstChild("Status")
 			local shOpen=shStatus and shStatus:FindFirstChild("IsOpen")
-			local shCd=shDoor and shDoor:FindFirstChild("Detector") and shDoor.Detector:FindFirstChildOfClass("ClickDetector")
 			if shOpen then
 				lblShelterDoor.Text=shOpen.Value and "Гермодверь: ОТКРЫТА" or "Гермодверь: ЗАКРЫТА"
 				lblShelterDoor.TextColor3=shOpen.Value and Color3.fromRGB(255,200,90) or Color3.fromRGB(120,255,120)
-				if st.antiFlicker and flicker and shOpen.Value and shCd then
-					pcall(function() fireclickdetector(shCd) end)
+				if st.antiFlicker and flicker and shOpen.Value then
+					interactAllIn(shDoor)
 				end
 			end
 
-			-- 5. Авто-действие вблизи (если подошёл сам)
+			-- 5. Авто-действие вблизи (10 студов)
 			if st.autoAction then
 				local genPart=gen and gen:FindFirstChild("GenFixPart")
-				if genPart and (genPart.Position-r.Position).Magnitude<=10 then local tl=autoEquip("Wrench") if tl then pcall(function() tl:Activate() end) end end
+				if genPart and (genPart.Position-r.Position).Magnitude<=10 then autoEquip("Wrench") interactAllIn(gen) end
 				local doorPart=nmb and nmb:FindFirstChild("FixDoorPart")
-				if doorPart and (doorPart.Position-r.Position).Magnitude<=10 then local tl=autoEquip("Hammer") if tl then pcall(function() tl:Activate() end) end end
-				if valvePart and valveCd and (valvePart.Position-r.Position).Magnitude<=10 then pcall(function() fireclickdetector(valveCd) end) end
+				if doorPart and (doorPart.Position-r.Position).Magnitude<=10 then autoEquip("Hammer") interactAllIn(nmb) end
+				local valvePart=valveModel and valveModel:FindFirstChild("Valve")
+				if valvePart and (valvePart.Position-r.Position).Magnitude<=10 then interactAllIn(valveModel) end
 			end
 		end
 	end
