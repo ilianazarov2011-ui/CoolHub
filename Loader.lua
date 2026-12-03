@@ -4,7 +4,7 @@ local MarketplaceService = game:GetService("MarketplaceService")
 local UserInputService = game:GetService("UserInputService")
 
 local LP = Players.LocalPlayer
-local BASE = "https://githubusercontent.com"
+local BASE = "https://".."raw.".."githubusercontent"..".com/ilianazarov2011-ui/CoolHub/main/"
 
 local scripts = {
 	{
