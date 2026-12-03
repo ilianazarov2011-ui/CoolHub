@@ -237,7 +237,7 @@ for idx, item in ipairs(scripts) do
 	sLbl.Size = UDim2.new(1, -16, 0, 32)
 	sLbl.Position = UDim2.new(0, 10, 0, 34)
 	sLbl.Text = item.desc
-	sLbl.Font = Enum.Font.GothaGotham
+	sLbl.Font = Enum.Font.Gotham
 	sLbl.TextSize = 11
 	sLbl.TextWrapped = true
 	sLbl.TextColor3 = isRec and Color3.fromRGB(55, 55, 55) or Color3.fromRGB(155, 155, 155)
