@@ -553,6 +553,42 @@ local bReload = utilBtn("🔄 Перезагрузить лаунчер (Обн�
 local bCopy = utilBtn("📋 Скопировать PlaceId (" .. tostring(game.PlaceId) .. ")", false)
 local bRejoin = utilBtn("🚪 Перезайти на этот сервер (Rejoin)", false)
 local bHop = utilBtn("🌐 Сменить сервер (Server Hop)", false)
+local bDump = utilBtn("🔍 Сделать дамп карты (В буфер обмена)", false)
+bind(bDump.MouseButton1Click, function()
+	bDump.Text = "Сканирование карты..."
+	task.wait(0.05)
+	local out = { "=== COOLHUB DUMP (" .. tostring(game.PlaceId) .. ") ===" }
+	local function scan(root, label, maxDepth)
+		table.insert(out, "\n--- " .. label .. " ---")
+		local function walk(obj, depth, prefix)
+			if depth > maxDepth or #out > 450 then return end
+			for _, ch in ipairs(obj:GetChildren()) do
+				local cls = ch.ClassName
+				local isKey = ch:IsA("Folder") or ch:IsA("Model") or ch:IsA("Tool")
+					or ch:IsA("RemoteEvent") or ch:IsA("RemoteFunction")
+					or ch:IsA("ClickDetector") or ch:IsA("ProximityPrompt")
+					or ch:IsA("TouchTransmitter") or ch.Name == "HealPad" or ch.Name == "DeathPlates"
+				if isKey and not game:GetService("Players"):GetPlayerFromCharacter(ch) then
+					table.insert(out, prefix .. ch.Name .. " [" .. cls .. "]")
+					walk(ch, depth + 1, prefix .. "  ")
+				end
+			end
+		end
+		walk(root, 1, "")
+	end
+	scan(workspace, "WORKSPACE", 3)
+	scan(game:GetService("ReplicatedStorage"), "REPLICATED STORAGE", 3)
+	local res = table.concat(out, "\n")
+	if setclipboard then
+		setclipboard(res)
+		bDump.Text = "✅ Дамп скопирован (" .. #out .. " строк)!"
+	else
+		warn(res)
+		bDump.Text = "⚠️ Выведено в консоль (F9)"
+	end
+	task.wait(1.8)
+	if bDump.Parent then bDump.Text = "🔍 Сделать дамп карты (В буфер обмена)" end
+end)
 
 bind(LP.Idled, function()
 	if antiAfkOn then pcall(function() VirtualUser:CaptureController() VirtualUser:ClickButton2(Vector2.new()) end) end
