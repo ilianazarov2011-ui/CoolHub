@@ -11,7 +11,7 @@ local Debris = game:GetService("Debris")
 
 local LP = Players.LocalPlayer
 local BASE = "https://" .. "raw." .. "githubusercontent" .. ".com/ilianazarov2011-ui/CoolHub/main/"
-local FIREBASE_URL = "https://firebaseio.com"
+local FIREBASE_URL = "https://cool-c8bb0-default-rtdb.firebaseio.com"
 
 local scripts = {
 	{ id = "sfoth", name = "Dark SFOTH", desc = "Образы BigJoinRU & 75x, бой, хитбокс и сбор мечей", file = "DarkSFOTH.lua", placeIds = { 114899836055363 } },
