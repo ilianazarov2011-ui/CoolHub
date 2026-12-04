@@ -1,355 +1,420 @@
-local P,CG,RS,Run,Lighting,UIS=game:GetService("Players"),game:GetService("CoreGui"),game:GetService("ReplicatedStorage"),game:GetService("RunService"),game:GetService("Lighting"),game:GetService("UserInputService")
-local LP=P.LocalPlayer
+local P, CG, RS, Run, Lighting, UIS = game:GetService("Players"), game:GetService("CoreGui"), game:GetService("ReplicatedStorage"), game:GetService("RunService"), game:GetService("Lighting"), game:GetService("UserInputService")
+local LP = P.LocalPlayer
 
-local guiParent=(type(gethui)=="function" and gethui()) or CG
-if not pcall(function() return guiParent.Name end) then guiParent=LP:WaitForChild("PlayerGui") end
+local function addHubStat(key, val, isMax)
+	local fn = (type(getgenv) == "function" and getgenv().CoolHub_AddStat) or _G.CoolHub_AddStat
+	if type(fn) == "function" then pcall(fn, key, val, isMax) end
+end
+
+local conns = {}
+local function bind(sig, fn)
+	local c = sig:Connect(fn)
+	table.insert(conns, c)
+	return c
+end
+
+local guiParent = (type(gethui) == "function" and gethui()) or CG
+if not pcall(function() return guiParent.Name end) then guiParent = LP:WaitForChild("PlayerGui") end
 if guiParent:FindFirstChild("CoolHub_AM") then guiParent.CoolHub_AM:Destroy() end
 
-local SG=Instance.new("ScreenGui",guiParent)
-SG.Name="CoolHub_AM"
-SG.ResetOnSpawn=false
+local SG = Instance.new("ScreenGui", guiParent)
+SG.Name = "CoolHub_AM"
+SG.ResetOnSpawn = false
 
-local M=Instance.new("Frame",SG)
-M.Size=UDim2.new(0,480,0,295)
-M.Position=UDim2.new(0.5,0,0.52,0)
-M.AnchorPoint=Vector2.new(0.5,0.5)
-M.BackgroundColor3=Color3.fromRGB(11,11,11)
-Instance.new("UICorner",M).CornerRadius=UDim.new(0,12)
+local M = Instance.new("Frame", SG)
+M.Size = UDim2.new(0, 485, 0, 305)
+M.Position = UDim2.new(0.5, 0, 0.52, 0)
+M.AnchorPoint = Vector2.new(0.5, 0.5)
+M.BackgroundColor3 = Color3.fromRGB(11, 11, 11)
+Instance.new("UICorner", M).CornerRadius = UDim.new(0, 12)
 
-local scObj=Instance.new("UIScale",M)
-local cam=workspace.CurrentCamera
-if cam and cam.ViewportSize.Y<420 then scObj.Scale=math.clamp(cam.ViewportSize.Y/360,0.75,1) end
+local scObj = Instance.new("UIScale", M)
+local cam = workspace.CurrentCamera
+if cam and cam.ViewportSize.Y < 420 then scObj.Scale = math.clamp(cam.ViewportSize.Y / 360, 0.75, 1) end
 
-local S=Instance.new("UIStroke",M) S.Color=Color3.fromRGB(245,245,245) S.Thickness=1.5
-local H=Instance.new("Frame",M) H.Size=UDim2.new(1,0,0,40) H.BackgroundColor3=Color3.fromRGB(20,20,20) H.BorderSizePixel=0
-Instance.new("UICorner",H).CornerRadius=UDim.new(0,12)
+local S = Instance.new("UIStroke", M) S.Color = Color3.fromRGB(245, 245, 245) S.Thickness = 1.5
+local H = Instance.new("Frame", M) H.Size = UDim2.new(1, 0, 0, 40) H.BackgroundColor3 = Color3.fromRGB(20, 20, 20) H.BorderSizePixel = 0
+Instance.new("UICorner", H).CornerRadius = UDim.new(0, 12)
 
-local drag,dIn,dStart,sPos
-H.InputBegan:Connect(function(i)
-	if i.UserInputType==Enum.UserInputType.MouseButton1 or i.UserInputType==Enum.UserInputType.Touch then
-		drag=true dStart=i.Position sPos=M.Position
-		i.Changed:Connect(function() if i.UserInputState==Enum.UserInputState.End then drag=false end end)
+local drag, dIn, dStart, sPos
+bind(H.InputBegan, function(i)
+	if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then
+		drag = true dStart = i.Position sPos = M.Position
+		local ec
+		ec = i.Changed:Connect(function() if i.UserInputState == Enum.UserInputState.End then drag = false if ec then ec:Disconnect() end end end)
 	end
 end)
-H.InputChanged:Connect(function(i) if i.UserInputType==Enum.UserInputType.MouseMovement or i.UserInputType==Enum.UserInputType.Touch then dIn=i end end)
-UIS.InputChanged:Connect(function(i) if i==dIn and drag then local d=i.Position-dStart M.Position=UDim2.new(sPos.X.Scale,sPos.X.Offset+d.X,sPos.Y.Scale,sPos.Y.Offset+d.Y) end end)
+bind(H.InputChanged, function(i) if i.UserInputType == Enum.UserInputType.MouseMovement or i.UserInputType == Enum.UserInputType.Touch then dIn = i end end)
+bind(UIS.InputChanged, function(i) if i == dIn and drag then local d = i.Position - dStart M.Position = UDim2.new(sPos.X.Scale, sPos.X.Offset + d.X, sPos.Y.Scale, sPos.Y.Offset + d.Y) end end)
 
-local T=Instance.new("TextLabel",H) T.Size=UDim2.new(1,-90,1,0) T.Position=UDim2.new(0,14,0,0) T.Text="COOLHUB // AFTERMATH+"
-T.TextColor3=Color3.new(1,1,1) T.BackgroundTransparency=1 T.TextXAlignment=Enum.TextXAlignment.Left T.Font=Enum.Font.GothamBlack T.TextSize=14
+local T = Instance.new("TextLabel", H) T.Size = UDim2.new(1, -90, 1, 0) T.Position = UDim2.new(0, 14, 0, 0) T.Text = "COOLHUB // AFTERMATH v3"
+T.TextColor3 = Color3.new(1, 1, 1) T.BackgroundTransparency = 1 T.TextXAlignment = Enum.TextXAlignment.Left T.Font = Enum.Font.GothamBlack T.TextSize = 14
 
-local MB=Instance.new("TextButton",H) MB.Size=UDim2.new(0,28,0,28) MB.Position=UDim2.new(1,-68,0,6) MB.Text="—"
-MB.Font=Enum.Font.GothamBold MB.TextSize=13 MB.BackgroundColor3=Color3.fromRGB(245,245,245) MB.TextColor3=Color3.fromRGB(10,10,10)
-Instance.new("UICorner",MB).CornerRadius=UDim.new(0,7)
+local MB = Instance.new("TextButton", H) MB.Size = UDim2.new(0, 28, 0, 28) MB.Position = UDim2.new(1, -68, 0, 6) MB.Text = "—"
+MB.Font = Enum.Font.GothamBold MB.TextSize = 13 MB.BackgroundColor3 = Color3.fromRGB(245, 245, 245) MB.TextColor3 = Color3.fromRGB(10, 10, 10)
+Instance.new("UICorner", MB).CornerRadius = UDim.new(0, 7)
 
-local CB=Instance.new("TextButton",H) CB.Size=UDim2.new(0,28,0,28) CB.Position=UDim2.new(1,-34,0,6) CB.Text="X"
-CB.Font=Enum.Font.GothamBold CB.TextSize=13 CB.BackgroundColor3=Color3.fromRGB(245,245,245) CB.TextColor3=Color3.fromRGB(10,10,10)
-Instance.new("UICorner",CB).CornerRadius=UDim.new(0,7)
+local CB = Instance.new("TextButton", H) CB.Size = UDim2.new(0, 28, 0, 28) CB.Position = UDim2.new(1, -34, 0, 6) CB.Text = "X"
+CB.Font = Enum.Font.GothamBold CB.TextSize = 13 CB.BackgroundColor3 = Color3.fromRGB(245, 245, 245) CB.TextColor3 = Color3.fromRGB(10, 10, 10)
+Instance.new("UICorner", CB).CornerRadius = UDim.new(0, 7)
 
-local Body=Instance.new("Frame",M) Body.Size=UDim2.new(1,0,1,-40) Body.Position=UDim2.new(0,0,0,40) Body.BackgroundTransparency=1
-local min=false
-MB.MouseButton1Click:Connect(function() min=not min Body.Visible=not min M.Size=min and UDim2.new(0,480,0,40) or UDim2.new(0,480,0,295) MB.Text=min and "+" or "—" end)
+local Body = Instance.new("Frame", M) Body.Size = UDim2.new(1, 0, 1, -40) Body.Position = UDim2.new(0, 0, 0, 40) Body.BackgroundTransparency = 1
+local min = false
+bind(MB.MouseButton1Click, function() min = not min Body.Visible = not min M.Size = min and UDim2.new(0, 485, 0, 40) or UDim2.new(0, 485, 0, 305) MB.Text = min and "+" or "—" end)
 
-local Side=Instance.new("Frame",Body) Side.Size=UDim2.new(0,128,1,-14) Side.Position=UDim2.new(0,8,0,7) Side.BackgroundColor3=Color3.fromRGB(16,16,16)
-Instance.new("UICorner",Side).CornerRadius=UDim.new(0,10)
-Instance.new("UIListLayout",Side).Padding=UDim.new(0,5)
-local sPad=Instance.new("UIPadding",Side) sPad.PaddingTop=UDim.new(0,7) sPad.PaddingLeft=UDim.new(0,6) sPad.PaddingRight=UDim.new(0,6)
+local Side = Instance.new("Frame", Body) Side.Size = UDim2.new(0, 128, 1, -14) Side.Position = UDim2.new(0, 8, 0, 7) Side.BackgroundColor3 = Color3.fromRGB(16, 16, 16)
+Instance.new("UICorner", Side).CornerRadius = UDim.new(0, 10)
+Instance.new("UIListLayout", Side).Padding = UDim.new(0, 5)
+local sPad = Instance.new("UIPadding", Side) sPad.PaddingTop = UDim.new(0, 7) sPad.PaddingLeft = UDim.new(0, 6) sPad.PaddingRight = UDim.new(0, 6)
 
-local Cont=Instance.new("Frame",Body) Cont.Size=UDim2.new(1,-150,1,-14) Cont.Position=UDim2.new(0,142,0,7) Cont.BackgroundTransparency=1
-local tabs,pgs={},{}
+local Cont = Instance.new("Frame", Body) Cont.Size = UDim2.new(1, -150, 1, -14) Cont.Position = UDim2.new(0, 142, 0, 7) Cont.BackgroundTransparency = 1
+local tabs, pgs = {}, {}
 local function switch(idx)
-	for j=1,3 do
-		pgs[j].Visible=(j==idx)
-		tabs[j].BackgroundColor3=(j==idx) and Color3.fromRGB(245,245,245) or Color3.fromRGB(24,24,24)
-		tabs[j].TextColor3=(j==idx) and Color3.fromRGB(10,10,10) or Color3.fromRGB(215,215,215)
+	for j = 1, 3 do
+		pgs[j].Visible = (j == idx)
+		tabs[j].BackgroundColor3 = (j == idx) and Color3.fromRGB(245, 245, 245) or Color3.fromRGB(24, 24, 24)
+		tabs[j].TextColor3 = (j == idx) and Color3.fromRGB(10, 10, 10) or Color3.fromRGB(215, 215, 215)
 	end
 end
 
-for i,n in ipairs({"Автопилот Базы","Защита и Свет","Монитор 0-6 AM"}) do
-	local tb=Instance.new("TextButton",Side) tb.Size=UDim2.new(1,0,0,32) tb.Text=n tb.Font=Enum.Font.GothamBold tb.TextSize=11
-	Instance.new("UICorner",tb).CornerRadius=UDim.new(0,7) tabs[i]=tb
-	local sc=Instance.new("ScrollingFrame",Cont) sc.Size=UDim2.new(1,0,1,0) sc.BackgroundTransparency=1 sc.BorderSizePixel=0
-	sc.ScrollBarThickness=3 sc.ScrollBarImageColor3=Color3.fromRGB(245,245,245) sc.AutomaticCanvasSize=Enum.AutomaticSize.Y sc.CanvasSize=UDim2.new(0,0,0,0)
-	Instance.new("UIListLayout",sc).Padding=UDim.new(0,5) Instance.new("UIPadding",sc).PaddingRight=UDim.new(0,6)
-	pgs[i]=sc tb.MouseButton1Click:Connect(function() switch(i) end)
+for i, n in ipairs({ "Автопилот Базы", "Защита и Свет", "Монитор 0-6 AM" }) do
+	local tb = Instance.new("TextButton", Side) tb.Size = UDim2.new(1, 0, 0, 32) tb.Text = n tb.Font = Enum.Font.GothamBold tb.TextSize = 11
+	Instance.new("UICorner", tb).CornerRadius = UDim.new(0, 7) tabs[i] = tb
+	local sc = Instance.new("ScrollingFrame", Cont) sc.Size = UDim2.new(1, 0, 1, 0) sc.BackgroundTransparency = 1 sc.BorderSizePixel = 0
+	sc.ScrollBarThickness = 3 sc.ScrollBarImageColor3 = Color3.fromRGB(245, 245, 245) sc.AutomaticCanvasSize = Enum.AutomaticSize.Y sc.CanvasSize = UDim2.new(0, 0, 0, 0)
+	Instance.new("UIListLayout", sc).Padding = UDim.new(0, 5) Instance.new("UIPadding", sc).PaddingRight = UDim.new(0, 6)
+	pgs[i] = sc bind(tb.MouseButton1Click, function() switch(i) end)
 end
 switch(1)
 
-local function btn(p,t,w)
-	local b=Instance.new("TextButton",p) b.Size=UDim2.new(1,0,0,30) b.Text=t b.Font=Enum.Font.GothamSemibold b.TextSize=11
-	b.BackgroundColor3=w and Color3.fromRGB(245,245,245) or Color3.fromRGB(24,24,24) b.TextColor3=w and Color3.fromRGB(10,10,10) or Color3.fromRGB(240,240,240)
-	Instance.new("UICorner",b).CornerRadius=UDim.new(0,7)
-	local st=Instance.new("UIStroke",b) st.Color=w and Color3.new(1,1,1) or Color3.fromRGB(65,65,65) st.Thickness=1 return b
+local function btn(p, t, w)
+	local b = Instance.new("TextButton", p) b.Size = UDim2.new(1, 0, 0, 30) b.Text = t b.Font = Enum.Font.GothamSemibold b.TextSize = 11
+	b.BackgroundColor3 = w and Color3.fromRGB(245, 245, 245) or Color3.fromRGB(24, 24, 24) b.TextColor3 = w and Color3.fromRGB(10, 10, 10) or Color3.fromRGB(240, 240, 240)
+	Instance.new("UICorner", b).CornerRadius = UDim.new(0, 7)
+	local st = Instance.new("UIStroke", b) st.Color = w and Color3.new(1, 1, 1) or Color3.fromRGB(65, 65, 65) st.Thickness = 1 return b
 end
-local function tog(b,s,t) b.Text=t..(s and ": ON" or ": OFF") b.BackgroundColor3=s and Color3.fromRGB(245,245,245) or Color3.fromRGB(24,24,24) b.TextColor3=s and Color3.fromRGB(10,10,10) or Color3.fromRGB(240,240,240) end
+local function tog(b, s, t) b.Text = t .. (s and ": ON" or ": OFF") b.BackgroundColor3 = s and Color3.fromRGB(245, 245, 245) or Color3.fromRGB(24, 24, 24) b.TextColor3 = s and Color3.fromRGB(10, 10, 10) or Color3.fromRGB(240, 240, 240) end
 
-local st={megaHitbox=false,autoGen=false,autoPlanks=false,autoValve=false,antiFlicker=false,autoAction=false,noInfect=false,infLight=false,fullbright=false,softSprint=false,espAll=false}
--- === ВКЛАДКА 1: CLICKDETECTOR + PROXIMITYPROMPT (2048 СТ.) ===
-local bMaxClick=btn(pgs[1],"Дальность всех Click/Prompt (2048 ст.): OFF",true)
-local bAutoGen=btn(pgs[1],"Авто-починка Генератора (Ключ): OFF",false)
-local bAutoPlanks=btn(pgs[1],"Авто-доски на двери (Молоток): OFF",false)
-local bAutoValve=btn(pgs[1],"Авто-вентиль откачки воды: OFF",false)
-local bAntiFlicker=btn(pgs[1],"Авто-закрытие двери в 3-5 AM: OFF",false)
-local bAutoAct=btn(pgs[1],"Авто-действие вблизи (10 ст.): OFF",false)
-local bGrabHammer=btn(pgs[1],"Взять Молоток с пола (Click/Prompt)",false)
+local st = { fullAuto = false, megaHitbox = false, autoGen = false, autoGrid = false, autoPlanks = false, autoValve = false, antiFlicker = false, noInfect = false, noKick = false, infLight = false, fullbright = false, softSprint = false, espAll = false }
 
-local function boostInteractables(root,enable)
+-- === ВКЛАДКА 1: АВТОПИЛОТ БАЗЫ ===
+local bFullAuto = btn(pgs[1], "🚀 ПОЛНЫЙ АВТОПИЛОТ БАЗЫ (ВСЁ): OFF", true)
+local bAutoGen = btn(pgs[1], "Авто-Генератор (Event + Ключ): OFF", false)
+local bAutoGrid = btn(pgs[1], "Авто-Электросеть (Powergrid): OFF", false)
+local bAutoPlanks = btn(pgs[1], "Авто-доски на двери (Молоток): OFF", false)
+local bAutoValve = btn(pgs[1], "Авто-вентиль откачки воды: OFF", false)
+local bAntiFlicker = btn(pgs[1], "Авто-закрытие двери в 3-5 AM: OFF", false)
+local bMaxClick = btn(pgs[1], "Дальность всех Click/Prompt (2048 ст.): OFF", false)
+local bGrabTools = btn(pgs[1], "Собрать все инструменты с карты (Tools)", false)
+
+local function boostInteractables(root, enable)
 	if not root then return end
-	for _,obj in ipairs(root:GetDescendants()) do
+	for _, obj in ipairs(root:GetDescendants()) do
 		if obj:IsA("ClickDetector") then
-			obj.MaxActivationDistance=enable and 2048 or 12
+			obj.MaxActivationDistance = enable and 2048 or 12
 		elseif obj:IsA("ProximityPrompt") then
-			obj.MaxActivationDistance=enable and 2048 or 10
-			if enable then obj.HoldDuration=0 end
+			obj.MaxActivationDistance = enable and 2048 or 10
+			if enable then obj.HoldDuration = 0 end
 		end
 	end
 end
 
-bMaxClick.MouseButton1Click:Connect(function()
-	st.megaHitbox=not st.megaHitbox
-	tog(bMaxClick,st.megaHitbox,"Дальность всех Click/Prompt (2048 ст.)")
-	boostInteractables(workspace:FindFirstChild("Game"),st.megaHitbox)
+bind(bFullAuto.MouseButton1Click, function()
+	st.fullAuto = not st.fullAuto
+	tog(bFullAuto, st.fullAuto, "🚀 ПОЛНЫЙ АВТОПИЛОТ БАЗЫ (ВСЁ)")
+	st.autoGen = st.fullAuto tog(bAutoGen, st.autoGen, "Авто-Генератор (Event + Ключ)")
+	st.autoGrid = st.fullAuto tog(bAutoGrid, st.autoGrid, "Авто-Электросеть (Powergrid)")
+	st.autoPlanks = st.fullAuto tog(bAutoPlanks, st.autoPlanks, "Авто-доски на двери (Молоток)")
+	st.autoValve = st.fullAuto tog(bAutoValve, st.autoValve, "Авто-вентиль откачки воды")
+	st.antiFlicker = st.fullAuto tog(bAntiFlicker, st.antiFlicker, "Авто-закрытие двери в 3-5 AM")
+	st.megaHitbox = st.fullAuto tog(bMaxClick, st.megaHitbox, "Дальность всех Click/Prompt (2048 ст.)")
+	boostInteractables(workspace:FindFirstChild("Game"), st.megaHitbox)
 end)
 
-bAutoGen.MouseButton1Click:Connect(function() st.autoGen=not st.autoGen tog(bAutoGen,st.autoGen,"Авто-починка Генератора (Ключ)") end)
-bAutoPlanks.MouseButton1Click:Connect(function() st.autoPlanks=not st.autoPlanks tog(bAutoPlanks,st.autoPlanks,"Авто-доски на двери (Молоток)") end)
-bAutoValve.MouseButton1Click:Connect(function() st.autoValve=not st.autoValve tog(bAutoValve,st.autoValve,"Авто-вентиль откачки воды") end)
-bAntiFlicker.MouseButton1Click:Connect(function() st.antiFlicker=not st.antiFlicker tog(bAntiFlicker,st.antiFlicker,"Авто-закрытие двери в 3-5 AM") end)
-bAutoAct.MouseButton1Click:Connect(function() st.autoAction=not st.autoAction tog(bAutoAct,st.autoAction,"Авто-действие вблизи (10 ст.)") end)
+bind(bAutoGen.MouseButton1Click, function() st.autoGen = not st.autoGen tog(bAutoGen, st.autoGen, "Авто-Генератор (Event + Ключ)") end)
+bind(bAutoGrid.MouseButton1Click, function() st.autoGrid = not st.autoGrid tog(bAutoGrid, st.autoGrid, "Авто-Электросеть (Powergrid)") end)
+bind(bAutoPlanks.MouseButton1Click, function() st.autoPlanks = not st.autoPlanks tog(bAutoPlanks, st.autoPlanks, "Авто-доски на двери (Молоток)") end)
+bind(bAutoValve.MouseButton1Click, function() st.autoValve = not st.autoValve tog(bAutoValve, st.autoValve, "Авто-вентиль откачки воды") end)
+bind(bAntiFlicker.MouseButton1Click, function() st.antiFlicker = not st.antiFlicker tog(bAntiFlicker, st.antiFlicker, "Авто-закрытие двери в 3-5 AM") end)
 
-bGrabHammer.MouseButton1Click:Connect(function()
-	local g=workspace:FindFirstChild("Game")
-	local hm=g and g:FindFirstChild("Hammer")
-	if hm then
-		boostInteractables(hm,true)
-		for _,v in ipairs(hm:GetDescendants()) do
-			if v:IsA("ClickDetector") then pcall(function() fireclickdetector(v) end)
-			elseif v:IsA("ProximityPrompt") and fireproximityprompt then pcall(function() fireproximityprompt(v) end) end
-		end
-		bGrabHammer.Text="Молоток подобран!"
-	else
-		bGrabHammer.Text="Молоток уже в инвентаре"
-	end
-	task.wait(1.4) bGrabHammer.Text="Взять Молоток с пола (Click/Prompt)"
+bind(bMaxClick.MouseButton1Click, function()
+	st.megaHitbox = not st.megaHitbox
+	tog(bMaxClick, st.megaHitbox, "Дальность всех Click/Prompt (2048 ст.)")
+	boostInteractables(workspace:FindFirstChild("Game"), st.megaHitbox)
 end)
 
--- === ВКЛАДКА 2: ЗАЩИТА И СВЕТ ===
-local bNoInf=btn(pgs[2],"Анти-Инфекция (Сброс + Свет ламп): OFF",true)
-local bLight=btn(pgs[2],"Бесконечный фонарик (Без разряда): OFF",false)
-local bBright=btn(pgs[2],"Яркий свет (Блэкаут 5 AM): OFF",false)
-local bSprint=btn(pgs[2],"Мягкий спринт (Без кика): OFF",false)
-local bEsp=btn(pgs[2],"Подсветить все точки (ESP): OFF",false)
-
-pcall(function()
-	if hookmetamethod and getnamecallmethod then
-		local oldNamecall
-		oldNamecall=hookmetamethod(game,"__namecall",function(self,...)
-			local method=getnamecallmethod()
-			if st.noInfect and (method=="FireServer" or method=="Fire") then
-				local n=tostring(self.Name)
-				if n=="GameEnd_NotGood" or n=="InfectionDeath" then return nil end
+bind(bGrabTools.MouseButton1Click, function()
+	local g = workspace:FindFirstChild("Game")
+	local cnt = 0
+	if g then
+		for _, obj in ipairs(g:GetDescendants()) do
+			if obj.Name == "Tools" or obj.Name == "Hammer" or obj.Name == "Wrench" or obj.Name == "Flashlight" then
+				boostInteractables(obj, true)
+				for _, v in ipairs(obj:GetDescendants()) do
+					if v:IsA("ClickDetector") then pcall(function() fireclickdetector(v) end) cnt = cnt + 1
+					elseif v:IsA("ProximityPrompt") and fireproximityprompt then pcall(function() fireproximityprompt(v) end) cnt = cnt + 1 end
+				end
 			end
-			return oldNamecall(self,...)
-		end)
+		end
 	end
+	bGrabTools.Text = (cnt > 0) and "Инструменты собраны!" or "Инструменты уже взяты"
+	task.wait(1.3)
+	if bGrabTools.Parent then bGrabTools.Text = "Собрать все инструменты с карты (Tools)" end
 end)
+-- === ВКЛАДКА 2: ЗАЩИТА И СВЕТ ===
+local bNoInf = btn(pgs[2], "Анти-Инфекция (Убрать триггеры + Свет): OFF", true)
+local bNoKick = btn(pgs[2], "Отключить KickBarriers (Анти-Кик): OFF", false)
+local bLight = btn(pgs[2], "Бесконечный фонарик (Без разряда): OFF", false)
+local bBright = btn(pgs[2], "Яркий свет (Блэкаут 5 AM): OFF", false)
+local bSprint = btn(pgs[2], "Мягкий спринт (Event + Выносливость): OFF", false)
+local bEsp = btn(pgs[2], "Подсветить все точки (ESP): OFF", false)
 
-bNoInf.MouseButton1Click:Connect(function()
-	st.noInfect=not st.noInfect tog(bNoInf,st.noInfect,"Анти-Инфекция (Сброс + Свет ламп)")
-	local infFolder=RS:FindFirstChild("InfectedParts")
-	if infFolder then
-		for _,p in ipairs(infFolder:GetDescendants()) do if p:IsA("BasePart") then p.CanTouch=not st.noInfect end end
-	end
-end)
-
-bLight.MouseButton1Click:Connect(function() st.infLight=not st.infLight tog(bLight,st.infLight,"Бесконечный фонарик (Без разряда)") end)
-
-local oldAmb,oldOut,oldBright=Lighting.Ambient,Lighting.OutdoorAmbient,Lighting.Brightness
-bBright.MouseButton1Click:Connect(function()
-	st.fullbright=not st.fullbright tog(bBright,st.fullbright,"Яркий свет (Блэкаут 5 AM)")
-	if st.fullbright then
-		Lighting.Ambient=Color3.new(1,1,1) Lighting.OutdoorAmbient=Color3.new(1,1,1) Lighting.Brightness=2 Lighting.FogEnd=100000
-	else
-		Lighting.Ambient=oldAmb Lighting.OutdoorAmbient=oldOut Lighting.Brightness=oldBright
-	end
-end)
-
-bSprint.MouseButton1Click:Connect(function() st.softSprint=not st.softSprint tog(bSprint,st.softSprint,"Мягкий спринт (Без кика)") end)
-local function addMarker(obj,labelText,col)
-	if not obj then return end
-	local part=obj:IsA("BasePart") and obj or (obj:IsA("Model") and (obj.PrimaryPart or obj:FindFirstChildWhichIsA("BasePart",true))) or obj:FindFirstChildWhichIsA("BasePart",true)
-	if not part or part:FindFirstChild("AM_SafeMark") then return end
-	local box=Instance.new("SelectionBox",part) box.Name="AM_SafeMark" box.Adornee=part box.Color3=col box.LineThickness=0.05
-	local bg=Instance.new("BillboardGui",part) bg.Name="AM_SafeMark" bg.Adornee=part bg.Size=UDim2.new(0,120,0,26) bg.AlwaysOnTop=true
-	local tx=Instance.new("TextLabel",bg) tx.Size=UDim2.new(1,0,1,0) tx.BackgroundTransparency=1 tx.Text=labelText tx.TextColor3=col tx.TextStrokeTransparency=0.2 tx.Font=Enum.Font.GothamBlack tx.TextSize=11
+local infNames = {}
+local infFolder = RS:FindFirstChild("InfectedParts")
+if infFolder then
+	for _, ch in ipairs(infFolder:GetDescendants()) do infNames[ch.Name] = true end
 end
 
-bEsp.MouseButton1Click:Connect(function()
-	st.espAll=not st.espAll tog(bEsp,st.espAll,"Подсветить все точки (ESP)")
-	local g=workspace:FindFirstChild("Game") if not g then return end
-	for _,v in ipairs(g:GetDescendants()) do if v.Name=="AM_SafeMark" then v:Destroy() end end
+local function disableInfectionTriggers(disable)
+	if infFolder then
+		for _, p in ipairs(infFolder:GetDescendants()) do
+			if p:IsA("BasePart") then p.CanTouch = not disable end
+		end
+	end
+	for _, obj in ipairs(workspace:GetDescendants()) do
+		if obj:IsA("BasePart") and not P:GetPlayerFromCharacter(obj.Parent) then
+			local n = obj.Name
+			local pn = obj.Parent and obj.Parent.Name or ""
+			if infNames[n] or infNames[pn] or n == "Puddle" or pn == "Puddle" or string.find(n, "Infect") or string.find(pn, "Infect") or string.find(pn, "ToxicFlower") then
+				obj.CanTouch = not disable
+			end
+		end
+	end
+end
+
+bind(bNoInf.MouseButton1Click, function()
+	st.noInfect = not st.noInfect
+	tog(bNoInf, st.noInfect, "Анти-Инфекция (Убрать триггеры + Свет)")
+	disableInfectionTriggers(st.noInfect)
+end)
+
+bind(bNoKick.MouseButton1Click, function()
+	st.noKick = not st.noKick
+	tog(bNoKick, st.noKick, "Отключить KickBarriers (Анти-Кик)")
+	local kb = workspace:FindFirstChild("KickBarriers")
+	if kb then
+		for _, p in ipairs(kb:GetDescendants()) do
+			if p:IsA("BasePart") then
+				p.CanTouch = not st.noKick
+				p.CanCollide = not st.noKick
+			end
+		end
+	end
+end)
+
+bind(bLight.MouseButton1Click, function() st.infLight = not st.infLight tog(bLight, st.infLight, "Бесконечный фонарик (Без разряда)") end)
+
+local oldAmb, oldOut, oldBright, oldFog = Lighting.Ambient, Lighting.OutdoorAmbient, Lighting.Brightness, Lighting.FogEnd
+bind(bBright.MouseButton1Click, function()
+	st.fullbright = not st.fullbright tog(bBright, st.fullbright, "Яркий свет (Блэкаут 5 AM)")
+	if st.fullbright then
+		Lighting.Ambient = Color3.new(1, 1, 1) Lighting.OutdoorAmbient = Color3.new(1, 1, 1) Lighting.Brightness = 2 Lighting.FogEnd = 100000
+	else
+		Lighting.Ambient = oldAmb Lighting.OutdoorAmbient = oldOut Lighting.Brightness = oldBright Lighting.FogEnd = oldFog
+	end
+end)
+
+bind(bSprint.MouseButton1Click, function()
+	st.softSprint = not st.softSprint
+	tog(bSprint, st.softSprint, "Мягкий спринт (Event + Выносливость)")
+	local evs = RS:FindFirstChild("Events")
+	local spEv = evs and evs:FindFirstChild("SprintToggle")
+	if spEv then pcall(function() spEv:FireServer(st.softSprint) end) end
+end)
+
+local function addMarker(obj, labelText, col)
+	if not obj then return end
+	local part = obj:IsA("BasePart") and obj or (obj:IsA("Model") and (obj.PrimaryPart or obj:FindFirstChildWhichIsA("BasePart", true))) or obj:FindFirstChildWhichIsA("BasePart", true)
+	if not part or part:FindFirstChild("AM_SafeMark") then return end
+	local box = Instance.new("SelectionBox", part) box.Name = "AM_SafeMark" box.Adornee = part box.Color3 = col box.LineThickness = 0.05
+	local bg = Instance.new("BillboardGui", part) bg.Name = "AM_SafeMark" bg.Adornee = part bg.Size = UDim2.new(0, 120, 0, 26) bg.AlwaysOnTop = true
+	local tx = Instance.new("TextLabel", bg) tx.Size = UDim2.new(1, 0, 1, 0) tx.BackgroundTransparency = 1 tx.Text = labelText tx.TextColor3 = col tx.TextStrokeTransparency = 0.2 tx.Font = Enum.Font.GothamBlack tx.TextSize = 11
+end
+
+bind(bEsp.MouseButton1Click, function()
+	st.espAll = not st.espAll tog(bEsp, st.espAll, "Подсветить все точки (ESP)")
+	local g = workspace:FindFirstChild("Game") if not g then return end
+	for _, v in ipairs(g:GetDescendants()) do if v.Name == "AM_SafeMark" then v:Destroy() end end
 	if st.espAll then
-		addMarker(g:FindFirstChild("Generator") and g.Generator:FindFirstChild("GenFixPart") or g:FindFirstChild("Generator"),"⚡ ГЕНЕРАТОР",Color3.fromRGB(255,225,50))
-		addMarker(g:FindFirstChild("NoMovingBack") and g.NoMovingBack:FindFirstChild("FixDoorPart") or g:FindFirstChild("NoMovingBack"),"🚪 ДВЕРЬ (ДОСКИ)",Color3.fromRGB(255,140,40))
-		addMarker(g:FindFirstChild("Valve") and g.Valve:FindFirstChild("Valve") or g:FindFirstChild("Valve"),"💧 ВЕНТИЛЬ (ВОДА)",Color3.fromRGB(80,200,255))
-		addMarker(g:FindFirstChild("Door") and g.Door:FindFirstChild("Door"),"🛡️ ГЕРМОДВЕРЬ (3-5 AM)",Color3.fromRGB(120,255,140))
-		addMarker(g:FindFirstChild("Hammer"),"🔨 МОЛОТОК",Color3.fromRGB(200,200,255))
+		addMarker(g:FindFirstChild("Generator"), "⚡ ГЕНЕРАТОР", Color3.fromRGB(255, 225, 50))
+		addMarker(g:FindFirstChild("Powergrid"), "🔌 ЭЛЕКТРОСЕТЬ", Color3.fromRGB(255, 190, 60))
+		addMarker(g:FindFirstChild("NoMovingBack"), "🚪 ДВЕРЬ (ДОСКИ)", Color3.fromRGB(255, 140, 40))
+		addMarker(g:FindFirstChild("Valve"), "💧 ВЕНТИЛЬ (ВОДА)", Color3.fromRGB(80, 200, 255))
+		addMarker(g:FindFirstChild("Door") and g.Door:FindFirstChild("Door"), "🛡️ ГЕРМОДВЕРЬ (3-5 AM)", Color3.fromRGB(120, 255, 140))
+		for _, obj in ipairs(g:GetChildren()) do
+			if obj.Name == "Tools" then addMarker(obj, "🔨 ИНСТРУМЕНТЫ", Color3.fromRGB(200, 200, 255)) end
+		end
 	end
 end)
 
 -- === ВКЛАДКА 3: МОНИТОР 0-6 AM ===
-local lblClock=btn(pgs[3],"Часы убежища: Расчёт до 6 AM...",true)
-local lblWater=btn(pgs[3],"Уровень воды: Проверка...",false)
-local lblEvent=btn(pgs[3],"Ивенты (3-5 AM / 5 AM): Спокойно",false)
-local lblGen=btn(pgs[3],"Генератор: Проверка...",false)
-local lblDoor=btn(pgs[3],"Доски от монстра: Проверка...",false)
-local lblShelterDoor=btn(pgs[3],"Гермодверь генератора: Проверка...",false)
+local lblClock = btn(pgs[3], "Часы убежища: Расчёт до 6 AM...", true)
+local lblWater = btn(pgs[3], "Уровень воды: Проверка...", false)
+local lblEvent = btn(pgs[3], "Ивенты (3-5 AM / 5 AM): Спокойно", false)
+local lblGen = btn(pgs[3], "Генератор: Проверка...", false)
+local lblDoor = btn(pgs[3], "Доски от монстра: Проверка...", false)
+local lblShelterDoor = btn(pgs[3], "Гермодверь генератора: Проверка...", false)
 
 local function autoEquip(toolName)
-	local c=LP.Character local h=c and c:FindFirstChildOfClass("Humanoid") local bp=LP:FindFirstChild("Backpack")
+	local c = LP.Character local h = c and c:FindFirstChildOfClass("Humanoid") local bp = LP:FindFirstChild("Backpack")
 	if not c or not h then return nil end
-	local inHand=c:FindFirstChild(toolName)
+	local inHand = c:FindFirstChild(toolName)
 	if inHand and inHand:IsA("Tool") then return inHand end
-	local tl=bp and bp:FindFirstChild(toolName)
+	local tl = bp and bp:FindFirstChild(toolName)
 	if tl and tl:IsA("Tool") then h:EquipTool(tl) return tl end
 	return nil
 end
 
-local rsConn
-rsConn=Run.RenderStepped:Connect(function()
-	if not SG.Parent then rsConn:Disconnect() return end
-	if st.noInfect then
-		local inf=LP:FindFirstChild("Infected")
-		if inf and inf.Value>0 then inf.Value=0 end
-		for _,fx in ipairs(Lighting:GetChildren()) do if fx:IsA("ColorCorrectionEffect") or fx:IsA("BlurEffect") then fx.Enabled=false end end
-	end
-end)
 local function interactAllIn(parent)
 	if not parent then return end
-	for _,obj in ipairs(parent:GetDescendants()) do
+	for _, obj in ipairs(parent:GetDescendants()) do
 		if obj:IsA("ClickDetector") then
-			obj.MaxActivationDistance=2048
+			obj.MaxActivationDistance = 2048
 			pcall(function() fireclickdetector(obj) end)
 		elseif obj:IsA("ProximityPrompt") then
-			obj.MaxActivationDistance=2048
-			obj.HoldDuration=0
+			obj.MaxActivationDistance = 2048
+			obj.HoldDuration = 0
 			if fireproximityprompt then pcall(function() fireproximityprompt(obj) end) end
 		end
 	end
 end
 
-local tickT=0
+local tickT, infScanT, wasGenBroken = 0, 0, false
 local hbConn
-hbConn=Run.Heartbeat:Connect(function(dt)
+hbConn = bind(Run.Heartbeat, function(dt)
 	if not SG.Parent then hbConn:Disconnect() return end
-	local c=LP.Character local r=c and c:FindFirstChild("HumanoidRootPart")
+	local c = LP.Character local r = c and c:FindFirstChild("HumanoidRootPart")
 	if not r then return end
 
 	if st.softSprint then
-		local spr=LP:FindFirstChild("Sprint")
-		if spr and spr.Value<85 then spr.Value=85 end
+		local spr = LP:FindFirstChild("Sprint")
+		if spr and spr.Value < 85 then spr.Value = 85 end
 	end
 
 	if st.infLight then
-		local fl=(c and c:FindFirstChild("Flashlight")) or (LP:FindFirstChild("Backpack") and LP.Backpack:FindFirstChild("Flashlight"))
-		local cfg=fl and fl:FindFirstChild("Settings")
+		local fl = (c and c:FindFirstChild("Flashlight")) or (LP:FindFirstChild("Backpack") and LP.Backpack:FindFirstChild("Flashlight"))
+		local cfg = fl and fl:FindFirstChild("Settings")
 		if cfg then
-			if cfg:FindFirstChild("DrainSpeed") then cfg.DrainSpeed.Value=0 end
-			if cfg:FindFirstChild("RechargeCooldown") then cfg.RechargeCooldown.Value=0 end
-			if cfg:FindFirstChild("ChargeSpeed") then cfg.ChargeSpeed.Value=50 end
+			if cfg:FindFirstChild("DrainSpeed") then cfg.DrainSpeed.Value = 0 end
+			if cfg:FindFirstChild("RechargeCooldown") then cfg.RechargeCooldown.Value = 0 end
+			if cfg:FindFirstChild("ChargeSpeed") then cfg.ChargeSpeed.Value = 50 end
 		end
 	end
 
-	tickT=tickT+dt
-	if tickT>=0.35 then
-		tickT=0
-		local inf=LP:FindFirstChild("Infected")
-		if inf then T.Text=string.format("AFTERMATH+ // ИНФЕКЦИЯ: %d%%",math.floor(inf.Value)) end
+	infScanT = infScanT + dt
+	if st.noInfect and infScanT >= 1.5 then
+		infScanT = 0
+		disableInfectionTriggers(true)
+	end
 
-		local cfg=RS:FindFirstChild("GameConfig")
-		local g=workspace:FindFirstChild("Game")
-		local wl=0
-		local flicker=false
+	tickT = tickT + dt
+	if tickT >= 0.4 then
+		tickT = 0
+		local inf = LP:FindFirstChild("Infected")
+		if inf then T.Text = string.format("AFTERMATH v3 // ИНФЕКЦИЯ: %d%%", math.floor(inf.Value)) end
+
+		local cfg = RS:FindFirstChild("GameConfig")
+		local evFolder = RS:FindFirstChild("Events")
+		local g = workspace:FindFirstChild("Game")
+		local wl, flicker = 0, false
 
 		if cfg then
-			local gt=cfg:FindFirstChild("GameTime") and cfg.GameTime.Value or 0
-			wl=cfg:FindFirstChild("WaterLevel") and cfg.WaterLevel.Value or 0
-			lblClock.Text=string.format("Время смены: %d сек (Цель: 6 AM)",math.floor(gt))
-			lblWater.Text=string.format("Уровень воды: %d%%",math.floor(wl))
-			lblWater.TextColor3=(wl>45) and Color3.fromRGB(255,110,110) or Color3.fromRGB(130,210,255)
+			local gt = cfg:FindFirstChild("GameTime") and cfg.GameTime.Value or 0
+			wl = cfg:FindFirstChild("WaterLevel") and cfg.WaterLevel.Value or 0
+			lblClock.Text = string.format("Время смены: %d сек (Цель: 6 AM)", math.floor(gt))
+			lblWater.Text = string.format("Уровень воды: %d%%", math.floor(wl))
+			lblWater.TextColor3 = (wl > 45) and Color3.fromRGB(255, 110, 110) or Color3.fromRGB(130, 210, 255)
 
-			local evs={}
-			if cfg:FindFirstChild("FlickerEvent") and cfg.FlickerEvent.Value then flicker=true table.insert(evs,"МИГАНИЕ (3-5 AM)") end
-			if cfg:FindFirstChild("BlackoutActive") and cfg.BlackoutActive.Value then table.insert(evs,"БЛЭКАУТ (5 AM)") end
-			if cfg:FindFirstChild("FogEvent") and cfg.FogEvent.Value then table.insert(evs,"ТУМАН") end
-			lblEvent.Text=(#evs>0) and ("⚠️ "..table.concat(evs,", ")) or "Ивенты: Спокойно"
-			lblEvent.TextColor3=(#evs>0) and Color3.fromRGB(255,90,90) or Color3.fromRGB(160,255,160)
+			local evs = {}
+			if cfg:FindFirstChild("FlickerEvent") and cfg.FlickerEvent.Value then flicker = true table.insert(evs, "МИГАНИЕ (3-5 AM)") end
+			if cfg:FindFirstChild("BlackoutActive") and cfg.BlackoutActive.Value then table.insert(evs, "БЛЭКАУТ (5 AM)") end
+			if cfg:FindFirstChild("FogEvent") and cfg.FogEvent.Value then table.insert(evs, "ТУМАН") end
+			lblEvent.Text = (#evs > 0) and ("⚠️ " .. table.concat(evs, ", ")) or "Ивенты: Спокойно"
+			lblEvent.TextColor3 = (#evs > 0) and Color3.fromRGB(255, 90, 90) or Color3.fromRGB(160, 255, 160)
 		end
 
 		if g then
-			if st.megaHitbox then boostInteractables(g,true) end
+			if st.megaHitbox then boostInteractables(g, true) end
 			if st.noInfect then
-				for _,obj in ipairs(g:GetChildren()) do if string.find(obj.Name,"Lamp") and obj:FindFirstChild("IsOn") then obj.IsOn.Value=true end end
+				for _, obj in ipairs(g:GetChildren()) do
+					if string.find(obj.Name, "Lamp") and obj:FindFirstChild("IsOn") then obj.IsOn.Value = true end
+				end
 			end
 
-			-- 1. Генератор (Ключ в руки + ClickDetector / ProximityPrompt)
-			local gen=g:FindFirstChild("Generator")
-			local genOn=gen and gen:FindFirstChild("IsOn")
+			-- 1. Генератор (RepairGenerator Event + Ключ + ачивки CoolHub)
+			local gen = g:FindFirstChild("Generator")
+			local genOn = gen and gen:FindFirstChild("IsOn")
 			if genOn then
-				lblGen.Text=genOn.Value and "Генератор: РАБОТАЕТ" or "⚠️ ГЕНЕРАТОР СЛОМАН!"
-				lblGen.TextColor3=genOn.Value and Color3.fromRGB(120,255,120) or Color3.fromRGB(255,80,80)
+				if not genOn.Value then
+					wasGenBroken = true
+				elseif wasGenBroken and genOn.Value then
+					wasGenBroken = false
+					addHubStat("genRepairs", 1, false)
+				end
+				lblGen.Text = genOn.Value and "Генератор: РАБОТАЕТ" or "⚠️ ГЕНЕРАТОР СЛОМАН!"
+				lblGen.TextColor3 = genOn.Value and Color3.fromRGB(120, 255, 120) or Color3.fromRGB(255, 80, 80)
 				if st.autoGen and not genOn.Value then
 					autoEquip("Wrench")
+					local repGenEv = evFolder and evFolder:FindFirstChild("RepairGenerator")
+					if repGenEv then pcall(function() repGenEv:FireServer() end) end
 					interactAllIn(gen)
 				end
 			end
 
-			-- 2. Дверь с досками (Молоток в руки + ClickDetector / ProximityPrompt)
-			local nmb=g:FindFirstChild("NoMovingBack")
+			-- 2. Электросеть (RepairPowergrid Event + Powergrid)
+			if st.autoGrid then
+				local pg = g:FindFirstChild("Powergrid")
+				local repGridEv = evFolder and evFolder:FindFirstChild("RepairPowergrid")
+				if repGridEv then pcall(function() repGridEv:FireServer() end) end
+				if pg then interactAllIn(pg) end
+			end
+
+			-- 3. Дверь с досками
+			local nmb = g:FindFirstChild("NoMovingBack")
 			if nmb then
-				local planksOn=0
-				for _,ch in ipairs(nmb:GetChildren()) do if ch.Name=="Plank" and ch:FindFirstChild("IsOn") and ch.IsOn.Value==true then planksOn=planksOn+1 end end
-				lblDoor.Text="Доски на двери: "..tostring(planksOn).." / 2"
-				lblDoor.TextColor3=(planksOn==2) and Color3.fromRGB(120,255,120) or Color3.fromRGB(255,180,60)
-				if st.autoPlanks and planksOn<2 then
-					autoEquip("Hammer")
-					interactAllIn(nmb)
-				end
-			end
-
-			-- 3. Вентиль откачки воды (ClickDetector / ProximityPrompt)
-			local valveModel=g:FindFirstChild("Valve")
-			if st.autoValve and wl>20 and valveModel then
-				interactAllIn(valveModel)
-			end
-
-			-- 4. Гермодверь к генератору (3-5 AM)
-			local shDoor=g:FindFirstChild("Door") and g.Door:FindFirstChild("Door")
-			local shStatus=shDoor and shDoor:FindFirstChild("Status")
-			local shOpen=shStatus and shStatus:FindFirstChild("IsOpen")
-			if shOpen then
-				lblShelterDoor.Text=shOpen.Value and "Гермодверь: ОТКРЫТА" or "Гермодверь: ЗАКРЫТА"
-				lblShelterDoor.TextColor3=shOpen.Value and Color3.fromRGB(255,200,90) or Color3.fromRGB(120,255,120)
-				if st.antiFlicker and flicker and shOpen.Value then
-					interactAllIn(shDoor)
-				end
-			end
-
-			-- 5. Авто-действие вблизи (10 студов)
-			if st.autoAction then
-				local genPart=gen and gen:FindFirstChild("GenFixPart")
-				if genPart and (genPart.Position-r.Position).Magnitude<=10 then autoEquip("Wrench") interactAllIn(gen) end
-				local doorPart=nmb and nmb:FindFirstChild("FixDoorPart")
-				if doorPart and (doorPart.Position-r.Position).Magnitude<=10 then autoEquip("Hammer") interactAllIn(nmb) end
-				local valvePart=valveModel and valveModel:FindFirstChild("Valve")
-				if valvePart and (valvePart.Position-r.Position).Magnitude<=10 then interactAllIn(valveModel) end
-			end
-		end
-	end
+				local planksOn = 0
+for _, ch in ipairs(nmb:GetChildren()) do if ch.Name == "Plank" and ch:FindFirstChild("IsOn") and ch.IsOn.Value == true then planksOn = planksOn + 1 end end
+lblDoor.Text = "Доски на двери: " .. tostring(planksOn) .. " / 2"
+lblDoor.TextColor3 = (planksOn == 2) and Color3.fromRGB(120, 255, 120) or Color3.fromRGB(255, 180, 60)
+if st.autoPlanks and planksOn < 2 then
+autoEquip("Hammer")
+interactAllIn(nmb)
+end
+end
+-- 4. Вентиль откачки воды
+local valveModel = g:FindFirstChild("Valve")
+if st.autoValve and wl > 20 and valveModel then
+interactAllIn(valveModel)
+end
+-- 5. Гермодверь к генератору (3-5 AM)
+local shDoor = g:FindFirstChild("Door") and g.Door:FindFirstChild("Door")
+local shStatus = shDoor and shDoor:FindFirstChild("Status")
+local shOpen = shStatus and shStatus:FindFirstChild("IsOpen")
+if shOpen then
+lblShelterDoor.Text = shOpen.Value and "Гермодверь: ОТКРЫТА" or "Гермодверь: ЗАКРЫТА"
+lblShelterDoor.TextColor3 = shOpen.Value and Color3.fromRGB(255, 200, 90) or Color3.fromRGB(120, 255, 120)
+if st.antiFlicker and flicker and shOpen.Value then
+interactAllIn(shDoor)
+end
+end
+end
+end
 end)
-
-CB.MouseButton1Click:Connect(function()
-	Lighting.Ambient=oldAmb Lighting.OutdoorAmbient=oldOut Lighting.Brightness=oldBright
-	local g=workspace:FindFirstChild("Game")
-	if g then for _,v in ipairs(g:GetDescendants()) do if v.Name=="AM_SafeMark" then v:Destroy() end end end
-	SG:Destroy()
+bind(CB.MouseButton1Click, function()
+for _, cn in ipairs(conns) do if cn.Connected then pcall(function() cn:Disconnect() end) end end
+Lighting.Ambient = oldAmb Lighting.OutdoorAmbient = oldOut Lighting.Brightness = oldBright Lighting.FogEnd = oldFog
+local g = workspace:FindFirstChild("Game")
+if g then for _, v in ipairs(g:GetDescendants()) do if v.Name == "AM_SafeMark" then v:Destroy() end end end
+SG:Destroy()
 end)
+print("[CoolHub] AFTERMATH v3 загружен!")
