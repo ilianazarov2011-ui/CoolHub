@@ -47,7 +47,7 @@ end)
 bind(H.InputChanged, function(i) if i.UserInputType == Enum.UserInputType.MouseMovement or i.UserInputType == Enum.UserInputType.Touch then dIn = i end end)
 bind(UIS.InputChanged, function(i) if i == dIn and drag then local d = i.Position - dStart M.Position = UDim2.new(sPos.X.Scale, sPos.X.Offset + d.X, sPos.Y.Scale, sPos.Y.Offset + d.Y) end end)
 
-local T = Instance.new("TextLabel", H) T.Size = UDim2.new(1, -90, 1, 0) T.Position = UDim2.new(0, 14, 0, 0) T.Text = "COOLHUB // AFTERMATH v3"
+local T = Instance.new("TextLabel", H) T.Size = UDim2.new(1, -90, 1, 0) T.Position = UDim2.new(0, 14, 0, 0) T.Text = "COOLHUB // AFTERMATH v3.2 (SAFE)"
 T.TextColor3 = Color3.new(1, 1, 1) T.BackgroundTransparency = 1 T.TextXAlignment = Enum.TextXAlignment.Left T.Font = Enum.Font.GothamBlack T.TextSize = 14
 
 local MB = Instance.new("TextButton", H) MB.Size = UDim2.new(0, 28, 0, 28) MB.Position = UDim2.new(1, -68, 0, 6) MB.Text = "—"
@@ -97,7 +97,6 @@ local function tog(b, s, t) b.Text = t .. (s and ": ON" or ": OFF") b.Background
 
 local st = { fullAuto = false, megaHitbox = false, autoGen = false, autoGrid = false, autoPlanks = false, autoValve = false, antiFlicker = false, noInfect = false, noKick = false, infLight = false, fullbright = false, softSprint = false, espAll = false }
 
--- === ВКЛАДКА 1: АВТОПИЛОТ БАЗЫ ===
 local bFullAuto = btn(pgs[1], "🚀 ПОЛНЫЙ АВТОПИЛОТ БАЗЫ (ВСЁ): OFF", true)
 local bAutoGen = btn(pgs[1], "Авто-Генератор (Event + Ключ): OFF", false)
 local bAutoGrid = btn(pgs[1], "Авто-Электросеть (Powergrid): OFF", false)
@@ -161,13 +160,22 @@ bind(bGrabTools.MouseButton1Click, function()
 	task.wait(1.3)
 	if bGrabTools.Parent then bGrabTools.Text = "Собрать все инструменты с карты (Tools)" end
 end)
--- === ВКЛАДКА 2: ЗАЩИТА И СВЕТ ===
 local bNoInf = btn(pgs[2], "Анти-Инфекция (Убрать триггеры + Свет): OFF", true)
 local bNoKick = btn(pgs[2], "Отключить KickBarriers (Анти-Кик): OFF", false)
 local bLight = btn(pgs[2], "Бесконечный фонарик (Без разряда): OFF", false)
 local bBright = btn(pgs[2], "Яркий свет (Блэкаут 5 AM): OFF", false)
 local bSprint = btn(pgs[2], "Мягкий спринт (Event + Выносливость): OFF", false)
 local bEsp = btn(pgs[2], "Подсветить все точки (ESP): OFF", false)
+
+pcall(function()
+	if hookmetamethod and getnamecallmethod then
+		local oldNc
+		oldNc = hookmetamethod(game, "__namecall", function(self, ...)
+			if self == LP and getnamecallmethod() == "Kick" then return nil end
+			return oldNc(self, ...)
+		end)
+	end
+end)
 
 local infNames = {}
 local infFolder = RS:FindFirstChild("InfectedParts")
@@ -204,10 +212,7 @@ bind(bNoKick.MouseButton1Click, function()
 	local kb = workspace:FindFirstChild("KickBarriers")
 	if kb then
 		for _, p in ipairs(kb:GetDescendants()) do
-			if p:IsA("BasePart") then
-				p.CanTouch = not st.noKick
-				p.CanCollide = not st.noKick
-			end
+			if p:IsA("BasePart") then p.CanTouch = not st.noKick p.CanCollide = not st.noKick end
 		end
 	end
 end)
@@ -257,7 +262,6 @@ bind(bEsp.MouseButton1Click, function()
 	end
 end)
 
--- === ВКЛАДКА 3: МОНИТОР 0-6 AM ===
 local lblClock = btn(pgs[3], "Часы убежища: Расчёт до 6 AM...", true)
 local lblWater = btn(pgs[3], "Уровень воды: Проверка...", false)
 local lblEvent = btn(pgs[3], "Ивенты (3-5 AM / 5 AM): Спокойно", false)
@@ -275,9 +279,21 @@ local function autoEquip(toolName)
 	return nil
 end
 
-local function interactAllIn(parent)
-	if not parent then return end
-	for _, obj in ipairs(parent:GetDescendants()) do
+local function safeInteract(targetObj, toolName, remoteEv, rPos, maxDist)
+	if not targetObj then return end
+	local pt = targetObj:IsA("BasePart") and targetObj
+		or targetObj:FindFirstChild("GenFixPart")
+		or targetObj:FindFirstChild("FixDoorPart")
+		or targetObj:FindFirstChild("Powergrid_Base")
+		or targetObj:FindFirstChild("Valve")
+		or targetObj:FindFirstChildWhichIsA("BasePart", true)
+
+	local dist = (pt and rPos) and (pt.Position - rPos).Magnitude or 999
+	if maxDist and dist > maxDist then return end
+
+	if toolName and dist <= 16 then autoEquip(toolName) end
+	if remoteEv then pcall(function() remoteEv:FireServer() end) end
+	for _, obj in ipairs(targetObj:GetDescendants()) do
 		if obj:IsA("ClickDetector") then
 			obj.MaxActivationDistance = 2048
 			pcall(function() fireclickdetector(obj) end)
@@ -287,6 +303,15 @@ local function interactAllIn(parent)
 			if fireproximityprompt then pcall(function() fireproximityprompt(obj) end) end
 		end
 	end
+end
+
+local function hasActivePrompt(obj)
+	if not obj then return false end
+	for _, v in ipairs(obj:GetDescendants()) do
+		if v:IsA("ProximityPrompt") and v.Enabled then return true end
+		if v:IsA("ClickDetector") and v.MaxActivationDistance > 0 then return true end
+	end
+	return false
 end
 
 local tickT, infScanT, wasGenBroken = 0, 0, false
@@ -321,7 +346,7 @@ hbConn = bind(Run.Heartbeat, function(dt)
 	if tickT >= 0.4 then
 		tickT = 0
 		local inf = LP:FindFirstChild("Infected")
-		if inf then T.Text = string.format("AFTERMATH v3 // ИНФЕКЦИЯ: %d%%", math.floor(inf.Value)) end
+		if inf then T.Text = string.format("AFTERMATH v3.2 (SAFE) // ИНФЕКЦИЯ: %d%%", math.floor(inf.Value)) end
 
 		local cfg = RS:FindFirstChild("GameConfig")
 		local evFolder = RS:FindFirstChild("Events")
@@ -351,52 +376,46 @@ hbConn = bind(Run.Heartbeat, function(dt)
 				end
 			end
 
-			-- 1. Генератор (RepairGenerator Event + Ключ + ачивки CoolHub)
 			local gen = g:FindFirstChild("Generator")
-			local genOn = gen and gen:FindFirstChild("IsOn")
-			if genOn then
-				if not genOn.Value then
+			local genOn = gen and (gen:FindFirstChild("IsOn") or gen:FindFirstChild("IsOn", true))
+			local genBroken = (genOn and genOn.Value == false) or (not genOn and hasActivePrompt(gen))
+			if gen then
+				if genBroken then
 					wasGenBroken = true
-				elseif wasGenBroken and genOn.Value then
+				elseif wasGenBroken and not genBroken then
 					wasGenBroken = false
 					addHubStat("genRepairs", 1, false)
 				end
-				lblGen.Text = genOn.Value and "Генератор: РАБОТАЕТ" or "⚠️ ГЕНЕРАТОР СЛОМАН!"
-				lblGen.TextColor3 = genOn.Value and Color3.fromRGB(120, 255, 120) or Color3.fromRGB(255, 80, 80)
-				if st.autoGen and not genOn.Value then
-					autoEquip("Wrench")
-					local repGenEv = evFolder and evFolder:FindFirstChild("RepairGenerator")
-					if repGenEv then pcall(function() repGenEv:FireServer() end) end
-					interactAllIn(gen)
-				end
-			end
-
-			-- 2. Электросеть (RepairPowergrid Event + Powergrid)
-			if st.autoGrid then
-				local pg = g:FindFirstChild("Powergrid")
-				local repGridEv = evFolder and evFolder:FindFirstChild("RepairPowergrid")
-				if repGridEv then pcall(function() repGridEv:FireServer() end) end
-				if pg then interactAllIn(pg) end
-			end
-
-			-- 3. Дверь с досками
-			local nmb = g:FindFirstChild("NoMovingBack")
-			if nmb then
-				local planksOn = 0
+lblGen.Text = genBroken and "⚠️ ГЕНЕРАТОР СЛОМАН!" or "Генератор: РАБОТАЕТ"
+lblGen.TextColor3 = genBroken and Color3.fromRGB(255, 80, 80) or Color3.fromRGB(120, 255, 120)
+if st.autoGen and genBroken then
+local repGenEv = evFolder and evFolder:FindFirstChild("RepairGenerator")
+safeInteract(gen, "Wrench", repGenEv, r.Position, nil)
+end
+end
+if st.autoGrid then
+local pg = g:FindFirstChild("Powergrid")
+local pgOn = pg and (pg:FindFirstChild("IsOn") or pg:FindFirstChild("IsOn", true))
+local pgBroken = (pgOn and pgOn.Value == false) or (not pgOn and hasActivePrompt(pg))
+if pg and pgBroken then
+local repGridEv = evFolder and evFolder:FindFirstChild("RepairPowergrid")
+safeInteract(pg, "Wrench", repGridEv, r.Position, nil)
+end
+end
+local nmb = g:FindFirstChild("NoMovingBack")
+if nmb then
+local planksOn = 0
 for _, ch in ipairs(nmb:GetChildren()) do if ch.Name == "Plank" and ch:FindFirstChild("IsOn") and ch.IsOn.Value == true then planksOn = planksOn + 1 end end
 lblDoor.Text = "Доски на двери: " .. tostring(planksOn) .. " / 2"
 lblDoor.TextColor3 = (planksOn == 2) and Color3.fromRGB(120, 255, 120) or Color3.fromRGB(255, 180, 60)
 if st.autoPlanks and planksOn < 2 then
-autoEquip("Hammer")
-interactAllIn(nmb)
+safeInteract(nmb, "Hammer", nil, r.Position, nil)
 end
 end
--- 4. Вентиль откачки воды
 local valveModel = g:FindFirstChild("Valve")
-if st.autoValve and wl > 20 and valveModel then
-interactAllIn(valveModel)
+if st.autoValve and wl > 25 and valveModel then
+safeInteract(valveModel, nil, nil, r.Position, nil)
 end
--- 5. Гермодверь к генератору (3-5 AM)
 local shDoor = g:FindFirstChild("Door") and g.Door:FindFirstChild("Door")
 local shStatus = shDoor and shDoor:FindFirstChild("Status")
 local shOpen = shStatus and shStatus:FindFirstChild("IsOpen")
@@ -404,7 +423,7 @@ if shOpen then
 lblShelterDoor.Text = shOpen.Value and "Гермодверь: ОТКРЫТА" or "Гермодверь: ЗАКРЫТА"
 lblShelterDoor.TextColor3 = shOpen.Value and Color3.fromRGB(255, 200, 90) or Color3.fromRGB(120, 255, 120)
 if st.antiFlicker and flicker and shOpen.Value then
-interactAllIn(shDoor)
+safeInteract(shDoor, nil, nil, r.Position, nil)
 end
 end
 end
@@ -417,4 +436,4 @@ local g = workspace:FindFirstChild("Game")
 if g then for _, v in ipairs(g:GetDescendants()) do if v.Name == "AM_SafeMark" then v:Destroy() end end end
 SG:Destroy()
 end)
-print("[CoolHub] AFTERMATH v3 загружен!")
+print("[CoolHub] AFTERMATH v3.2 (SAFE) загружен!")
