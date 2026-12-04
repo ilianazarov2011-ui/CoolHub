@@ -1,4 +1,4 @@
--- === [ЧАСТЬ 1 / 10] ===
+-- === [ЧАСТЬ 1 / 13] ===
 local Players = game:GetService("Players")
 local CoreGui = game:GetService("CoreGui")
 local MarketplaceService = game:GetService("MarketplaceService")
@@ -67,7 +67,7 @@ local function fmtNum(n)
 	if n >= 1e3 then return string.format("%.1fK", n / 1e3) end
 	return tostring(n)
 end
--- === [ЧАСТЬ 2 / 10] ===
+-- === [ЧАСТЬ 2 / 13] ===
 local Themes = {
 	default = {
 		label = "🖤 Стандарт",
@@ -121,7 +121,7 @@ end
 local themeKeys = { "auto", "default", "halloween", "christmas" }
 local themeModeIdx = 1
 local activeTheme = Themes[detectSeasonTheme()]
-
+-- === [ЧАСТЬ 3 / 13] ===
 local Toast = Instance.new("Frame", SG)
 Toast.Size = UDim2.new(0, 310, 0, 58)
 Toast.Position = UDim2.new(0.5, 0, 0, -90)
@@ -183,7 +183,7 @@ local function showAchievementToast(title)
 		showingToast = false
 	end)
 end
--- === [ЧАСТЬ 3 / 10] ===
+-- === [ЧАСТЬ 4 / 13] ===
 local MiniBtn = Instance.new("TextButton", SG)
 MiniBtn.Size = UDim2.new(0, 46, 0, 46)
 MiniBtn.Position = UDim2.new(0, 14, 0.5, -23)
@@ -279,7 +279,7 @@ local function makeDraggable(handle, target)
 end
 makeDraggable(H, M)
 makeDraggable(MiniBtn, MiniBtn)
--- === [ЧАСТЬ 4 / 10] ===
+-- === [ЧАСТЬ 5 / 13] ===
 local T = Instance.new("TextLabel", H)
 T.Size = UDim2.new(1, -105, 1, 0)
 T.Position = UDim2.new(0, 16, 0, 0)
@@ -424,7 +424,7 @@ local function applyTheme(key)
 	end
 	switchTab(currentTab)
 end
--- === [ЧАСТЬ 5 / 10] ===
+-- === [ЧАСТЬ 6 / 13] ===
 local saveFile = "CoolHub_SaveV2.json"
 local Stats = {
 	seconds = 0,
@@ -488,6 +488,7 @@ local achList = {
 	{ key = "abyss_fly", name = "🌌 Покоритель бездны", desc = "Пролететь 10 триллионов студов", goal = 1e13, cur = function() return math.floor(Stats.flyDist) end },
 	{ key = "jump1k", name = "🐇 Кузнечик", desc = "Совершить 1 000 прыжков", goal = 1000, cur = function() return Stats.jumps end },
 	{ key = "kangaroo", name = "🦘 Кенгуру", desc = "Совершить 50 000 прыжков", goal = 50000, cur = function() return Stats.jumps end },
+-- === [ЧАСТЬ 7 / 13] ===
 	{ key = "night", name = "🦉 Ночной дозор", desc = "Запустить хаб с 03:00 до 05:00 ночи", goal = 1, cur = function() return Stats.nightOwl and 1 or 0 end },
 	{ key = "friday13", name = "📅 Пятница 13-е", desc = "Запустить CoolHub в пятницу, 13-го числа", goal = 1, cur = function() return Stats.friday13 and 1 or 0 end },
 	{ key = "idle30", name = "🗿 Каменная статуя", desc = "Простоять неподвижно 30 минут подряд", goal = 1800, cur = function() return math.floor(Stats.maxIdleStreak) end },
@@ -512,7 +513,7 @@ local achList = {
 		return c
 	end }
 }
--- === [ЧАСТЬ 6 / 10] ===
+
 local function countUnlocked()
 	local c = 0
 	for _, a in ipairs(achList) do
@@ -567,11 +568,9 @@ local function addStatValue(key, val, isMax)
 	saveStats()
 end
 
-if type(getgenv) == "function" then
-	getgenv().CoolHub_AddStat = addStatValue
-end
+if type(getgenv) == "function" then getgenv().CoolHub_AddStat = addStatValue end
 _G.CoolHub_AddStat = addStatValue
--- === [ЧАСТЬ 7 / 10] ===
+-- === [ЧАСТЬ 8 / 13] ===
 local Overlay = Instance.new("Frame", M)
 Overlay.Size = UDim2.new(1, 0, 1, 0)
 Overlay.BackgroundColor3 = Color3.new(0, 0, 0)
@@ -723,7 +722,7 @@ bind(btnYes.MouseButton1Click, function()
 		closeModal()
 	end
 end)
-
+-- === [ЧАСТЬ 9 / 13] ===
 local grid = Instance.new("UIGridLayout", pages[1])
 grid.CellSize = UDim2.new(0.485, 0, 0, 78)
 grid.CellPadding = UDim2.new(0.03, 0, 0, 10)
@@ -772,7 +771,7 @@ for idx, item in ipairs(scripts) do
 
 	bind(card.MouseButton1Click, function() askConfirm(item) end)
 end
--- === [ЧАСТЬ 8 / 10] ===
+
 local uLay = Instance.new("UIListLayout", pages[2])
 uLay.Padding = UDim.new(0, 8)
 
@@ -889,7 +888,7 @@ bind(bHop.MouseButton1Click, function()
 	task.wait(1.5)
 	if bHop.Parent then bHop.Text = "🌐 Сменить сервер (Server Hop)" end
 end)
--- === [ЧАСТЬ 9 / 10] ===
+-- === [ЧАСТЬ 10 / 13] ===
 local pLay = Instance.new("UIListLayout", pages[3])
 pLay.Padding = UDim.new(0, 8)
 pLay.SortOrder = Enum.SortOrder.LayoutOrder
@@ -1002,7 +1001,7 @@ local function spawnHakariSpark()
 	})
 	Debris:AddItem(sp, 0.48)
 end
-
+-- === [ЧАСТЬ 11 / 13] ===
 local rCard = Instance.new("Frame", pages[3])
 rCard.LayoutOrder = 2
 rCard.Size = UDim2.new(1, 0, 0, 92)
@@ -1044,75 +1043,318 @@ nextRankLbl.Position = UDim2.new(0, 12, 0, 69)
 nextRankLbl.BackgroundTransparency = 1
 nextRankLbl.TextColor3 = Color3.fromRGB(130, 130, 130)
 nextRankLbl.Font = Enum.Font.Gotham
-nextRankLbl.TextSize = 10
-nextRankLbl.TextXAlignment = Enum.TextXAlignment.Left
+nextRankLblnextRankLbl
+	local ok, err = pcall(function()
+		local code = game:HttpGet(BASE .. item.file)
+		local fn, cErr = loadstring(code)
+		if not fn then error(cErr) end
+		fn()
+	end)
+	if ok then
+		Stats.runsTotal = Stats.runsTotal + 1
+		sessionRan[item.id] = true
+		if item.id == "sfoth" then Stats.runsSfoth = Stats.runsSfoth + 1 end
+		if item.id == "aftermath" then Stats.runsAftermath = Stats.runsAftermath + 1 end
+		if sessionRan.sfoth and sessionRan.aftermath then Stats.dualScript = true end
+		checkAchievements()
+		saveStats()
+		isLoading = false
+		closeModal()
+		collapseToMini()
+	else
+		btnYes.Text = "ОШИБКА (СМ. F9)"
+		warn("[CoolHub] " .. tostring(err))
+		task.wait(1.4)
+		isLoading = false
+		closeModal()
+	end
+end)
+-- === [ЧАСТЬ 9 / 14] ===
+local grid = Instance.new("UIGridLayout", pages[1])
+grid.CellSize = UDim2.new(0.485, 0, 0, 78)
+grid.CellPadding = UDim2.new(0.03, 0, 0, 10)
+grid.SortOrder = Enum.SortOrder.LayoutOrder
+
+for idx, item in ipairs(scripts) do
+	local isRec = table.find(item.placeIds, game.PlaceId) ~= nil
+	local card = Instance.new("TextButton", pages[1])
+	card.LayoutOrder = isRec and 0 or idx
+	card.Text = ""
+	card.BackgroundColor3 = isRec and activeTheme.accent or Color3.fromRGB(22, 22, 22)
+	Instance.new("UICorner", card).CornerRadius = UDim.new(0, 10)
+	local st = Instance.new("UIStroke", card)
+	st.Color = isRec and Color3.new(1, 1, 1) or Color3.fromRGB(65, 65, 65)
+	if isRec then table.insert(primaryButtons, card) end
+
+	local ico = Instance.new("ImageLabel", card)
+	ico.Size = UDim2.new(0, 52, 0, 52)
+	ico.Position = UDim2.new(0, 10, 0.5, -26)
+	ico.BackgroundColor3 = Color3.fromRGB(34, 34, 34)
+	applyGameIcon(ico, item.placeIds)
+	Instance.new("UICorner", ico).CornerRadius = UDim.new(0, 8)
+
+	local tLbl = Instance.new("TextLabel", card)
+	tLbl.Size = UDim2.new(1, -74, 0, 22)
+	tLbl.Position = UDim2.new(0, 70, 0, 10)
+	tLbl.Text = isRec and ("★ " .. item.name) or item.name
+	tLbl.Font = Enum.Font.GothamBlack
+	tLbl.TextSize = 12
+	tLbl.TextColor3 = isRec and activeTheme.accentText or Color3.fromRGB(245, 245, 245)
+	tLbl.BackgroundTransparency = 1
+	tLbl.TextXAlignment = Enum.TextXAlignment.Left
+	tLbl.TextTruncate = Enum.TextTruncate.AtEnd
+
+	local sLbl = Instance.new("TextLabel", card)
+	sLbl.Size = UDim2.new(1, -74, 0, 34)
+	sLbl.Position = UDim2.new(0, 70, 0, 34)
+	sLbl.Text = item.desc
+	sLbl.Font = Enum.Font.Gotham
+	sLbl.TextSize = 10
+	sLbl.TextWrapped = true
+	sLbl.TextColor3 = isRec and Color3.fromRGB(45, 45, 45) or Color3.fromRGB(155, 155, 155)
+	sLbl.BackgroundTransparency = 1
+	sLbl.TextXAlignment = Enum.TextXAlignment.Left
+	sLbl.TextYAlignment = Enum.TextYAlignment.Top
+
+	bind(card.MouseButton1Click, function() askConfirm(item) end)
+end
+-- === [ЧАСТЬ 10 / 14] ===
+local uLay = Instance.new("UIListLayout", pages[2])
+uLay.Padding = UDim.new(0, 8)
+
+local function utilBtn(txt, primary)
+	local b = Instance.new("TextButton", pages[2])
+	b.Size = UDim2.new(1, 0, 0, 36)
+	b.Text = txt
+	b.Font = Enum.Font.GothamBold
+	b.TextSize = 11
+	b.BackgroundColor3 = primary and activeTheme.accent or Color3.fromRGB(22, 22, 22)
+	b.TextColor3 = primary and activeTheme.accentText or Color3.fromRGB(240, 240, 240)
+	Instance.new("UICorner", b).CornerRadius = UDim.new(0, 8)
+	local st = Instance.new("UIStroke", b)
+	st.Color = primary and Color3.new(1, 1, 1) or Color3.fromRGB(65, 65, 65)
+	if primary then table.insert(primaryButtons, b) end
+	return b
+end
+
+local antiAfkOn, beaconOn = true, false
+local bAfk = utilBtn("🛡️ Anti-AFK (Не кикает за АФК): ВКЛ", true)
+local bTheme = utilBtn("🎨 Тема оформления: Авто (" .. activeTheme.label .. ")", false)
+local bBeacon = utilBtn("📡 Сигнал CoolHub для игроков рядом: ВЫКЛ", false)
+local bReload = utilBtn("🔄 Перезагрузить лаунчер (Обновить с GitHub)", false)
+local bCopy = utilBtn("📋 Скопировать PlaceId (" .. tostring(game.PlaceId) .. ")", false)
+local bRejoin = utilBtn("🚪 Перезайти на этот сервер (Rejoin)", false)
+local bHop = utilBtn("🌐 Сменить сервер (Server Hop)", false)
+
+bind(LP.Idled, function()
+	if antiAfkOn then pcall(function() VirtualUser:CaptureController() VirtualUser:ClickButton2(Vector2.new()) end) end
+end)
+bind(bAfk.MouseButton1Click, function()
+	antiAfkOn = not antiAfkOn
+	bAfk.Text = antiAfkOn and "🛡️ Anti-AFK (Не кикает за АФК): ВКЛ" or "🛡️ Anti-AFK (Не кикает за АФК): ВЫКЛ"
+end)
+bind(bTheme.MouseButton1Click, function()
+	themeModeIdx = (themeModeIdx % #themeKeys) + 1
+	local k = themeKeys[themeModeIdx]
+	applyTheme(k)
+	bTheme.Text = (k == "auto") and ("🎨 Тема оформления: Авто (" .. activeTheme.label .. ")") or ("🎨 Тема оформления: " .. activeTheme.label)
+end)
+
+local function applyBeacon(char)
+	if not beaconOn or not char then return end
+	local r = char:FindFirstChild("HumanoidRootPart") or char:WaitForChild("HumanoidRootPart", 5)
+	if r and not r:FindFirstChild("BM75") then
+		local mark = Instance.new("Sound", r) mark.Name = "BM75" mark.Volume = 0
+	end
+end
+bind(bBeacon.MouseButton1Click, function()
+	beaconOn = not beaconOn
+	bBeacon.Text = beaconOn and "📡 Сигнал CoolHub для игроков рядом: ВКЛ" or "📡 Сигнал CoolHub для игроков рядом: ВЫКЛ"
+	if beaconOn then applyBeacon(LP.Character) else
+		local r = LP.Character and LP.Character:FindFirstChild("HumanoidRootPart")
+		if r and r:FindFirstChild("BM75") then r.BM75:Destroy() end
+	end
+end)
+bind(bReload.MouseButton1Click, function()
+	bReload.Text = "Обновление..." saveStats()
+	local ok, code = pcall(function() return game:HttpGet(BASE .. "Loader.lua") end)
+	if ok and type(code) == "string" then SG:Destroy() local fn = loadstring(code) if fn then fn() end
+	else bReload.Text = "Ошибка загрузки!" task.wait(1.5) if bReload.Parent then bReload.Text = "🔄 Перезагрузить лаунчер (Обновить с GitHub)" end end
+end)
+bind(bCopy.MouseButton1Click, function()
+	if setclipboard then setclipboard(tostring(game.PlaceId)) bCopy.Text = "PlaceId скопирован!" task.wait(1.2)
+		if bCopy.Parent then bCopy.Text = "📋 Скопировать PlaceId (" .. tostring(game.PlaceId) .. ")" end end
+end)
+bind(bRejoin.MouseButton1Click, function() saveStats() TeleportService:TeleportToPlaceInstance(game.PlaceId, game.JobId, LP) end)
+bind(bHop.MouseButton1Click, function()
+	bHop.Text = "Поиск сервера..."
+	local url = string.format("https://roblox.com", game.PlaceId)
+	local ok, data = pcall(function() return HttpService:JSONDecode(game:HttpGet(url)) end)
+	if ok and data and type(data.data) == "table" then
+		local valid = {}
+		for _, srv in ipairs(data.data) do
+			if srv.id ~= game.JobId and type(srv.playing) == "number" and type(srv.maxPlayers) == "number" and srv.playing < srv.maxPlayers then table.insert(valid, srv.id) end
+		end
+		if #valid > 0 then saveStats() TeleportService:TeleportToPlaceInstance(game.PlaceId, valid[math.random(1, #valid)], LP) return end
+	end
+	bHop.Text = "Другой сервер не найден" task.wait(1.5) if bHop.Parent then bHop.Text = "🌐 Сменить сервер (Server Hop)" end
+end)
+-- === [ЧАСТЬ 11 / 14] ===
+local pLay = Instance.new("UIListLayout", pages[3])
+pLay.Padding = UDim.new(0, 8)
+pLay.SortOrder = Enum.SortOrder.LayoutOrder
+
+local pCard = Instance.new("Frame", pages[3])
+pCard.LayoutOrder = 1
+pCard.Size = UDim2.new(1, 0, 0, 86)
+pCard.BackgroundColor3 = Color3.fromRGB(20, 20, 20)
+Instance.new("UICorner", pCard).CornerRadius = UDim.new(0, 10)
+Instance.new("UIStroke", pCard).Color = Color3.fromRGB(60, 60, 60)
+
+local avHolder = Instance.new("Frame", pCard)
+avHolder.Size = UDim2.new(0, 60, 0, 60)
+avHolder.Position = UDim2.new(0, 11, 0, 13)
+avHolder.BackgroundTransparency = 1
+
+local av = Instance.new("ImageButton", avHolder)
+av.Size = UDim2.new(1, 0, 1, 0)
+av.BackgroundColor3 = Color3.fromRGB(32, 32, 32)
+av.AutoButtonColor = false
+Instance.new("UICorner", av).CornerRadius = UDim.new(1, 0)
+pcall(function() av.Image = Players:GetUserThumbnailAsync(LP.UserId, Enum.ThumbnailType.HeadShot, Enum.ThumbnailSize.Size150x150) end)
+
+local avStroke = Instance.new("UIStroke", av)
+avStroke.Color = Color3.new(1, 1, 1)
+avStroke.Thickness = 2
+local avGrad = Instance.new("UIGradient", avStroke)
+
+local gameName = "Неизвестная игра"
+pcall(function() gameName = MarketplaceService:GetProductInfo(game.PlaceId).Name end)
+
+local pInfo = Instance.new("TextLabel", pCard)
+pInfo.Size = UDim2.new(1, -86, 0, 50)
+pInfo.Position = UDim2.new(0, 80, 0, 7)
+pInfo.BackgroundTransparency = 1
+pInfo.TextColor3 = Color3.fromRGB(240, 240, 240)
+pInfo.Font = Enum.Font.GothamSemibold
+pInfo.TextSize = 11
+pInfo.TextXAlignment = Enum.TextXAlignment.Left
+pInfo.TextYAlignment = Enum.TextYAlignment.Top
+pInfo.TextWrapped = true
+
+local bFrame = Instance.new("TextButton", pCard)
+bFrame.Size = UDim2.new(1, -88, 0, 20)
+bFrame.Position = UDim2.new(0, 80, 0, 59)
+bFrame.BackgroundColor3 = Color3.fromRGB(30, 30, 30)
+bFrame.TextColor3 = Color3.fromRGB(235, 235, 235)
+bFrame.Font = Enum.Font.GothamBold
+bFrame.TextSize = 10
+Instance.new("UICorner", bFrame).CornerRadius = UDim.new(0, 6)
+
+local function applyAvatarFrameUI()
+	local fr = getFrameById(Stats.selectedFrame)
+	if not fr.check() then fr = ProfileFrames[1] Stats.selectedFrame = fr.id end
+	avStroke.Thickness = fr.thick
+	avGrad.Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, fr.c1), ColorSequenceKeypoint.new(0.5, fr.c2), ColorSequenceKeypoint.new(1, fr.c1) })
+	bFrame.Text = "🖼️ Рамка: " .. fr.name .. " (сменить)"
+	local tagStr = (fr.tag ~= "") and (" " .. fr.tag) or ""
+	pInfo.Text = string.format("Игрок: %s%s\nИгра: %s\nPlaceId: %d", LP.Name, tagStr, gameName, game.PlaceId)
+end
+
+local function cycleAvatarFrame()
+	local curIdx = 1
+	for i, fr in ipairs(ProfileFrames) do if fr.id == Stats.selectedFrame then curIdx = i break end end
+	for step = 1, #ProfileFrames do
+		local nextIdx = ((curIdx + step - 1) % #ProfileFrames) + 1
+		local cand = ProfileFrames[nextIdx]
+		if cand.check() then Stats.selectedFrame = cand.id applyAvatarFrameUI() saveStats() return end
+	end
+end
+
+bind(bFrame.MouseButton1Click, cycleAvatarFrame)
+bind(av.MouseButton1Click, cycleAvatarFrame)
+applyAvatarFrameUI()
+
+local function spawnHakariSpark()
+	if not avHolder.Parent then return end
+	local sp = Instance.new("Frame", avHolder)
+	local sz = math.random(2, 4)
+	sp.Size = UDim2.new(0, sz, 0, sz)
+	sp.AnchorPoint = Vector2.new(0.5, 0.5)
+	local ang = math.rad(math.random(0, 359))
+	local r0, r1 = 30, math.random(40, 48)
+	sp.Position = UDim2.new(0.5, math.cos(ang) * r0, 0.5, math.sin(ang) * r0)
+	sp.BackgroundColor3 = (math.random(1, 2) == 1) and Color3.fromRGB(55, 255, 135) or Color3.fromRGB(255, 220, 50)
+	sp.BorderSizePixel = 0 sp.ZIndex = 6
+	Instance.new("UICorner", sp).CornerRadius = UDim.new(1, 0)
+	tw(sp, 0.45, { Position = UDim2.new(0.5, math.cos(ang) * r1, 0.5, math.sin(ang) * r1), BackgroundTransparency = 1, Size = UDim2.new(0, 1, 0, 1) })
+	Debris:AddItem(sp, 0.48)
+end
+-- === [ЧАСТЬ 12 / 14] ===
+local rCard = Instance.new("Frame", pages[3])
+rCard.LayoutOrder = 2 rCard.Size = UDim2.new(1, 0, 0, 92) rCard.BackgroundColor3 = Color3.fromRGB(20, 20, 20)
+Instance.new("UICorner", rCard).CornerRadius = UDim.new(0, 10)
+Instance.new("UIStroke", rCard).Color = Color3.fromRGB(60, 60, 60)
+
+local rankTitle = Instance.new("TextLabel", rCard)
+rankTitle.Size = UDim2.new(1, -24, 0, 22) rankTitle.Position = UDim2.new(0, 12, 0, 8) rankTitle.BackgroundTransparency = 1
+rankTitle.Font = Enum.Font.GothamBlack rankTitle.TextSize = 13 rankTitle.TextXAlignment = Enum.TextXAlignment.Left
+
+local timeStats = Instance.new("TextLabel", rCard)
+timeStats.Size = UDim2.new(1, -24, 0, 16) timeStats.Position = UDim2.new(0, 12, 0, 32) timeStats.BackgroundTransparency = 1
+timeStats.TextColor3 = Color3.fromRGB(185, 185, 185) timeStats.Font = Enum.Font.Gotham timeStats.TextSize = 11 timeStats.TextXAlignment = Enum.TextXAlignment.Left
+
+local barBg = Instance.new("Frame", rCard)
+barBg.Size = UDim2.new(1, -24, 0, 10) barBg.Position = UDim2.new(0, 12, 0, 54) barBg.BackgroundColor3 = Color3.fromRGB(35, 35, 35)
+Instance.new("UICorner", barBg).CornerRadius = UDim.new(1, 0)
+
+local barFill = Instance.new("Frame", barBg)
+barFill.Size = UDim2.new(0, 0, 1, 0) barFill.BackgroundColor3 = activeTheme.accent
+Instance.new("UICorner", barFill).CornerRadius = UDim.new(1, 0)
+
+local nextRankLbl = Instance.new("TextLabel", rCard)
+nextRankLbl.Size = UDim2.new(1, -24, 0, 16) nextRankLbl.Position = UDim2.new(0, 12, 0, 69) nextRankLbl.BackgroundTransparency = 1
+nextRankLbl.TextColor3 = Color3.fromRGB(130, 130, 130) nextRankLbl.Font = Enum.Font.Gotham nextRankLbl.TextSize = 10 nextRankLbl.TextXAlignment = Enum.TextXAlignment.Left
 
 local bLeaderboard = Instance.new("TextButton", pages[3])
-bLeaderboard.LayoutOrder = 3
-bLeaderboard.Size = UDim2.new(1, 0, 0, 36)
+bLeaderboard.LayoutOrder = 3 bLeaderboard.Size = UDim2.new(1, 0, 0, 36)
 bLeaderboard.Text = "🌍 Глобальный Лидерборд пользователей CoolHub"
-bLeaderboard.Font = Enum.Font.GothamBlack
-bLeaderboard.TextSize = 11
-bLeaderboard.BackgroundColor3 = activeTheme.accent
-bLeaderboard.TextColor3 = activeTheme.accentText
+bLeaderboard.Font = Enum.Font.GothamBlack bLeaderboard.TextSize = 11
+bLeaderboard.BackgroundColor3 = activeTheme.accent bLeaderboard.TextColor3 = activeTheme.accentText
 Instance.new("UICorner", bLeaderboard).CornerRadius = UDim.new(0, 8)
 table.insert(primaryButtons, bLeaderboard)
 
 local LbOverlay = Instance.new("Frame", M)
-LbOverlay.Size = UDim2.new(1, 0, 1, 0)
-LbOverlay.BackgroundColor3 = Color3.new(0, 0, 0)
-LbOverlay.BackgroundTransparency = 0.35
-LbOverlay.Visible = false
-LbOverlay.ZIndex = 30
+LbOverlay.Size = UDim2.new(1, 0, 1, 0) LbOverlay.BackgroundColor3 = Color3.new(0, 0, 0)
+LbOverlay.BackgroundTransparency = 0.35 LbOverlay.Visible = false LbOverlay.ZIndex = 30
 
 local LbBox = Instance.new("Frame", LbOverlay)
-LbBox.Size = UDim2.new(0, 440, 0, 310)
-LbBox.Position = UDim2.new(0.5, 0, 0.5, 0)
-LbBox.AnchorPoint = Vector2.new(0.5, 0.5)
-LbBox.BackgroundColor3 = Color3.fromRGB(16, 16, 16)
-LbBox.ZIndex = 31
+LbBox.Size = UDim2.new(0, 440, 0, 310) LbBox.Position = UDim2.new(0.5, 0, 0.5, 0)
+LbBox.AnchorPoint = Vector2.new(0.5, 0.5) LbBox.BackgroundColor3 = Color3.fromRGB(16, 16, 16) LbBox.ZIndex = 31
 Instance.new("UICorner", LbBox).CornerRadius = UDim.new(0, 12)
 Instance.new("UIStroke", LbBox).Color = Color3.fromRGB(245, 245, 245)
 
 local LbHead = Instance.new("TextLabel", LbBox)
-LbHead.Size = UDim2.new(1, -50, 0, 36)
-LbHead.Position = UDim2.new(0, 14, 0, 4)
-LbHead.BackgroundTransparency = 1
-LbHead.Text = "🌍 ТОП ИГРОКОВ COOLHUB (ОБЛАКО)"
-LbHead.TextColor3 = Color3.new(1, 1, 1)
-LbHead.Font = Enum.Font.GothamBlack
-LbHead.TextSize = 13
-LbHead.TextXAlignment = Enum.TextXAlignment.Left
-LbHead.ZIndex = 32
+LbHead.Size = UDim2.new(1, -50, 0, 36) LbHead.Position = UDim2.new(0, 14, 0, 4)
+LbHead.BackgroundTransparency = 1 LbHead.Text = "🌍 ТОП ИГРОКОВ COOLHUB (ОБЛАКО)"
+LbHead.TextColor3 = Color3.new(1, 1, 1) LbHead.Font = Enum.Font.GothamBlack LbHead.TextSize = 13
+LbHead.TextXAlignment = Enum.TextXAlignment.Left LbHead.ZIndex = 32
 
 local LbClose = Instance.new("TextButton", LbBox)
-LbClose.Size = UDim2.new(0, 28, 0, 28)
-LbClose.Position = UDim2.new(1, -34, 0, 6)
-LbClose.Text = "X"
-LbClose.Font = Enum.Font.GothamBold
-LbClose.TextSize = 12
-LbClose.BackgroundColor3 = Color3.fromRGB(245, 245, 245)
-LbClose.TextColor3 = Color3.fromRGB(10, 10, 10)
-LbClose.ZIndex = 32
+LbClose.Size = UDim2.new(0, 28, 0, 28) LbClose.Position = UDim2.new(1, -34, 0, 6)
+LbClose.Text = "X" LbClose.Font = Enum.Font.GothamBold LbClose.TextSize = 12
+LbClose.BackgroundColor3 = Color3.fromRGB(245, 245, 245) LbClose.TextColor3 = Color3.fromRGB(10, 10, 10) LbClose.ZIndex = 32
 Instance.new("UICorner", LbClose).CornerRadius = UDim.new(0, 7)
 bind(LbClose.MouseButton1Click, function() LbOverlay.Visible = false end)
 
 local LbScroll = Instance.new("ScrollingFrame", LbBox)
-LbScroll.Size = UDim2.new(1, -24, 1, -48)
-LbScroll.Position = UDim2.new(0, 12, 0, 42)
-LbScroll.BackgroundColor3 = Color3.fromRGB(22, 22, 22)
-LbScroll.BorderSizePixel = 0
-LbScroll.ScrollBarThickness = 4
-LbScroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
-LbScroll.CanvasSize = UDim2.new(0, 0, 0, 0)
-LbScroll.ZIndex = 32
+LbScroll.Size = UDim2.new(1, -24, 1, -48) LbScroll.Position = UDim2.new(0, 12, 0, 42)
+LbScroll.BackgroundColor3 = Color3.fromRGB(22, 22, 22) LbScroll.BorderSizePixel = 0
+LbScroll.ScrollBarThickness = 4 LbScroll.AutomaticCanvasSize = Enum.AutomaticSize.Y LbScroll.CanvasSize = UDim2.new(0, 0, 0, 0) LbScroll.ZIndex = 32
 Instance.new("UICorner", LbScroll).CornerRadius = UDim.new(0, 8)
 Instance.new("UIListLayout", LbScroll).Padding = UDim.new(0, 5)
-local lbPad = Instance.new("UIPadding", LbScroll)
-lbPad.PaddingTop = UDim.new(0, 6)
-lbPad.PaddingLeft = UDim.new(0, 6)
-lbPad.PaddingRight = UDim.new(0, 6)
--- === [ЧАСТЬ 10 / 10] ===
+local lbPad = Instance.new("UIPadding", LbScroll) lbPad.PaddingTop = UDim.new(0, 6) lbPad.PaddingLeft = UDim.new(0, 6) lbPad.PaddingRight = UDim.new(0, 6)
+-- === [ЧАСТЬ 13 / 14] ===
 local ranks = {
 	{ name = "🌱 Новичок", min = 0, max = 300, col = Color3.fromRGB(200, 200, 200) },
 	{ name = "⚡ Любитель", min = 300, max = 1200, col = Color3.fromRGB(100, 220, 255) },
@@ -1136,9 +1378,7 @@ end
 
 local function restoreFromFirebase()
 	if not isFirebaseConfigured() then return end
-	local ok, res = pcall(function()
-		return reqFunc({ Url = string.format("%s/users/%d.json", FIREBASE_URL, LP.UserId), Method = "GET" })
-	end)
+	local ok, res = pcall(function() return reqFunc({ Url = string.format("%s/users/%d.json", FIREBASE_URL, LP.UserId), Method = "GET" }) end)
 	if not ok or not res or not res.Body then return end
 	local dOk, cloud = pcall(function() return HttpService:JSONDecode(res.Body) end)
 	if not dOk or type(cloud) ~= "table" then return end
@@ -1146,66 +1386,39 @@ local function restoreFromFirebase()
 	local src = (type(cloud.fullStats) == "table") and cloud.fullStats or cloud
 	for k, v in pairs(src) do
 		if k == "unlocked" and type(v) == "table" then
-			for ak, avVal in pairs(v) do
-				if avVal == true then Stats.unlocked[ak] = true end
-			end
+			for ak, avVal in pairs(v) do if avVal == true then Stats.unlocked[ak] = true end end
 		elseif k == "selectedFrame" and type(v) == "string" and Stats.selectedFrame == "default" then
 			Stats.selectedFrame = v
 		elseif type(Stats[k]) == "number" and type(v) == "number" then
-			if k == "bestLbRank" then
-				if v > 0 and v < Stats.bestLbRank then Stats.bestLbRank = v end
-			elseif v > Stats[k] then
-				Stats[k] = v
-			end
-		elseif type(Stats[k]) == "boolean" and v == true then
-			Stats[k] = true
-		end
+			if k == "bestLbRank" then if v > 0 and v < Stats.bestLbRank then Stats.bestLbRank = v end
+			elseif v > Stats[k] then Stats[k] = v end
+		elseif type(Stats[k]) == "boolean" and v == true then Stats[k] = true end
 	end
-	checkAchievements()
-	applyAvatarFrameUI()
-	saveStats()
+	checkAchievements() applyAvatarFrameUI() saveStats()
 end
 
 local function syncFirebase()
 	if not isFirebaseConfigured() then return end
 	local rInfo, lvl = getRankInfo(Stats.seconds)
 	local payload = HttpService:JSONEncode({
-		userId = LP.UserId,
-		name = LP.Name,
-		rank = rInfo.name,
-		lvl = lvl,
-		seconds = math.floor(Stats.seconds),
-		achs = countUnlocked(),
-		frame = Stats.selectedFrame,
-		fullStats = Stats,
-		updatedAt = os.time()
+		userId = LP.UserId, name = LP.Name, rank = rInfo.name, lvl = lvl,
+		seconds = math.floor(Stats.seconds), achs = countUnlocked(),
+		frame = Stats.selectedFrame, fullStats = Stats, updatedAt = os.time()
 	})
 	pcall(function()
-		reqFunc({
-			Url = string.format("%s/users/%d.json", FIREBASE_URL, LP.UserId),
-			Method = "PATCH",
-			Headers = { ["Content-Type"] = "application/json" },
-			Body = payload
-		})
+		reqFunc({ Url = string.format("%s/users/%d.json", FIREBASE_URL, LP.UserId), Method = "PATCH", Headers = { ["Content-Type"] = "application/json" }, Body = payload })
 	end)
 end
 
 local function clearLbRows()
-	for _, ch in ipairs(LbScroll:GetChildren()) do
-		if ch:IsA("Frame") or ch:IsA("TextLabel") then ch:Destroy() end
-	end
+	for _, ch in ipairs(LbScroll:GetChildren()) do if ch:IsA("Frame") or ch:IsA("TextLabel") then ch:Destroy() end end
 end
 
 local function showLbMsg(msg)
 	clearLbRows()
 	local lbl = Instance.new("TextLabel", LbScroll)
-	lbl.Size = UDim2.new(1, 0, 0, 44)
-	lbl.BackgroundTransparency = 1
-	lbl.Text = msg
-	lbl.TextColor3 = Color3.fromRGB(185, 185, 185)
-	lbl.Font = Enum.Font.GothamBold
-	lbl.TextSize = 11
-	lbl.ZIndex = 33
+	lbl.Size = UDim2.new(1, 0, 0, 44) lbl.BackgroundTransparency = 1 lbl.Text = msg
+	lbl.TextColor3 = Color3.fromRGB(185, 185, 185) lbl.Font = Enum.Font.GothamBold lbl.TextSize = 11 lbl.ZIndex = 33
 end
 
 bind(bLeaderboard.MouseButton1Click, function()
@@ -1220,17 +1433,11 @@ bind(bLeaderboard.MouseButton1Click, function()
 		if not dOk or type(usersMap) ~= "table" then showLbMsg("Список игроков пока пуст.") return end
 
 		local list = {}
-		for _, u in pairs(usersMap) do
-			if type(u) == "table" and u.name then table.insert(list, u) end
-		end
+		for _, u in pairs(usersMap) do if type(u) == "table" and u.name then table.insert(list, u) end end
 		table.sort(list, function(a, b) return (a.seconds or 0) > (b.seconds or 0) end)
 
 		for idx, u in ipairs(list) do
-			if u.userId == LP.UserId and idx < Stats.bestLbRank then
-				Stats.bestLbRank = idx
-				checkAchievements()
-				saveStats()
-			end
+			if u.userId == LP.UserId and idx < Stats.bestLbRank then Stats.bestLbRank = idx checkAchievements() saveStats() end
 		end
 
 		clearLbRows()
@@ -1239,84 +1446,44 @@ bind(bLeaderboard.MouseButton1Click, function()
 			local isMe = (u.userId == LP.UserId)
 			local uFrame = getFrameById(u.frame or "default")
 			local row = Instance.new("Frame", LbScroll)
-			row.Size = UDim2.new(1, 0, 0, 42)
-			row.BackgroundColor3 = isMe and Color3.fromRGB(40, 38, 28) or Color3.fromRGB(28, 28, 28)
-			row.ZIndex = 33
+			row.Size = UDim2.new(1, 0, 0, 42) row.BackgroundColor3 = isMe and Color3.fromRGB(40, 38, 28) or Color3.fromRGB(28, 28, 28) row.ZIndex = 33
 			Instance.new("UICorner", row).CornerRadius = UDim.new(0, 7)
-			if isMe then
-				local rSt = Instance.new("UIStroke", row)
-				rSt.Color = Color3.fromRGB(255, 215, 70)
-			end
+			if isMe then local rSt = Instance.new("UIStroke", row) rSt.Color = Color3.fromRGB(255, 215, 70) end
 
 			local img = Instance.new("ImageLabel", row)
-			img.Size = UDim2.new(0, 32, 0, 32)
-			img.Position = UDim2.new(0, 6, 0, 5)
-			img.BackgroundColor3 = Color3.fromRGB(40, 40, 40)
-			img.Image = "rbxthumb://type=AvatarHeadShot&id=" .. tostring(u.userId or 1) .. "&w=150&h=150"
-			img.ZIndex = 34
+			img.Size = UDim2.new(0, 32, 0, 32) img.Position = UDim2.new(0, 6, 0, 5) img.BackgroundColor3 = Color3.fromRGB(40, 40, 40)
+			img.Image = "rbxthumb://type=AvatarHeadShot&id=" .. tostring(u.userId or 1) .. "&w=150&h=150" img.ZIndex = 34
 			Instance.new("UICorner", img).CornerRadius = UDim.new(1, 0)
-			local iSt = Instance.new("UIStroke", img)
-			iSt.Color = uFrame.c1
-			iSt.Thickness = 1.6
+			local iSt = Instance.new("UIStroke", img) iSt.Color = uFrame.c1 iSt.Thickness = 1.6
 
 			local txt = Instance.new("TextLabel", row)
-			txt.Size = UDim2.new(1, -48, 1, 0)
-			txt.Position = UDim2.new(0, 44, 0, 0)
-			txt.BackgroundTransparency = 1
-			txt.TextColor3 = Color3.new(1, 1, 1)
-			txt.Font = Enum.Font.GothamSemibold
-			txt.TextSize = 11
-			txt.TextXAlignment = Enum.TextXAlignment.Left
-			txt.ZIndex = 34
-			local hrs = math.floor((u.seconds or 0) / 3600)
-			local mins = math.floor(((u.seconds or 0) % 3600) / 60)
+			txt.Size = UDim2.new(1, -48, 1, 0) txt.Position = UDim2.new(0, 44, 0, 0) txt.BackgroundTransparency = 1
+			txt.TextColor3 = Color3.new(1, 1, 1) txt.Font = Enum.Font.GothamSemibold txt.TextSize = 11 txt.TextXAlignment = Enum.TextXAlignment.Left txt.ZIndex = 34
+			local hrs, mins = math.floor((u.seconds or 0) / 3600), math.floor(((u.seconds or 0) % 3600) / 60)
 			txt.Text = string.format("#%d  %s | %s (Ур.%d) | %dч %dм | 🏆 %d/%d", pos, tostring(u.name), tostring(u.rank or "Новичок"), u.lvl or 1, hrs, mins, u.achs or 0, #achList)
 		end
 	end)
 end)
-
+-- === [ЧАСТЬ 14 / 14 — ФИНАЛ] ===
 local achHeader = Instance.new("TextLabel", pages[3])
-achHeader.LayoutOrder = 4
-achHeader.Size = UDim2.new(1, 0, 0, 26)
-achHeader.BackgroundColor3 = Color3.fromRGB(28, 28, 28)
-achHeader.TextColor3 = Color3.fromRGB(255, 215, 70)
-achHeader.Font = Enum.Font.GothamBlack
-achHeader.TextSize = 11
-achHeader.TextXAlignment = Enum.TextXAlignment.Left
+achHeader.LayoutOrder = 4 achHeader.Size = UDim2.new(1, 0, 0, 26) achHeader.BackgroundColor3 = Color3.fromRGB(28, 28, 28)
+achHeader.TextColor3 = Color3.fromRGB(255, 215, 70) achHeader.Font = Enum.Font.GothamBlack achHeader.TextSize = 11 achHeader.TextXAlignment = Enum.TextXAlignment.Left
 Instance.new("UICorner", achHeader).CornerRadius = UDim.new(0, 7)
 
 local achCards = {}
 for i, a in ipairs(achList) do
 	local box = Instance.new("Frame", pages[3])
-	box.LayoutOrder = 4 + i
-	box.Size = UDim2.new(1, 0, 0, 48)
-	box.BackgroundColor3 = Color3.fromRGB(18, 18, 18)
+	box.LayoutOrder = 4 + i box.Size = UDim2.new(1, 0, 0, 48) box.BackgroundColor3 = Color3.fromRGB(18, 18, 18)
 	Instance.new("UICorner", box).CornerRadius = UDim.new(0, 8)
-	local st = Instance.new("UIStroke", box)
-	st.Color = Color3.fromRGB(50, 50, 50)
-	local t1 = Instance.new("TextLabel", box)
-	t1.Size = UDim2.new(1, -16, 0, 18)
-	t1.Position = UDim2.new(0, 8, 0, 5)
-	t1.BackgroundTransparency = 1
-	t1.Font = Enum.Font.GothamBlack
-	t1.TextSize = 11
-	t1.TextXAlignment = Enum.TextXAlignment.Left
-	local t2 = Instance.new("TextLabel", box)
-	t2.Size = UDim2.new(1, -16, 0, 16)
-	t2.Position = UDim2.new(0, 8, 0, 25)
-	t2.BackgroundTransparency = 1
-	t2.Font = Enum.Font.Gotham
-	t2.TextSize = 10
-	t2.TextXAlignment = Enum.TextXAlignment.Left
-	t2.TextColor3 = Color3.fromRGB(145, 145, 145)
+	local st = Instance.new("UIStroke", box) st.Color = Color3.fromRGB(50, 50, 50)
+	local t1 = Instance.new("TextLabel", box) t1.Size = UDim2.new(1, -16, 0, 18) t1.Position = UDim2.new(0, 8, 0, 5) t1.BackgroundTransparency = 1 t1.Font = Enum.Font.GothamBlack t1.TextSize = 11 t1.TextXAlignment = Enum.TextXAlignment.Left
+	local t2 = Instance.new("TextLabel", box) t2.Size = UDim2.new(1, -16, 0, 16) t2.Position = UDim2.new(0, 8, 0, 25) t2.BackgroundTransparency = 1 t2.Font = Enum.Font.Gotham t2.TextSize = 10 t2.TextXAlignment = Enum.TextXAlignment.Left
 	achCards[a.key] = { box = box, st = st, t1 = t1, t2 = t2, data = a }
 end
 
 local function refreshProfileUI()
 	local curRank, lvl = getRankInfo(Stats.seconds)
-	rankTitle.Text = string.format("%s  [Ур. %d]", curRank.name, lvl)
-	rankTitle.TextColor3 = curRank.col
-	barFill.BackgroundColor3 = curRank.col
+	rankTitle.Text = string.format("%s  [Ур. %d]", curRank.name, lvl) rankTitle.TextColor3 = curRank.col barFill.BackgroundColor3 = curRank.col
 	local hrs, mins, secs = math.floor(Stats.seconds / 3600), math.floor((Stats.seconds % 3600) / 60), math.floor(Stats.seconds % 60)
 	timeStats.Text = string.format("Время в CoolHub: %d ч %d мин %d сек", hrs, mins, secs)
 	if curRank.max < math.huge then
@@ -1324,20 +1491,13 @@ local function refreshProfileUI()
 		tw(barFill, 0.25, { Size = UDim2.new(pct, 0, 1, 0) })
 		local leftMin = math.ceil((curRank.max - Stats.seconds) / 60)
 		nextRankLbl.Text = (leftMin > 120) and string.format("До следующего звания: ~%d ч", math.ceil(leftMin / 60)) or string.format("До следующего звания: ~%d мин", leftMin)
-	else
-		barFill.Size = UDim2.new(1, 0, 1, 0)
-		nextRankLbl.Text = "Абсолютный титул достигнут: СТУЛ!"
-	end
+	else barFill.Size = UDim2.new(1, 0, 1, 0) nextRankLbl.Text = "Абсолютный титул достигнут: СТУЛ!" end
 	for _, item in pairs(achCards) do
 		local isDone = Stats.unlocked[item.data.key] == true
 		item.box.BackgroundColor3 = isDone and Color3.fromRGB(44, 38, 18) or Color3.fromRGB(18, 18, 18)
-		item.st.Color = isDone and Color3.fromRGB(255, 215, 70) or Color3.fromRGB(50, 50, 50)
-		item.st.Thickness = isDone and 1.6 or 1
-		item.t1.Text = (isDone and "✅ " or "🔒 ") .. item.data.name
-		item.t1.TextColor3 = isDone and Color3.fromRGB(255, 225, 85) or Color3.fromRGB(215, 215, 215)
-		if isDone then
-			item.t2.TextColor3 = Color3.fromRGB(235, 205, 115)
-			item.t2.Text = item.data.desc .. "  ★ [ВЫПОЛНЕНО]"
+		item.st.Color = isDone and Color3.fromRGB(255, 215, 70) or Color3.fromRGB(50, 50, 50) item.st.Thickness = isDone and 1.6 or 1
+		item.t1.Text = (isDone and "✅ " or "🔒 ") .. item.data.name item.t1.TextColor3 = isDone and Color3.fromRGB(255, 225, 85) or Color3.fromRGB(215, 215, 215)
+		if isDone then item.t2.TextColor3 = Color3.fromRGB(235, 205, 115) item.t2.Text = item.data.desc .. "  ★ [ВЫПОЛНЕНО]"
 		else
 			local curVal = math.min(item.data.cur(), item.data.goal)
 			local pct = math.floor((curVal / math.max(item.data.goal, 1)) * 100)
@@ -1349,21 +1509,13 @@ local function refreshProfileUI()
 	applyAvatarFrameUI()
 end
 
-bind(CloseBtn.MouseButton1Click, function()
-	saveStats()
-	task.spawn(syncFirebase)
-	tw(UIScale, 0.2, { Scale = 0.05 })
-	task.wait(0.2)
-	SG:Destroy()
-end)
+bind(CloseBtn.MouseButton1Click, function() saveStats() task.spawn(syncFirebase) tw(UIScale, 0.2, { Scale = 0.05 }) task.wait(0.2) SG:Destroy() end)
 
 local sfothAliveTime, lifeTools = 0, {}
 local function checkFreeTool(tool)
 	if game.PlaceId == 114899836055363 and tool:IsA("Tool") and tool.Name ~= "ClassicSword" then
-		Stats.gotFreeTool = true
-		lifeTools[tool.Name] = true
-		local cnt = 0
-		for _ in pairs(lifeTools) do cnt = cnt + 1 end
+		Stats.gotFreeTool = true lifeTools[tool.Name] = true
+		local cnt = 0 for _ in pairs(lifeTools) do cnt = cnt + 1 end
 		if cnt > Stats.maxSwordsLife then Stats.maxSwordsLife = cnt end
 		checkAchievements()
 	end
@@ -1371,104 +1523,74 @@ end
 
 local bpConn
 local function hookBackpack()
-if bpConn and bpConn.Connected then bpConn:Disconnect() end
-local bp = LP:FindFirstChild("Backpack") or LP:WaitForChild("Backpack", 5)
-if bp then bpConn = bind(bp.ChildAdded, checkFreeTool) end
+	if bpConn and bpConn.Connected then bpConn:Disconnect() end
+	local bp = LP:FindFirstChild("Backpack") or LP:WaitForChild("Backpack", 5)
+	if bp then bpConn = bind(bp.ChildAdded, checkFreeTool) end
 end
+
 local function hookChar(c)
-if not c then return end
-sfothAliveTime = 0
-table.clear(lifeTools)
-applyBeacon(c)
-hookBackpack()
-local hum = c:WaitForChild("Humanoid", 5)
-if hum then
-bind(hum.Jumping, function(act)
-if act then Stats.jumps = Stats.jumps + 1 checkAchievements() end
-end)
-end
-bind(c.ChildAdded, checkFreeTool)
+	if not c then return end
+	sfothAliveTime = 0 table.clear(lifeTools) applyBeacon(c) hookBackpack()
+	local hum = c:WaitForChild("Humanoid", 5)
+	if hum then bind(hum.Jumping, function(act) if act then Stats.jumps = Stats.jumps + 1 checkAchievements() end end) end
+	bind(c.ChildAdded, checkFreeTool)
 end
 
 if LP.Character then task.spawn(hookChar, LP.Character) end
 bind(LP.CharacterAdded, hookChar)
-checkAchievements()
-refreshProfileUI()
+checkAchievements() refreshProfileUI()
 task.spawn(function() restoreFromFirebase() syncFirebase() end)
+
 local lastPos, airStreak, idleStreak, saveT, uiT, peerT, fbT, sparkT = nil, 0, 0, 0, 0, 0, 0, 0
 local mainConn
 mainConn = bind(RunService.RenderStepped, function(dt)
-if not SG.Parent then mainConn:Disconnect() return end
-StrokeGrad.Rotation = (StrokeGrad.Rotation + dt * 65) % 360
-avGrad.Rotation = (avGrad.Rotation + dt * 110) % 360
-if M.Visible then
-for _, pt in ipairs(dots) do
-local dir = activeTheme.snowDown and 1 or -1
-local ny = pt.obj.Position.Y.Scale + dir * pt.spd * dt
-if ny < -0.05 then ny = 1.05 elseif ny > 1.05 then ny = -0.05 end
-pt.obj.Position = (pt.obj.Position.X.Scale, 0, ny, 0)
-end
-if pages[3].Visible and getFrameById(Stats.selectedFrame).sparks then
-sparkT = sparkT + dt
-if sparkT >= 0.16 then sparkT = 0 spawnHakariSpark() end
-end
-end
-
-Stats.seconds = Stats.seconds + dt
-local c = LP.Character
-local r = c and c:FindFirstChild("HumanoidRootPart")
-local h = c and c:FindFirstChildOfClass("Humanoid")
-if r and h then
-if game.PlaceId == 114899836055363 and  > 0 then
-sfothAliveTime = sfothAliveTime + dt
-if sfothAliveTime > Stats.maxSfothSurvive then Stats.maxSfothSurvive = sfothAliveTime end
-end
-local pos = r.Position
-if lastPos then
-local dist = (pos - lastPos).Magnitude
-if dist < 250 then
-if h.FloorMaterial == Enum.Material.Air or h.PlatformStand then
-Stats.flyDist = Stats.flyDist + dist
-airStreak = airStreak + dt
-if airStreak > Stats.maxAirStreak then Stats.maxAirStreak = airStreak end
-else
-Stats.walkDist = Stats.walkDist + dist
-airStreak = 0
-end
-end
-if dist < 0.05 then
-idleStreak = idleStreak + dt
-if idleStreak > Stats.maxIdleStreak then Stats.maxIdleStreak = idleStreak end
-else
-idleStreak = 0
-end
-end
-lastPos = pos
-end
-
-peerT = peerT + dt
-if peerT >= 3 then
-peerT = 0
-local peers = 0
-for _, pl in ipairs(Players:GetPlayers()) do
-if pl ~= LP and pl.Character then
-local pc = pl.Character
-local pr = pc:FindFirstChild("HumanoidRootPart")
-if pc:FindFirstChild("HL") or (pr and (pr:FindFirstChild("KS") or pr:FindFirstChild("BM75"))) then
-peers = peers + 1
-end
-end
-end
-if peers > Stats.maxHubPeers then Stats.maxHubPeers = peers end
-end
-uiT = uiT + dt
-if uiT >= 1 then
-uiT = 0
-checkAchievements()
-if M.Visible and pages[3].Visible then refreshProfileUI() end
-end
-saveT = saveT + dt
-if saveT >= 6 then saveT = 0 saveStats() end
-fbT = fbT + dt
-if fbT >= 45 then fbT = 0 task.spawn(syncFirebase) end
+	if not SG.Parent then mainConn:Disconnect() return end
+	StrokeGrad.Rotation = (StrokeGrad.Rotation + dt * 65) % 360
+	avGrad.Rotation = (avGrad.Rotation + dt * 110) % 360
+	if M.Visible then
+		for _, pt in ipairs(dots) do
+			local dir = activeTheme.snowDown and 1 or -1
+			local ny = pt.obj.Position.Y.Scale + dir * pt.spd * dt
+			if ny < -0.05 then ny = 1.05 elseif ny > 1.05 then ny = -0.05 end
+			pt.obj.Position = UDim2.new(pt.obj.Position.X.Scale, 0, ny, 0)
+		end
+		if pages[3].Visible and getFrameById(Stats.selectedFrame).sparks then
+			sparkT = sparkT + dt if sparkT >= 0.16 then sparkT = 0 spawnHakariSpark() end
+		end
+	end
+	Stats.seconds = Stats.seconds + dt
+	local c = LP.Character local r = c and c:FindFirstChild("HumanoidRootPart") local h = c and c:FindFirstChildOfClass("Humanoid")
+	if r and h then
+		if game.PlaceId == 114899836055363 and h.Health > 0 then
+			sfothAliveTime = sfothAliveTime + dt if sfothAliveTime > Stats.maxSfothSurvive then Stats.maxSfothSurvive = sfothAliveTime end
+		end
+		local pos = r.Position
+		if lastPos then
+			local dist = (pos - lastPos).Magnitude
+			if dist < 250 then
+				if h.FloorMaterial == Enum.Material.Air or h.PlatformStand then
+					Stats.flyDist = Stats.flyDist + dist airStreak = airStreak + dt
+					if airStreak > Stats.maxAirStreak then Stats.maxAirStreak = airStreak end
+				else Stats.walkDist = Stats.walkDist + dist airStreak = 0 end
+			end
+			if dist < 0.05 then idleStreak = idleStreak + dt if idleStreak > Stats.maxIdleStreak then Stats.maxIdleStreak = idleStreak end else idleStreak = 0 end
+		end
+		lastPos = pos
+	end
+	peerT = peerT + dt
+	if peerT >= 3 then
+		peerT = 0 local peers = 0
+		for _, pl in ipairs(Players:GetPlayers()) do
+			if pl ~= LP and pl.Character then
+				local pc = pl.Character local pr = pc:FindFirstChild("HumanoidRootPart")
+				if pc:FindFirstChild("HL") or (pr and (pr:FindFirstChild("KS") or pr:FindFirstChild("BM75"))) then peers = peers + 1 end
+			end
+		end
+		if peers > Stats.maxHubPeers then Stats.maxHubPeers = peers end
+	end
+	uiT = uiT + dt if uiT >= 1 then uiT = 0 checkAchievements() if M.Visible and pages[3].Visible then refreshProfileUI() end end
+	saveT = saveT + dt if saveT >= 6 then saveT = 0 saveStats() end
+	fbT = fbT + dt if fbT >= 45 then fbT = 0 task.spawn(syncFirebase) end
 end)
+
+print("[CoolHub] Успешно загружен! (14/14)")
