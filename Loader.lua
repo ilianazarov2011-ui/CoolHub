@@ -15,7 +15,8 @@ local FIREBASE_URL = "https://cool-c8bb0-default-rtdb.firebaseio.com"
 
 local scripts = {
 	{ id = "sfoth", name = "Dark SFOTH", desc = "Образы BigJoinRU & 75x, бой, хитбокс и сбор мечей", file = "DarkSFOTH.lua", placeIds = { 114899836055363 } },
-	{ id = "aftermath", name = "AFTERMATH", desc = "Автопилот убежища, ремонт, анти-инфекция", file = "Aftermath.lua", placeIds = { 112900328111176, 100915453230971 } }
+	{ id = "aftermath", name = "AFTERMATH", desc = "Автопилот убежища, ремонт, анти-инфекция", file = "Aftermath.lua", placeIds = { 112900328111176, 100915453230971 } },
+	{ id = "residence", name = "Residence Massacre", desc = "ESP монстра, бесконечный свет и стамина, авто-генератор", file = "Residence.lua", placeIds = { 14896802601, 14437001045 } }
 }
 
 local connections = {}
