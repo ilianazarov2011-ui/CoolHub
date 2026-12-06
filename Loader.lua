@@ -427,7 +427,61 @@ local bReload = utilBtn("🔄 Перезагрузить лаунчер (Обн�
 local bCopy = utilBtn("📋 Скопировать PlaceId (" .. tostring(game.PlaceId) .. ")")
 local bRejoin = utilBtn("🚪 Перезайти на этот сервер (Rejoin)")
 local bHop = utilBtn("🌐 Сменить сервер (Server Hop)")
-local bDump = utilBtn("🔍 Сделать дамп карты (В буфер обмена)")
+local ignoreDump = {
+	Pines = true, Bushes = true, Grass = true, SnowClouds = true, RainClouds = true,
+	Tiles = true, Fence = true, Wall = true, Roof = true, Rock = true,
+	Table = true, Chair = true, OfficeChair = true, Plant = true, Pole = true,
+	Painting = true, BookShelf = true, TallDrawer = true, WoodPile = true,
+	Pine = true, LowPine = true, SmallPine = true, TallPine = true, SuperTallPine = true
+}
+
+bind(bDump.MouseButton1Click, function()
+	bDump.Text = "Сканирование карты..."
+	task.spawn(function()
+		local out = { "=== COOLHUB SMART DUMP (" .. tostring(game.PlaceId) .. ") ===" }
+		local function scan(root, label, maxD)
+			table.insert(out, "\n--- " .. label .. " ---")
+			local function walk(obj, d, pref)
+				if d > maxD or #out > 650 then return end
+				local seen = {}
+				for _, ch in ipairs(obj:GetChildren()) do
+					local nm, cls = ch.Name, ch.ClassName
+					if not ignoreDump[nm] and not string.find(nm, "Wall", 1, true) and not string.find(nm, "Roof", 1, true) then
+						local isKey = ch:IsA("Folder") or ch:IsA("Model") or ch:IsA("Tool")
+							or ch:IsA("RemoteEvent") or ch:IsA("RemoteFunction")
+							or ch:IsA("ClickDetector") or ch:IsA("ProximityPrompt")
+							or ch:IsA("TouchTransmitter") or ch:IsA("ValueBase")
+						if isKey and not Players:GetPlayerFromCharacter(ch) then
+							seen[nm] = (seen[nm] or 0) + 1
+							if seen[nm] <= 3 then
+								table.insert(out, pref .. nm .. " [" .. cls .. "]")
+								walk(ch, d + 1, pref .. "  ")
+							elseif seen[nm] == 4 then
+								table.insert(out, pref .. "... (и ещё копии: " .. nm .. ")")
+							end
+						end
+					end
+				end
+			end
+			walk(root, 1, "")
+		end
+
+		scan(workspace, "WORKSPACE", 3)
+		scan(game:GetService("ReplicatedStorage"), "REPLICATED STORAGE", 4)
+		scan(game:GetService("Lighting"), "LIGHTING", 2)
+
+		local res = table.concat(out, "\n")
+		if setclipboard then
+			setclipboard(res)
+			bDump.Text = "✅ Умный дамп скопирован (" .. #out .. " стр.)!"
+		else
+			warn(res)
+			bDump.Text = "⚠️ Выведено в консоль (F9)"
+		end
+		task.wait(1.8)
+		if bDump.Parent then bDump.Text = "🔍 Сделать дамп карты (В буфер обмена)" end
+	end)
+end)
 
 bind(LP.Idled, function() if Stats.antiAfk then pcall(function() VirtualUser:CaptureController() VirtualUser:ClickButton2(Vector2.new()) end) end end)
 bind(bAfk.MouseButton1Click, function() Stats.antiAfk = not Stats.antiAfk; saveStats(); bAfk.Text = Stats.antiAfk and "🛡️ Anti-AFK (Не кикает за АФК): ВКЛ" or "🛡️ Anti-AFK (Не кикает за АФК): ВЫКЛ" end)
