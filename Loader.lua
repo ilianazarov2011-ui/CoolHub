@@ -185,7 +185,7 @@ end
 --=============================================================
 -- Окно
 --=============================================================
-local MiniBtn = mk("TextButton", { Size = UDim2.new(0,46,0,46), Position = UDim2.new(0,14,0.5,-23), Text = "CH", Font = Enum.Font.GothamBlack, TextSize = 15, BackgroundColor3 = Color3.fromRGB(11,11,11), TextColor3 = Color3.new(1,1,1), Visible = false }, SG, 99, activeTheme.btnNeon, 1.8, true)
+local MiniBtn = mk("TextButton", { Size = UDim2.new(0,46,0,46), Position = UDim2.new(0,14,0.5,0), AnchorPoint = Vector2.new(0,0.5), Text = "CH", Font = Enum.Font.GothamBlack, TextSize = 15, BackgroundColor3 = Color3.fromRGB(11,11,11), TextColor3 = Color3.new(1,1,1), Visible = false }, SG, 99, activeTheme.btnNeon, 1.8, true)
 
 local M = mk("Frame", { Size = UDim2.new(0,565,0,385), Position = UDim2.new(0.5,0,0.5,0), AnchorPoint = Vector2.new(0.5,0.5), BackgroundColor3 = Color3.fromRGB(11,11,11), ClipsDescendants = true }, SG, 14, Color3.new(1,1,1), 2.0)
 local S = M:FindFirstChildOfClass("UIStroke")
@@ -209,21 +209,11 @@ end
 
 local H = mk("Frame", { Size = UDim2.new(1,0,0,46), BackgroundColor3 = Color3.fromRGB(18,18,18), BorderSizePixel = 0 }, M, 14)
 
-local function clampToViewport(target)
-	local ap, sz, vp = target.AbsolutePosition, target.AbsoluteSize, viewport()
-	local nx = math.clamp(ap.X, 4, math.max(4, vp.X - sz.X - 4))
-	local ny = math.clamp(ap.Y, 4, math.max(4, vp.Y - sz.Y - 4))
-	if nx ~= ap.X or ny ~= ap.Y then
-		local p = target.Position
-		target.Position = UDim2.new(p.X.Scale, p.X.Offset + (nx - ap.X), p.Y.Scale, p.Y.Offset + (ny - ap.Y))
-	end
-end
-
-local function makeDraggable(handle, target)
-	local dragging, dragInput, dragStart, startPos
+local function makeDraggable(handle, target, scaleRef)
+	local dragging, dragInput, dragStart, startAbs
 	bind(handle.InputBegan, function(inp)
 		if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then
-			dragging, dragStart, startPos = true, inp.Position, target.Position
+			dragging, dragStart, startAbs = true, inp.Position, target.AbsolutePosition
 			local ec
 			ec = inp.Changed:Connect(function()
 				if inp.UserInputState == Enum.UserInputState.End then dragging = false; ec:Disconnect() end
@@ -238,11 +228,16 @@ local function makeDraggable(handle, target)
 	bind(UserInputService.InputChanged, function(inp)
 		if inp ~= dragInput or not dragging then return end
 		local d = inp.Position - dragStart
-		target.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + d.X, startPos.Y.Scale, startPos.Y.Offset + d.Y)
-		clampToViewport(target)
+		local sz, vp = target.AbsoluteSize, viewport()
+		local sc = (scaleRef and scaleRef.Scale) or 1
+		if sc <= 0.01 then sc = 0.01 end
+		local ax, ay = target.AnchorPoint.X, target.AnchorPoint.Y
+		local nx = math.clamp(startAbs.X + d.X, 0, math.max(0, vp.X - sz.X))
+		local ny = math.clamp(startAbs.Y + d.Y, 0, math.max(0, vp.Y - sz.Y))
+		target.Position = UDim2.fromOffset((nx + sz.X * ax) / sc, (ny + sz.Y * ay) / sc)
 	end)
 end
-makeDraggable(H, M)
+makeDraggable(H, M, UIScale)
 makeDraggable(MiniBtn, MiniBtn)
 
 local T = mk("TextLabel", { Size = UDim2.new(1,-105,1,0), Position = UDim2.new(0,16,0,0), Text = activeTheme.title, TextColor3 = Color3.new(1,1,1), BackgroundTransparency = 1, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Font = Enum.Font.GothamBlack, TextSize = 15 }, H)
@@ -374,9 +369,9 @@ applyTheme(themeKeys[themeModeIdx])
 -- Скрипты
 --=============================================================
 local scripts = {
-	{ id = "sfoth", name = "Dark SFOTH", desc = "360° хитбокс, пресеты образов и авто-сбор мечей", file = "DarkSFOTH.lua", placeIds = { 114899836055363, 487316, 1215581239 } },
-	{ id = "aftermath", name = "Aftermath", desc = "ESP игроков и генераторов, авто-починка и анти-инфекция", file = "AFTERMATH.lua", placeIds = { 112900328111176, 13967662135, 14822302723 } },
-	{ id = "residence", name = "Residence Massacre", desc = "ESP аномалий, генераторов, авто-ремонт и яркий свет", file = "Residence.lua", placeIds = { 14437001043, 14896802601, 16667550979, 140260816701736, 14908286297, 124095328182831, 100255403764514 } }
+	{ id = "sfoth", name = "Dark SFOTH", desc = "360° хитбокс, пресеты образов, авто-сбор", file = "DarkSFOTH.lua", placeIds = { 114899836055363, 487316, 1215581239 } },
+	{ id = "aftermath", name = "Aftermath", desc = "ESP игроков и генераторов, авто-починка", file = "AFTERMATH.lua", placeIds = { 112900328111176, 13967662135, 14822302723, 100915453230971 } },
+	{ id = "residence", name = "Residence Massacre", desc = "ESP аномалий и генераторов, авто-ремонт", file = "Residence.lua", placeIds = { 14437001043, 14896802601, 16667550979, 140260816701736, 14908286297, 124095328182831, 100255403764514 } }
 }
 
 local function isCurrentGame(item)
@@ -463,7 +458,7 @@ end)
 --=============================================================
 -- Карточки скриптов
 --=============================================================
-mk("UIGridLayout", { CellSize = UDim2.new(0.485,0,0,118), CellPadding = UDim2.new(0.03,0,0,8) }, pages[1])
+mk("UIGridLayout", { CellSize = UDim2.new(0.485,0,0,126), CellPadding = UDim2.new(0.03,0,0,8) }, pages[1])
 for _, item in ipairs(scripts) do
 	local here = isCurrentGame(item)
 	local card = mk("Frame", { BackgroundColor3 = Color3.new(1,1,1) }, pages[1], 10, here and Color3.new(1,1,1) or Color3.fromRGB(55,55,55), here and 2.2 or 1)
@@ -489,9 +484,9 @@ for _, item in ipairs(scripts) do
 			icon.Image = "rbxthumb://type=GameIcon&id=" .. tostring(pid) .. "&w=150&h=150"
 		end
 	end)
-	mk("TextLabel", { Size = UDim2.new(1,-62,0,16), Position = UDim2.new(0,52,0,12), BackgroundTransparency = 1, Text = item.name .. (here and " [ЗДЕСЬ]" or ""), TextColor3 = Color3.new(1,1,1), Font = Enum.Font.GothamBlack, TextSize = 11, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd }, card)
-	mk("TextLabel", { Size = UDim2.new(1,-20,0,28), Position = UDim2.new(0,10,0,52), BackgroundTransparency = 1, Text = item.desc, TextColor3 = here and Color3.fromRGB(225,225,230) or Color3.fromRGB(165,165,165), Font = Enum.Font.Gotham, TextSize = 9, TextWrapped = true, TextTruncate = Enum.TextTruncate.AtEnd, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top }, card)
-	local b = mk("TextButton", { Size = UDim2.new(1,-20,0,26), Position = UDim2.new(0,10,1,-34), Text = "Старт", Font = Enum.Font.GothamBold, TextSize = 10, BackgroundColor3 = activeTheme.accent, TextColor3 = activeTheme.accentText }, card, 7, activeTheme.btnNeon, 1.3, true)
+	mk("TextLabel", { Size = UDim2.new(1,-62,0,30), Position = UDim2.new(0,52,0,10), BackgroundTransparency = 1, Text = item.name .. (here and " [ЗДЕСЬ]" or ""), TextColor3 = Color3.new(1,1,1), Font = Enum.Font.GothamBlack, TextSize = 10.5, TextWrapped = true, TextTruncate = Enum.TextTruncate.AtEnd, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top }, card)
+	mk("TextLabel", { Size = UDim2.new(1,-20,0,30), Position = UDim2.new(0,10,0,46), BackgroundTransparency = 1, Text = item.desc, TextColor3 = here and Color3.fromRGB(225,225,230) or Color3.fromRGB(165,165,165), Font = Enum.Font.Gotham, TextSize = 9, TextWrapped = true, TextTruncate = Enum.TextTruncate.AtEnd, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top }, card)
+	local b = mk("TextButton", { Size = UDim2.new(1,-20,0,26), Position = UDim2.new(0,10,1,-32), Text = "Старт", Font = Enum.Font.GothamBold, TextSize = 10, BackgroundColor3 = activeTheme.accent, TextColor3 = activeTheme.accentText }, card, 7, activeTheme.btnNeon, 1.3, true)
 	table.insert(primaryButtons, b)
 	bind(b.MouseButton1Click, function()
 		showConfirm("Запуск: " .. item.name, "Вы действительно хотите запустить этот скрипт?", "Запустить", function() launchScript(item) end)
