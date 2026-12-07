@@ -134,6 +134,9 @@ local function neon(parent, size, pos, rad, color, z)
 	return b, g
 end
 
+--==================== Статистика (объявлена заранее) ====================
+local Stats = { theme = "auto" }
+
 --==================== Темы =====================
 local Themes = {
 	standard = {
@@ -183,7 +186,7 @@ local function activeTheme()
 	return Themes[Stats.theme == "auto" and seasonTheme() or Stats.theme] or Themes.standard
 end
 
---==================== Статистика ====================
+--==================== Данные ====================
 local SAVE = "CoolHub/stats.json"
 local function defaults()
 	return {
@@ -195,23 +198,23 @@ local function defaults()
 	}
 end
 
-local Stats = defaults()
-
 local function saveStats()
 	if not writefile then return end
 	pcall(function() writefile(SAVE, HttpService:JSONEncode(Stats)) end)
 end
 
+local loaded = defaults()
 if isfile and isfile(SAVE) then
 	local ok, raw = pcall(function() return readfile(SAVE) end)
 	if ok and raw then
 		local ok2, data = pcall(function() return HttpService:JSONDecode(raw) end)
 		if ok2 and type(data) == "table" then
-			for k, v in pairs(data) do if Stats[k] ~= nil then Stats[k] = v end end
+			for k, v in pairs(data) do if loaded[k] ~= nil then loaded[k] = v end end
 		end
 	end
 end
-if type(Stats.unlocked) ~= "table" then Stats.unlocked = {} end
+if type(loaded.unlocked) ~= "table" then loaded.unlocked = {} end
+for k, v in pairs(loaded) do Stats[k] = v end
 
 --==================== Достижения ====================
 local achList = {}
@@ -407,7 +410,10 @@ end
 getgenv().CoolHub_SetMax = _G.CoolHub_SetMax
 
 --==================== Окно ====================
-local W, H, TOP, SIDE = 570, 386, 48, 138
+local W, H, TOP, SIDE = 640, 360, 44, 128
+local GAP = 10
+local CW = math.floor((W - SIDE - GAP * 3) / 2)
+local CH = 118
 
 local Mini = mk("TextButton", { Size = UDim2.new(0, 46, 0, 46), Position = UDim2.new(0, 12, 0.5, -23), Text = "CH", Font = Enum.Font.GothamBlack, TextSize = 15, BackgroundColor3 = Color3.fromRGB(10,10,11), TextColor3 = Color3.new(1,1,1), Visible = false, ZIndex = 200, AutoButtonColor = false }, SG, 10, Color3.fromRGB(232,50,58), 1.6)
 
@@ -458,13 +464,58 @@ bracket(1, 0, 1, 0)
 bracket(0, 1, 0, 1)
 bracket(1, 1, 1, 1)
 
+--==================== Зимние украшения ====================
+local SnowLayer = mk("Frame", { Size = UDim2.new(1, 0, 1, 0), BackgroundTransparency = 1, ZIndex = 103, ClipsDescendants = true }, Main, 14)
+
+for i = 1, 18 do
+	local flake = mk("Frame", { Size = UDim2.new(0, math.random(2, 4), 0, math.random(2, 4)), BackgroundColor3 = Color3.fromRGB(225,245,255), BackgroundTransparency = 0.4, BorderSizePixel = 0, ZIndex = 103 }, SnowLayer, 3)
+	task.spawn(function()
+		while SG.Parent do
+			if SnowLayer.Visible then
+				local x = math.random(6, W - 6)
+				local dur = math.random(50, 110) / 10
+				flake.Position = UDim2.fromOffset(x, -8)
+				flake.BackgroundTransparency = 0.35
+				tw(flake, dur, {
+					Position = UDim2.fromOffset(x + math.random(-26, 26), H + 8),
+					BackgroundTransparency = 0.9,
+				}, Enum.EasingStyle.Linear)
+				task.wait(dur + math.random(0, 30) / 10)
+			else
+				task.wait(0.8)
+			end
+		end
+	end)
+end
+
+local Garland = mk("Frame", { Size = UDim2.new(1, -20, 0, 7), Position = UDim2.new(0, 10, 0, TOP - 3), BackgroundTransparency = 1, ZIndex = 109 }, Main)
+local garlandCols = { Color3.fromRGB(255,255,255), Color3.fromRGB(112,216,245), Color3.fromRGB(232,50,58), Color3.fromRGB(150,240,255) }
+local garlandDots = {}
+for i = 1, math.floor(W / 16) do
+	local dot = mk("Frame", { Size = UDim2.new(0, 5, 0, 5), Position = UDim2.new(0, (i - 1) * 16 + 4, 0, 0), BackgroundColor3 = garlandCols[(i - 1) % #garlandCols + 1], BorderSizePixel = 0, ZIndex = 109 }, Garland, 3)
+	table.insert(garlandDots, dot)
+end
+
+task.spawn(function()
+	local step = 1
+	while SG.Parent do
+		if Garland.Visible then
+			for i, d in ipairs(garlandDots) do
+				d.BackgroundTransparency = (((i + step) % 3) == 0) and 0 or 0.72
+			end
+			step += 1
+		end
+		task.wait(0.35)
+	end
+end)
+
 --==================== Шапка ====================
 local Top = mk("Frame", { Size = UDim2.new(1, 0, 0, TOP), BackgroundColor3 = Color3.fromRGB(16,17,19), BorderSizePixel = 0, ZIndex = 105, ClipsDescendants = true }, Main, 14)
 
 local LED = mk("Frame", { Size = UDim2.new(0, 6, 0, 6), Position = UDim2.new(0, 14, 0.5, -3), BackgroundColor3 = Color3.fromRGB(120,255,160), BorderSizePixel = 0, ZIndex = 107 }, Top, 3)
 local LEDGlow = mk("Frame", { Size = UDim2.new(0, 12, 0, 12), Position = UDim2.new(0, 11, 0.5, -6), BackgroundColor3 = Color3.fromRGB(120,255,160), BackgroundTransparency = 0.75, BorderSizePixel = 0, ZIndex = 106 }, Top, 6)
 
-local HeadTitle = mk("TextLabel", { Size = UDim2.new(1, -130, 1, 0), Position = UDim2.new(0, 26, 0, 0), BackgroundTransparency = 1, Text = "COOLHUB", Font = Enum.Font.GothamBlack, TextSize = 14, TextColor3 = Color3.new(1,1,1), TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 107 }, Top)
+local HeadTitle = mk("TextLabel", { Size = UDim2.new(1, -140, 1, 0), Position = UDim2.new(0, 26, 0, 0), BackgroundTransparency = 1, Text = "COOLHUB", Font = Enum.Font.GothamBlack, TextSize = 14, TextColor3 = Color3.new(1,1,1), TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 107 }, Top)
 local HeadGrad = Instance.new("UIGradient", HeadTitle)
 HeadGrad.Color = ColorSequence.new(Color3.new(1,1,1), Color3.fromRGB(150,155,165))
 HeadGrad.Rotation = 20
@@ -509,24 +560,29 @@ closeBtn.BackgroundColor3 = Color3.fromRGB(30,16,18)
 local Side = mk("Frame", { Size = UDim2.new(0, SIDE, 1, -TOP), Position = UDim2.new(0, 0, 0, TOP), BackgroundColor3 = Color3.fromRGB(10,11,12), BorderSizePixel = 0, ZIndex = 105 }, Main)
 mk("Frame", { Size = UDim2.new(1, 0, 0, 1), BackgroundColor3 = Color3.fromRGB(38,40,46), BorderSizePixel = 0, ZIndex = 106 }, Side)
 
+local SideInner = mk("Frame", { Size = UDim2.new(1, -14, 1, -14), Position = UDim2.new(0, 7, 0, 7), BackgroundColor3 = Color3.fromRGB(14,15,17), ZIndex = 106 }, Side, 12, Color3.fromRGB(46,48,54), 1.2)
+
 local navDefs = {
 	{ icon = "🎮", text = "Скрипты" },
 	{ icon = "🛠", text = "Утилиты" },
 	{ icon = "👤", text = "Профиль" },
-	{ icon = "⚙", text = "Настройки" },
 }
 local navBtns = {}
 
 for i, d in ipairs(navDefs) do
-	local b, g = neon(Side, UDim2.new(1, -18, 0, 46), UDim2.new(0, 9, 0, 8 + (i - 1) * 52), 10, Color3.fromRGB(112,216,245), 106)
+	local b, g = neon(SideInner, UDim2.new(1, -16, 0, 52), UDim2.new(0, 8, 0, 8 + (i - 1) * 58), 10, Color3.fromRGB(112,216,245), 107)
 	g.BackgroundTransparency = 0.9
-	local ic = mk("TextLabel", { Size = UDim2.new(0, 24, 1, 0), Position = UDim2.new(0, 8, 0, 0), BackgroundTransparency = 1, Text = d.icon, Font = Enum.Font.GothamBold, TextSize = 14, TextColor3 = Color3.fromRGB(140,145,155), ZIndex = 107 }, b)
-	local tx = mk("TextLabel", { Size = UDim2.new(1, -38, 1, 0), Position = UDim2.new(0, 34, 0, 0), BackgroundTransparency = 1, Text = d.text, Font = Enum.Font.GothamBold, TextSize = 10, TextColor3 = Color3.fromRGB(140,145,155), TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 107 }, b)
-	local bar = mk("Frame", { Size = UDim2.new(0, 2, 1, -14), Position = UDim2.new(0, 0, 0, 7), BackgroundColor3 = Color3.fromRGB(112,216,245), BorderSizePixel = 0, Visible = false, ZIndex = 108 }, b, 1)
+	local ic = mk("TextLabel", { Size = UDim2.new(0, 24, 1, 0), Position = UDim2.new(0, 8, 0, 0), BackgroundTransparency = 1, Text = d.icon, Font = Enum.Font.GothamBold, TextSize = 15, TextColor3 = Color3.fromRGB(140,145,155), ZIndex = 108 }, b)
+	local tx = mk("TextLabel", { Size = UDim2.new(1, -38, 1, 0), Position = UDim2.new(0, 34, 0, 0), BackgroundTransparency = 1, Text = d.text, Font = Enum.Font.GothamBold, TextSize = 10, TextColor3 = Color3.fromRGB(140,145,155), TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 108 }, b)
+	local bar = mk("Frame", { Size = UDim2.new(0, 2, 1, -14), Position = UDim2.new(0, 0, 0, 7), BackgroundColor3 = Color3.fromRGB(112,216,245), BorderSizePixel = 0, Visible = false, ZIndex = 109 }, b, 1)
 	table.insert(navBtns, { btn = b, ic = ic, tx = tx, glow = g, bar = bar })
 end
 
-mk("TextLabel", { Size = UDim2.new(1, -14, 0, 14), Position = UDim2.new(0, 9, 1, -18), BackgroundTransparency = 1, Text = "Shift — скрыть", Font = Enum.Font.Gotham, TextSize = 8, TextColor3 = Color3.fromRGB(92,95,102), ZIndex = 106 }, Side)
+local setBtn, setGlow = neon(SideInner, UDim2.new(1, -16, 0, 42), UDim2.new(0, 8, 1, -50), 10, Color3.fromRGB(112,216,245), 107)
+setGlow.BackgroundTransparency = 0.9
+local setIc = mk("TextLabel", { Size = UDim2.new(0, 24, 1, 0), Position = UDim2.new(0, 8, 0, 0), BackgroundTransparency = 1, Text = "⚙", Font = Enum.Font.GothamBold, TextSize = 14, TextColor3 = Color3.fromRGB(140,145,155), ZIndex = 108 }, setBtn)
+local setTx = mk("TextLabel", { Size = UDim2.new(1, -38, 1, 0), Position = UDim2.new(0, 34, 0, 0), BackgroundTransparency = 1, Text = "Настройки", Font = Enum.Font.GothamBold, TextSize = 10, TextColor3 = Color3.fromRGB(140,145,155), TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 108 }, setBtn)
+table.insert(navBtns, { btn = setBtn, ic = setIc, tx = setTx, glow = setGlow, bar = nil })
 
 --==================== Контент ====================
 local Content = mk("Frame", { Size = UDim2.new(1, -SIDE, 1, -TOP), Position = UDim2.new(0, SIDE, 0, TOP), BackgroundTransparency = 1, ZIndex = 104 }, Main)
@@ -535,9 +591,9 @@ local pages = {}
 for i = 1, 4 do
 	local page = mk("ScrollingFrame", { Size = UDim2.new(1, 0, 1, 0), BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 3, ScrollBarImageColor3 = Color3.fromRGB(70,73,80), CanvasSize = UDim2.new(0, 0, 0, 0), Visible = i == 1, ZIndex = 104 }, Content)
 	local pad = Instance.new("UIPadding", page)
-	pad.PaddingLeft = UDim.new(0, 8)
-	pad.PaddingRight = UDim.new(0, 8)
-	pad.PaddingTop = UDim.new(0, 8)
+	pad.PaddingLeft = UDim.new(0, GAP)
+	pad.PaddingRight = UDim.new(0, GAP)
+	pad.PaddingTop = UDim.new(0, GAP)
 	pad.PaddingBottom = UDim.new(0, 10)
 	table.insert(pages, page)
 end
@@ -547,12 +603,11 @@ local function setTab(i)
 	local t = activeTheme()
 	for k, n in ipairs(navBtns) do
 		local on = k == i
-		n.btn.BackgroundColor3 = on and Color3.fromRGB(24,26,30) or Color3.fromRGB(16,17,20)
+		n.btn.BackgroundColor3 = on and Color3.fromRGB(24,26,30) or Color3.fromRGB(18,19,22)
 		n.glow.BackgroundTransparency = on and 0.72 or 0.94
 		n.ic.TextColor3 = on and t.accent or Color3.fromRGB(140,145,155)
 		n.tx.TextColor3 = on and t.accent or Color3.fromRGB(140,145,155)
-		n.bar.BackgroundColor3 = t.accent
-		n.bar.Visible = on
+		if n.bar then n.bar.BackgroundColor3 = t.accent; n.bar.Visible = on end
 		local st = n.btn:FindFirstChildOfClass("UIStroke")
 		if st then st.Transparency = on and 0 or 0.65 end
 	end
@@ -677,13 +732,17 @@ local function applyTheme()
 	Main.BackgroundColor3 = t.panel
 	Side.BackgroundColor3 = t.side
 	HeadTitle.Text = t.header
+
+	local isWinter = (Stats.theme == "winter") or (Stats.theme == "auto" and seasonTheme() == "winter")
+	SnowLayer.Visible = isWinter
+	Garland.Visible = isWinter
 end
 
 --==================== Скрипты ====================
 local scripts = {
-	{ id = "sfoth", name = "Dark SFOTH", desc = "360° хитбокс, пресеты образов, авто-сбор мечей", file = "DarkSFOTH.lua", placeIds = { 114899836055363, 487316, 1215581239 } },
-	{ id = "aftermath", name = "Aftermath", desc = "ESP игроков и генераторов, авто-починка, анти-инфекция", file = "AFTERMATH.lua", placeIds = { 100915453230971, 112900328111176, 13967662135 } },
-	{ id = "residence", name = "Residence Massacre", desc = "ESP аномалий и генераторов, авто-ремонт, свет", file = "Residence.lua", placeIds = { 14437001043, 14896802601, 16667550979 } },
+	{ id = "sfoth", name = "Dark SFOTH", desc = "360° хитбокс, пресеты образов и авто-сбор мечей", file = "DarkSFOTH.lua", placeIds = { 114899836055363, 487316, 1215581239 } },
+	{ id = "aftermath", name = "Aftermath", desc = "ESP игроков и генераторов, авто-починка и анти-инфекция", file = "AFTERMATH.lua", placeIds = { 100915453230971, 112900328111176, 13967662135 } },
+	{ id = "residence", name = "Residence Massacre", desc = "ESP аномалий и генераторов, авто-ремонт и яркий свет", file = "Residence.lua", placeIds = { 14437001043, 14896802601, 16667550979 } },
 }
 
 local function isHere(item)
@@ -719,65 +778,60 @@ local function launch(item)
 	if CONFIG.collapseOnLaunch then collapse() end
 end
 
-local grid = Instance.new("UIGridLayout", pages[1])
-grid.CellSize = UDim2.new(0, 200, 0, 96)
-grid.CellPadding = UDim2.new(0, 8, 0, 8)
-grid.SortOrder = Enum.SortOrder.LayoutOrder
-grid.HorizontalAlignment = Enum.HorizontalAlignment.Center
-local function syncCanvas()
-	pages[1].CanvasSize = UDim2.new(0, 0, 0, grid.AbsoluteContentSize.Y + 16)
-end
-syncCanvas()
-bind(grid:GetPropertyChangedSignal("AbsoluteContentSize"), syncCanvas)
+local slots = {
+	{ x = GAP, y = GAP },
+	{ x = GAP * 2 + CW, y = GAP },
+	{ x = GAP, y = GAP * 2 + CH },
+}
+pages[1].CanvasSize = UDim2.new(0, 0, 0, GAP * 3 + CH * 2)
 
-local order = 0
-for _, item in ipairs(scripts) do
-	order += 1
-	local okCard, errCard = pcall(function()
-		local here = isHere(item)
-		local t = activeTheme()
-		local card = mk("Frame", { Size = UDim2.new(0, 200, 0, 96), LayoutOrder = order, BackgroundColor3 = Color3.fromRGB(20,21,24), ClipsDescendants = true, ZIndex = 2 }, pages[1], 10, t.cardStroke, here and 1.8 or 1)
+for i, item in ipairs(scripts) do
+	local slot = slots[i]
+	if slot then
+		local okCard, errCard = pcall(function()
+			local here = isHere(item)
+			local t = activeTheme()
+			local card = mk("Frame", { Size = UDim2.fromOffset(CW, CH), Position = UDim2.fromOffset(slot.x, slot.y), BackgroundColor3 = Color3.fromRGB(20,21,24), ClipsDescendants = true, ZIndex = 2 }, pages[1], 11, t.cardStroke, here and 1.8 or 1)
 
-		local cg = Instance.new("UIGradient", card)
-		cg.Rotation = 90
-		cg.Color = ColorSequence.new(t.cardA, t.cardB)
-		table.insert(paintGrad, cg)
+			local cg = Instance.new("UIGradient", card)
+			cg.Rotation = 90
+			cg.Color = ColorSequence.new(t.cardA, t.cardB)
+			table.insert(paintGrad, cg)
 
-		local cardGlow = mk("Frame", { Size = UDim2.new(1, 10, 1, 10), Position = UDim2.new(0, -5, 0, -5), BackgroundColor3 = t.accent, BackgroundTransparency = t.glowT, BorderSizePixel = 0, ZIndex = 1 }, card, 14)
+			local cardGlow = mk("Frame", { Size = UDim2.new(1, 10, 1, 10), Position = UDim2.new(0, -5, 0, -5), BackgroundColor3 = t.accent, BackgroundTransparency = t.glowT, BorderSizePixel = 0, ZIndex = 1 }, card, 15)
 
-		local icon = mk("ImageLabel", { Size = UDim2.new(0, 38, 0, 38), Position = UDim2.new(0, 8, 0, 8), BackgroundColor3 = Color3.fromRGB(24,25,29), Image = "", ZIndex = 3 }, card, 8, t.cardStroke, 1)
-		task.spawn(function() pcall(placeIcon, item.placeIds[1], icon) end)
+			local icon = mk("ImageLabel", { Size = UDim2.new(0, 42, 0, 42), Position = UDim2.new(0, 9, 0, 9), BackgroundColor3 = Color3.fromRGB(24,25,29), Image = "", ZIndex = 3 }, card, 8, t.cardStroke, 1)
+			task.spawn(function() pcall(placeIcon, item.placeIds[1], icon) end)
 
-		mk("TextLabel", { Size = UDim2.new(1, -54, 0, 16), Position = UDim2.new(0, 52, 0, 8), BackgroundTransparency = 1, Text = item.name, Font = Enum.Font.GothamBlack, TextSize = 10, TextColor3 = Color3.new(1,1,1), TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 4 }, card)
-		mk("TextLabel", { Size = UDim2.new(1, -54, 0, 24), Position = UDim2.new(0, 52, 0, 24), BackgroundTransparency = 1, Text = item.desc, Font = Enum.Font.Gotham, TextSize = 9, TextColor3 = Color3.fromRGB(155,159,168), TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 4 }, card)
+			mk("TextLabel", { Size = UDim2.new(1, -64, 0, 18), Position = UDim2.new(0, 58, 0, 9), BackgroundTransparency = 1, Text = item.name, Font = Enum.Font.GothamBlack, TextSize = 11, TextColor3 = Color3.new(1,1,1), TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 4 }, card)
+			mk("TextLabel", { Size = UDim2.new(1, -20, 0, 34), Position = UDim2.new(0, 10, 0, 34), BackgroundTransparency = 1, Text = item.desc, Font = Enum.Font.Gotham, TextSize = 9, TextColor3 = Color3.fromRGB(155,159,168), TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 4 }, card)
 
-		local start = mk("TextButton", { Size = UDim2.new(1, -14, 0, 24), Position = UDim2.new(0, 7, 1, -30), Text = "Старт", Font = Enum.Font.GothamBlack, TextSize = 10, BackgroundColor3 = t.btnBg, TextColor3 = t.btnText, AutoButtonColor = false, ZIndex = 5 }, card, 6, t.cardStroke, 1.3)
-		bind(start.MouseButton1Click, function()
-			openModal(item.name, item.desc .. "\n\nФайл: " .. item.file, "Запустить", function() launch(item) end)
+			local start = mk("TextButton", { Size = UDim2.new(1, -18, 0, 26), Position = UDim2.new(0, 9, 1, -35), Text = "Старт", Font = Enum.Font.GothamBlack, TextSize = 10, BackgroundColor3 = t.btnBg, TextColor3 = t.btnText, AutoButtonColor = false, ZIndex = 5 }, card, 6, t.cardStroke, 1.3)
+			bind(start.MouseButton1Click, function()
+				openModal(item.name, item.desc .. "\n\nФайл: " .. item.file, "Запустить", function() launch(item) end)
+			end)
+
+			table.insert(cardParts, { card = card, icon = icon, btn = start, glow = cardGlow })
+
+			bind(card.MouseEnter, function()
+				tw(card:FindFirstChildOfClass("UIStroke"), 0.12, { Color = t.accent, Transparency = 0 })
+				tw(cardGlow, 0.15, { BackgroundTransparency = math.max(0.6, t.glowT - 0.18) })
+				tw(start:FindFirstChildOfClass("UIStroke"), 0.12, { Transparency = 0 })
+			end)
+			bind(card.MouseLeave, function()
+				tw(card:FindFirstChildOfClass("UIStroke"), 0.2, { Color = t.cardStroke })
+				tw(cardGlow, 0.2, { BackgroundTransparency = t.glowT })
+				tw(start:FindFirstChildOfClass("UIStroke"), 0.2, { Transparency = 0.35 })
+			end)
 		end)
-
-		table.insert(cardParts, { card = card, icon = icon, btn = start, glow = cardGlow })
-
-		local function onEnter()
-			tw(card:FindFirstChildOfClass("UIStroke"), 0.12, { Color = t.accent, Transparency = 0 })
-			tw(cardGlow, 0.15, { BackgroundTransparency = math.max(0.6, t.glowT - 0.18) })
-			tw(start:FindFirstChildOfClass("UIStroke"), 0.12, { Transparency = 0 })
-		end
-		local function onLeave()
-			tw(card:FindFirstChildOfClass("UIStroke"), 0.2, { Color = t.cardStroke })
-			tw(cardGlow, 0.2, { BackgroundTransparency = t.glowT })
-			tw(start:FindFirstChildOfClass("UIStroke"), 0.2, { Transparency = 0.35 })
-		end
-		bind(card.MouseEnter, onEnter)
-		bind(card.MouseLeave, onLeave)
-	end)
-	if not okCard then warn("[CoolHub] карточка " .. item.id .. ": " .. tostring(errCard)) end
+		if not okCard then warn("[CoolHub] карточка " .. item.id .. ": " .. tostring(errCard)) end
+	end
 end
 
 --==================== Утилиты ====================
 local function buildUtils()
 	local lay = Instance.new("UIListLayout", pages[2])
-	lay.Padding = UDim.new(0, 5)
+	lay.Padding = UDim.new(0, 6)
 	lay.SortOrder = Enum.SortOrder.LayoutOrder
 	local function upd() pages[2].CanvasSize = UDim2.new(0, 0, 0, lay.AbsoluteContentSize.Y + 18) end
 	upd()
@@ -805,7 +859,7 @@ local function buildUtils()
 	}
 
 	for i, u in ipairs(utilList) do
-		local b = mk("TextButton", { Size = UDim2.new(1, 0, 0, 30), LayoutOrder = i, Text = "  " .. u[1], Font = Enum.Font.GothamBold, TextSize = 10, BackgroundColor3 = Color3.fromRGB(20,21,24), TextColor3 = Color3.fromRGB(210,214,222), TextXAlignment = Enum.TextXAlignment.Left, AutoButtonColor = false }, pages[2], 8, Color3.fromRGB(60,64,72), 1)
+		local b = mk("TextButton", { Size = UDim2.new(1, 0, 0, 34), LayoutOrder = i, Text = "  " .. u[1], Font = Enum.Font.GothamBold, TextSize = 10, BackgroundColor3 = Color3.fromRGB(20,21,24), TextColor3 = Color3.fromRGB(210,214,222), TextXAlignment = Enum.TextXAlignment.Left, AutoButtonColor = false }, pages[2], 8, Color3.fromRGB(60,64,72), 1)
 		bind(b.MouseButton1Click, function()
 			Stats.utilClicks += 1
 			checkAchievements()
@@ -823,14 +877,14 @@ if not okU then warn("[CoolHub] утилиты: " .. tostring(errU)) end
 --==================== Профиль ====================
 local function buildProfile()
 	local lay = Instance.new("UIListLayout", pages[3])
-	lay.Padding = UDim.new(0, 5)
+	lay.Padding = UDim.new(0, 6)
 	lay.SortOrder = Enum.SortOrder.LayoutOrder
 	local function upd() pages[3].CanvasSize = UDim2.new(0, 0, 0, lay.AbsoluteContentSize.Y + 18) end
 	upd()
 	bind(lay:GetPropertyChangedSignal("AbsoluteContentSize"), upd)
 
-	local PCard = mk("Frame", { Size = UDim2.new(1, 0, 0, 72), BackgroundColor3 = Color3.fromRGB(20,21,24) }, pages[3], 10, Color3.fromRGB(60,64,72), 1)
-	local AvHolder = mk("Frame", { Size = UDim2.new(0, 50, 0, 50), Position = UDim2.new(0, 9, 0.5, -25), BackgroundColor3 = Color3.fromRGB(26,27,31) }, PCard, 99)
+	local PCard = mk("Frame", { Size = UDim2.new(1, 0, 0, 76), BackgroundColor3 = Color3.fromRGB(20,21,24) }, pages[3], 10, Color3.fromRGB(60,64,72), 1)
+	local AvHolder = mk("Frame", { Size = UDim2.new(0, 52, 0, 52), Position = UDim2.new(0, 10, 0.5, -26), BackgroundColor3 = Color3.fromRGB(26,27,31) }, PCard, 99)
 	local avStroke = Instance.new("UIStroke", AvHolder)
 	avStroke.Thickness = 2.2
 	avStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
@@ -838,9 +892,9 @@ local function buildProfile()
 	avGrad.Color = ColorSequence.new(Color3.fromRGB(240,240,240), Color3.fromRGB(130,130,130))
 	mk("ImageLabel", { Size = UDim2.new(1, -4, 1, -4), Position = UDim2.new(0, 2, 0, 2), BackgroundTransparency = 1, Image = "rbxthumb://type=AvatarHeadShot&id=" .. LP.UserId .. "&w=150&h=150" }, AvHolder, 99)
 
-	mk("TextLabel", { Size = UDim2.new(1, -76, 0, 15), Position = UDim2.new(0, 66, 0, 9), BackgroundTransparency = 1, Text = LP.DisplayName, Font = Enum.Font.GothamBlack, TextSize = 11, TextColor3 = Color3.new(1,1,1), TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd }, PCard)
-	local rankLbl = mk("TextLabel", { Size = UDim2.new(1, -76, 0, 14), Position = UDim2.new(0, 66, 0, 26), BackgroundTransparency = 1, Text = "", Font = Enum.Font.GothamBold, TextSize = 9, TextXAlignment = Enum.TextXAlignment.Left }, PCard)
-	local achLbl = mk("TextLabel", { Size = UDim2.new(1, -76, 0, 13), Position = UDim2.new(0, 66, 0, 43), BackgroundTransparency = 1, Text = "", Font = Enum.Font.Gotham, TextSize = 9, TextColor3 = Color3.fromRGB(150,154,162), TextXAlignment = Enum.TextXAlignment.Left }, PCard)
+	mk("TextLabel", { Size = UDim2.new(1, -80, 0, 16), Position = UDim2.new(0, 70, 0, 10), BackgroundTransparency = 1, Text = LP.DisplayName, Font = Enum.Font.GothamBlack, TextSize = 11, TextColor3 = Color3.new(1,1,1), TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd }, PCard)
+	local rankLbl = mk("TextLabel", { Size = UDim2.new(1, -80, 0, 14), Position = UDim2.new(0, 70, 0, 28), BackgroundTransparency = 1, Text = "", Font = Enum.Font.GothamBold, TextSize = 9, TextXAlignment = Enum.TextXAlignment.Left }, PCard)
+	local achLbl = mk("TextLabel", { Size = UDim2.new(1, -80, 0, 13), Position = UDim2.new(0, 70, 0, 45), BackgroundTransparency = 1, Text = "", Font = Enum.Font.Gotham, TextSize = 9, TextColor3 = Color3.fromRGB(150,154,162), TextXAlignment = Enum.TextXAlignment.Left }, PCard)
 
 	local function refresh()
 		local rank, col = getRankInfo()
@@ -852,18 +906,18 @@ local function buildProfile()
 	end
 	refresh()
 
-	local lbBtn = mk("TextButton", { Size = UDim2.new(1, 0, 0, 28), Text = "🏆 Лидерборд", Font = Enum.Font.GothamBold, TextSize = 10, BackgroundColor3 = Color3.fromRGB(24,23,18), TextColor3 = Color3.fromRGB(255,215,90), AutoButtonColor = false }, pages[3], 8, Color3.fromRGB(120,100,35), 1.3)
-	mk("TextLabel", { Size = UDim2.new(1, 0, 0, 13), BackgroundTransparency = 1, Text = "РАМКИ", Font = Enum.Font.GothamBlack, TextSize = 9, TextColor3 = Color3.fromRGB(160,164,172), TextXAlignment = Enum.TextXAlignment.Left }, pages[3])
+	local lbBtn = mk("TextButton", { Size = UDim2.new(1, 0, 0, 30), Text = "🏆 Лидерборд", Font = Enum.Font.GothamBold, TextSize = 10, BackgroundColor3 = Color3.fromRGB(24,23,18), TextColor3 = Color3.fromRGB(255,215,90), AutoButtonColor = false }, pages[3], 8, Color3.fromRGB(120,100,35), 1.3)
+	mk("TextLabel", { Size = UDim2.new(1, 0, 0, 14), BackgroundTransparency = 1, Text = "РАМКИ", Font = Enum.Font.GothamBlack, TextSize = 9, TextColor3 = Color3.fromRGB(160,164,172), TextXAlignment = Enum.TextXAlignment.Left }, pages[3])
 
 	for i, f in ipairs(frames) do
 		local locked = f.achKey and not Stats.unlocked[f.achKey]
-		local row = mk("TextButton", { Size = UDim2.new(1, 0, 0, 34), LayoutOrder = 100 + i, BackgroundColor3 = Color3.fromRGB(20,21,24), AutoButtonColor = false, Text = "" }, pages[3], 8, locked and Color3.fromRGB(50,52,58) or f.c1, 1)
-		local sw = mk("Frame", { Size = UDim2.new(0, 22, 0, 22), Position = UDim2.new(0, 7, 0.5, -11), BackgroundColor3 = Color3.fromRGB(13,14,16) }, row, 11, f.c1, f.thick)
+		local row = mk("TextButton", { Size = UDim2.new(1, 0, 0, 36), LayoutOrder = 100 + i, BackgroundColor3 = Color3.fromRGB(20,21,24), AutoButtonColor = false, Text = "" }, pages[3], 8, locked and Color3.fromRGB(50,52,58) or f.c1, 1)
+		local sw = mk("Frame", { Size = UDim2.new(0, 24, 0, 24), Position = UDim2.new(0, 8, 0.5, -12), BackgroundColor3 = Color3.fromRGB(13,14,16) }, row, 12, f.c1, f.thick)
 		local sg = Instance.new("UIGradient", sw:FindFirstChildOfClass("UIStroke"))
 		sg.Color = ColorSequence.new(f.c1, f.c2)
-		mk("TextLabel", { Size = UDim2.new(1, -84, 0, 13), Position = UDim2.new(0, 34, 0, 4), BackgroundTransparency = 1, Text = f.name, Font = Enum.Font.GothamBold, TextSize = 9, TextColor3 = locked and Color3.fromRGB(150,154,162) or Color3.new(1,1,1), TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd }, row)
-		mk("TextLabel", { Size = UDim2.new(1, -84, 0, 11), Position = UDim2.new(0, 34, 0, 18), BackgroundTransparency = 1, Text = Stats.equipped == f.id and "НАДЕТА" or (locked and "ЗАКРЫТА" or "ОТКРЫТА"), Font = Enum.Font.Gotham, TextSize = 8, TextColor3 = Stats.equipped == f.id and Color3.fromRGB(120,255,160) or Color3.fromRGB(120,124,132), TextXAlignment = Enum.TextXAlignment.Left }, row)
-		mk("TextButton", { Size = UDim2.new(0, 42, 0, 20), Position = UDim2.new(1, -48, 0.5, -10), Text = "Надеть", Font = Enum.Font.GothamBold, TextSize = 9, BackgroundColor3 = Color3.fromRGB(30,34,40), TextColor3 = Color3.fromRGB(200,204,212), AutoButtonColor = false }, row, 5)
+		mk("TextLabel", { Size = UDim2.new(1, -90, 0, 14), Position = UDim2.new(0, 38, 0, 4), BackgroundTransparency = 1, Text = f.name, Font = Enum.Font.GothamBold, TextSize = 9, TextColor3 = locked and Color3.fromRGB(150,154,162) or Color3.new(1,1,1), TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd }, row)
+		mk("TextLabel", { Size = UDim2.new(1, -90, 0, 12), Position = UDim2.new(0, 38, 0, 19), BackgroundTransparency = 1, Text = Stats.equipped == f.id and "НАДЕТА" or (locked and "ЗАКРЫТА" or "ОТКРЫТА"), Font = Enum.Font.Gotham, TextSize = 8, TextColor3 = Stats.equipped == f.id and Color3.fromRGB(120,255,160) or Color3.fromRGB(120,124,132), TextXAlignment = Enum.TextXAlignment.Left }, row)
+		mk("TextButton", { Size = UDim2.new(0, 46, 0, 22), Position = UDim2.new(1, -54, 0.5, -11), Text = "Надеть", Font = Enum.Font.GothamBold, TextSize = 9, BackgroundColor3 = Color3.fromRGB(30,34,40), TextColor3 = Color3.fromRGB(200,204,212), AutoButtonColor = false }, row, 5)
 		bind(row.MouseButton1Click, function()
 			Stats.equipped = f.id
 			Stats.framesUsed += 1
@@ -907,7 +961,7 @@ if not okP then warn("[CoolHub] профиль: " .. tostring(errP)) end
 --==================== Настройки ====================
 local function buildSettings()
 	local lay = Instance.new("UIListLayout", pages[4])
-	lay.Padding = UDim.new(0, 5)
+	lay.Padding = UDim.new(0, 6)
 	lay.SortOrder = Enum.SortOrder.LayoutOrder
 	local function upd() pages[4].CanvasSize = UDim2.new(0, 0, 0, lay.AbsoluteContentSize.Y + 18) end
 	upd()
@@ -916,9 +970,9 @@ local function buildSettings()
 	local n = 0
 	local function row(label, text, cb)
 		n += 1
-		local r = mk("Frame", { Size = UDim2.new(1, 0, 0, 32), LayoutOrder = n, BackgroundColor3 = Color3.fromRGB(20,21,24) }, pages[4], 8, Color3.fromRGB(60,64,72), 1)
-		mk("TextLabel", { Size = UDim2.new(1, -88, 1, 0), Position = UDim2.new(0, 9, 0, 0), BackgroundTransparency = 1, Text = label, Font = Enum.Font.GothamBold, TextSize = 10, TextColor3 = Color3.new(1,1,1), TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd }, r)
-		local b = mk("TextButton", { Size = UDim2.new(0, 72, 0, 20), Position = UDim2.new(1, -80, 0.5, -10), Text = text, Font = Enum.Font.GothamBold, TextSize = 9, BackgroundColor3 = Color3.fromRGB(30,34,40), TextColor3 = Color3.fromRGB(200,204,212), AutoButtonColor = false }, r, 5, Color3.fromRGB(70,76,86), 1)
+		local r = mk("Frame", { Size = UDim2.new(1, 0, 0, 34), LayoutOrder = n, BackgroundColor3 = Color3.fromRGB(20,21,24) }, pages[4], 8, Color3.fromRGB(60,64,72), 1)
+		mk("TextLabel", { Size = UDim2.new(1, -92, 1, 0), Position = UDim2.new(0, 9, 0, 0), BackgroundTransparency = 1, Text = label, Font = Enum.Font.GothamBold, TextSize = 10, TextColor3 = Color3.new(1,1,1), TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd }, r)
+		local b = mk("TextButton", { Size = UDim2.new(0, 76, 0, 22), Position = UDim2.new(1, -84, 0.5, -11), Text = text, Font = Enum.Font.GothamBold, TextSize = 9, BackgroundColor3 = Color3.fromRGB(30,34,40), TextColor3 = Color3.fromRGB(200,204,212), AutoButtonColor = false }, r, 5, Color3.fromRGB(70,76,86), 1)
 		bind(b.MouseButton1Click, cb)
 		return b
 	end
@@ -929,7 +983,6 @@ local function buildSettings()
 		Stats.theme = nxt
 		Stats.themesUsed += 1
 		applyTheme()
-		setTab(pages[1].Visible and 1 or pages[2].Visible and 2 or pages[3].Visible and 3 or 4)
 		themeBtn.Text = Themes[nxt].label
 		saveStats()
 		checkAchievements()
@@ -977,7 +1030,7 @@ function syncFirebase()
 end
 
 --==================== Цикл ====================
-local acc, minuteAcc, airTime, lastPos = 0, 0, 0, 0
+local acc, minuteAcc, airTime, lastPos = 0, 0, 0, nil
 
 bind(LP.CharacterAdded, function(ch)
 	lastPos, airTime = nil, 0
