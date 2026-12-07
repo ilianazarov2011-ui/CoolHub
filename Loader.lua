@@ -16,7 +16,7 @@ local FIREBASE_URL = "https://firebaseio.com"
 local scripts = {
 	{ id = "sfoth", name = "Dark SFOTH", desc = "Образы BigJoinRU & 75x, бой, хитбокс и сбор мечей", file = "DarkSFOTH.lua", placeIds = { 114899836055363 } },
 	{ id = "aftermath", name = "AFTERMATH", desc = "Автопилот убежища, ремонт, анти-инфекция", file = "Aftermath.lua", placeIds = { 112900328111176, 100915453230971 } },
-	{ id = "residence", name = "Residence Massacre", desc = "ESP аномалий, генераторов и яркий свет", file = "Residence.lua", placeIds = { 14437001043, 14896802601, 16667550979, 140260816701736 } }
+	{ id = "residence", name = "Residence Massacre", desc = "ESP аномалий, генераторов и яркий свет", file = "Residence.lua", placeIds = { 14437001043, 14896802601, 16667550979, 140260816701736, 14908286297, 124095328182831, 100255403764514 } }
 }
 
 local conns, charConns = {}, {}
@@ -387,14 +387,40 @@ local function askConfirm(item)
 	tw(Overlay, 0.2, { BackgroundTransparency = 0.42 }) tw(mScale, 0.28, { Scale = 1 }, Enum.EasingStyle.Back)
 end
 
-bind(btnNo.MouseButton1Click, function() if not isLoading then task.spawn(closeModal) end end)
+ local function fetchScriptCode(fileName)
+	local stamp = tostring(math.floor(os.time() / 60))
+	local urls = {
+		BASE .. fileName .. "?t=" .. stamp,
+		"https://jsdelivr.net" .. fileName .. "?t=" .. stamp,
+		"https://jsdelivr.net" .. fileName .. "?t=" .. stamp
+	}
+	local lastErr = "Нет ответа от сервера"
+	local rFn = (syn and syn.request) or http_request or request or (http and http.request)
+	for _, u in ipairs(urls) do
+		local ok1, res1 = pcall(function() return game:HttpGet(u) end)
+		if ok1 and type(res1) == "string" and #res1 > 20 and not string.find(res1, "404: Not Found", 1, true) then
+			return res1
+		end
+		lastErr = tostring(res1)
+
+		if rFn then
+			local ok2, res2 = pcall(function() return rFn({ Url = u, Method = "GET" }) end)
+			if ok2 and res2 and type(res2.Body) == "string" and #res2.Body > 20 and not string.find(res2.Body, "404: Not Found", 1, true) then
+				return res2.Body
+			end
+		end
+	end
+	error(lastErr)
+end
+
 bind(btnYes.MouseButton1Click, function()
 	if not pendingScript or isLoading then return end
 	local item = pendingScript
 	isLoading, btnYes.Text = true, "ЗАГРУЗКА..."
 	task.spawn(function()
 		local ok, err = pcall(function()
-			local fn, cErr = loadstring(game:HttpGet(BASE .. item.file))
+			local code = fetchScriptCode(item.file)
+			local fn, cErr = loadstring(code)
 			if not fn then error(cErr) end
 			fn()
 		end)
@@ -405,8 +431,8 @@ bind(btnYes.MouseButton1Click, function()
 			checkAchievements() saveStats()
 			isLoading = false; closeModal(); collapseToMini()
 		else
-			btnYes.Text = "ОШИБКА (СМ. F9)"; warn("[CoolHub] " .. tostring(err))
-			task.wait(1.4); isLoading = false; closeModal()
+			btnYes.Text = "ОШИБКА СЕТИ/DNS"; warn("[CoolHub] " .. tostring(err))
+			task.wait(1.6); isLoading = false; closeModal()
 		end
 	end)
 end)
@@ -461,7 +487,7 @@ end)
 bind(bReload.MouseButton1Click, function()
 	bReload.Text = "Обновление..."; saveStats()
 	task.spawn(function()
-		local ok, code = pcall(function() return game:HttpGet(BASE .. "Loader.lua") end)
+		local ok, code = pcall(function() return fetchScriptCode("Loader.lua") end)
 		local fn = ok and type(code) == "string" and loadstring(code)
 		if fn then SG:Destroy() fn() return end
 		if bReload.Parent then bReload.Text = "Ошибка загрузки!"; task.wait(1.5); if bReload.Parent then bReload.Text = "🔄 Перезагрузить лаунчер (Обновить с GitHub)" end end
