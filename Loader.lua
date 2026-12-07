@@ -197,7 +197,74 @@ bind(btnYes.MouseButton1Click, function()
 		end
 	end)
 end)
+local function switchTab(idx)
+	currentTab = idx
+	for i, pg in ipairs(pages) do pg.Visible = (i == idx) end
+	for i, b in ipairs(navBtns) do
+		local act = (i == idx)
+		tw(b, 0.18, { BackgroundColor3 = act and activeTheme.accent or Color3.fromRGB(22,22,22) })
+		b.TextColor3 = act and activeTheme.accentText or Color3.fromRGB(205,205,205)
+	end
+end
 
+for i, name in ipairs({ "🎮 Все скрипты", "🛠️ Утилиты", "👤 Профиль" }) do
+	local b = mk("TextButton", { Size = UDim2.new(1,-14,0,34), Text = name, Font = Enum.Font.GothamBold, TextSize = 11, BackgroundColor3 = (i==1) and activeTheme.accent or Color3.fromRGB(22,22,22), TextColor3 = (i==1) and activeTheme.accentText or Color3.fromRGB(205,205,205) }, Sidebar, 8, activeTheme.btnNeon, 1.2, true)
+	table.insert(navBtns, b)
+	local pg = mk("ScrollingFrame", { Size = UDim2.new(1,0,1,0), BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 3, ScrollBarImageColor3 = activeTheme.accent, AutomaticCanvasSize = Enum.AutomaticSize.Y, CanvasSize = UDim2.new(0,0,0,0), Visible = (i==1) }, Content)
+	table.insert(pages, pg)
+	bind(b.MouseButton1Click, function() switchTab(i) end)
+end
+
+local function applyTheme(key)
+	local realKey = (key == "auto") and detectSeasonTheme() or key
+	activeTheme = Themes[realKey] or Themes.default
+	T.Text = activeTheme.title
+	CloseBtn.BackgroundColor3, CloseBtn.TextColor3 = activeTheme.accent, activeTheme.accentText
+	StrokeGrad.Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, activeTheme.stroke1), ColorSequenceKeypoint.new(0.5, activeTheme.stroke2), ColorSequenceKeypoint.new(1, activeTheme.stroke1) })
+	for _, st in ipairs(allBtnStrokes) do if st and st.Parent then st.Color = activeTheme.btnNeon end end
+	for _, pt in ipairs(dots) do pt.obj.BackgroundColor3 = activeTheme.particle end
+	for _, pg in ipairs(pages) do pg.ScrollBarImageColor3 = activeTheme.accent end
+	for _, btn in ipairs(primaryButtons) do if btn and btn.Parent then btn.BackgroundColor3, btn.TextColor3 = activeTheme.accent, activeTheme.accentText end end
+	switchTab(currentTab)
+end
+
+local saveFile = "CoolHub_SaveV2.json"
+local Stats = {
+	seconds = 0, runsTotal = 0, runsSfoth = 0, runsAftermath = 0,
+	walkDist = 0, flyDist = 0, maxAirStreak = 0, maxIdleStreak = 0, maxHubPeers = 0,
+	genRepairs = 0, maxSwordsLife = 0, maxSfothSurvive = 0, maxKillStreak = 0, hitboxMulti5 = 0,
+	bestLbRank = 9999, gotFreeTool = false, nightOwl = false, friday13 = false,
+	dualScript = false, holidayGuest = false, usedGojo = false, usedBigJoin = false,
+	utilClicks = 0, dumpsMade = 0, themeChanges = 0,
+	selectedFrame = "default", antiAfk = true, beacon = false, themeIdx = 1, unlocked = {}
+}
+
+pcall(function()
+	if isfile and isfile(saveFile) then
+		local dec = HttpService:JSONDecode(readfile(saveFile))
+		if type(dec) == "table" then for k, v in pairs(dec) do if Stats[k] ~= nil then Stats[k] = v end end end
+	end
+end)
+themeModeIdx = math.clamp(Stats.themeIdx or 1, 1, #themeKeys)
+applyTheme(themeKeys[themeModeIdx])
+local function saveStats() pcall(function() if writefile then writefile(saveFile, HttpService:JSONEncode(Stats)) end end) end
+
+local scripts = {
+	{ id = "sfoth", name = "Dark SFOTH", desc = "360° хитбокс, пресеты образов и авто-сбор мечей", file = "DarkSFOTH.lua", placeIds = { 114899836055363, 487316, 1215581239 } },
+	{ id = "aftermath", name = "AFTERMATH", desc = "ESP игроков и генераторов, авто-починка и анти-инфекция", file = "AFTERMATH.lua", placeIds = { 112900328111176, 13967662135, 14822302723 } },
+	{ id = "residence", name = "Residence Massacre", desc = "ESP аномалий, генераторов, авто-ремонт и яркий свет", file = "Residence.lua", placeIds = { 14437001043, 14896802601, 16667550979, 140260816701736, 14908286297, 124095328182831, 100255403764514 } }
+}
+
+local function isCurrentGame(item)
+	for _, id in ipairs(item.placeIds or {}) do if game.PlaceId == id then return true end end
+	return false
+end
+
+table.sort(scripts, function(a, b)
+	local ha, hb = isCurrentGame(a), isCurrentGame(b)
+	if ha ~= hb then return ha end
+	return false
+end)
 mk("UIGridLayout", { CellSize = UDim2.new(0.485,0,0,78), CellPadding = UDim2.new(0.03,0,0,8) }, pages[1])
 for _, item in ipairs(scripts) do
 	local here = isCurrentGame(item)
