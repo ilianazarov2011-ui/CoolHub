@@ -49,9 +49,6 @@ local function viewport()
 	return cam and cam.ViewportSize or Vector2.new(1280, 720)
 end
 
---=============================================================
--- Сеть
---=============================================================
 local function looksLikeCode(s)
 	if type(s) ~= "string" or #s < 30 then return false end
 	local head = string.lower(string.sub(s, 1, 220))
@@ -88,9 +85,6 @@ local function getRepoFile(fileName)
 	error("Не удалось загрузить " .. fileName .. ": все зеркала недоступны")
 end
 
---=============================================================
--- GUI-хелперы
---=============================================================
 local guiParent = (type(gethui) == "function" and gethui()) or CoreGui
 if not pcall(function() return guiParent.Name end) then guiParent = LP:WaitForChild("PlayerGui") end
 if guiParent:FindFirstChild("CoolHub_Loader") then guiParent.CoolHub_Loader:Destroy() end
@@ -134,14 +128,11 @@ end
 local SG = mk("ScreenGui", { Name = "CoolHub_Loader", ResetOnSpawn = false, IgnoreGuiInset = true, DisplayOrder = 999 }, guiParent)
 bind(SG.Destroying, function() clearConns(charConns); clearConns(conns) end)
 
---=============================================================
--- Темы
---=============================================================
 local Themes = {
-	default = { label = "🖤 Стандарт", title = "COOLHUB // ULTIMATE LAUNCHER", inner = Color3.fromRGB(48,48,52), accent = Color3.fromRGB(245,245,245), accentText = Color3.fromRGB(10,10,10), stroke1 = Color3.fromRGB(255,255,255), stroke2 = Color3.fromRGB(255,255,255), btnNeon = Color3.fromRGB(235,235,235), particle = Color3.fromRGB(230,230,230), dir = -1, outline = Color3.fromRGB(150,150,150) },
-	christmas = { label = "🎄 Зима", title = "🎄 COOLHUB // WINTER EDITION", inner = Color3.fromRGB(24,62,92), accent = Color3.fromRGB(125,220,255), accentText = Color3.fromRGB(10,16,24), stroke1 = Color3.fromRGB(255,45,65), stroke2 = Color3.fromRGB(45,235,105), btnNeon = Color3.fromRGB(115,215,255), particle = Color3.fromRGB(240,248,255), dir = 1, outline = Color3.fromRGB(130,225,255) },
-	halloween = { label = "🎃 Хэллоуин", title = "🎃 COOLHUB // SPOOKY EDITION", inner = Color3.fromRGB(82,38,14), accent = Color3.fromRGB(255,140,35), accentText = Color3.fromRGB(12,10,8), stroke1 = Color3.fromRGB(165,55,255), stroke2 = Color3.fromRGB(255,125,25), btnNeon = Color3.fromRGB(255,135,35), particle = Color3.fromRGB(255,145,40), dir = -1, outline = Color3.fromRGB(255,140,35) },
-	valentine = { label = "💖 Валентин", title = "💖 COOLHUB // LOVE EDITION", inner = Color3.fromRGB(85,26,56), accent = Color3.fromRGB(255,115,175), accentText = Color3.fromRGB(15,8,12), stroke1 = Color3.fromRGB(255,95,165), stroke2 = Color3.fromRGB(255,215,235), btnNeon = Color3.fromRGB(255,115,175), particle = Color3.fromRGB(255,165,205), dir = -1, outline = Color3.fromRGB(255,120,185) }
+	default = { label = "🖤 Стандарт", title = "COOLHUB // ULTIMATE LAUNCHER", inner = Color3.fromRGB(48,48,52), accent = Color3.fromRGB(245,245,245), accentText = Color3.fromRGB(10,10,10), stroke1 = Color3.fromRGB(200,200,200), btnNeon = Color3.fromRGB(235,235,235), particle = Color3.fromRGB(230,230,230), dir = -1, outline = Color3.fromRGB(150,150,150) },
+	christmas = { label = "🎄 Зима", title = "🎄 COOLHUB // WINTER EDITION", inner = Color3.fromRGB(24,62,92), accent = Color3.fromRGB(125,220,255), accentText = Color3.fromRGB(10,16,24), stroke1 = Color3.fromRGB(125,220,255), btnNeon = Color3.fromRGB(115,215,255), particle = Color3.fromRGB(240,248,255), dir = 1, outline = Color3.fromRGB(130,225,255) },
+	halloween = { label = "🎃 Хэллоуин", title = "🎃 COOLHUB // SPOOKY EDITION", inner = Color3.fromRGB(82,38,14), accent = Color3.fromRGB(255,140,35), accentText = Color3.fromRGB(12,10,8), stroke1 = Color3.fromRGB(255,140,35), btnNeon = Color3.fromRGB(255,135,35), particle = Color3.fromRGB(255,145,40), dir = -1, outline = Color3.fromRGB(255,140,35) },
+	valentine = { label = "💖 Валентин", title = "💖 COOLHUB // LOVE EDITION", inner = Color3.fromRGB(85,26,56), accent = Color3.fromRGB(255,115,175), accentText = Color3.fromRGB(15,8,12), stroke1 = Color3.fromRGB(255,120,185), btnNeon = Color3.fromRGB(255,115,175), particle = Color3.fromRGB(255,165,205), dir = -1, outline = Color3.fromRGB(255,120,185) }
 }
 
 local function detectSeasonTheme()
@@ -155,9 +146,6 @@ end
 local themeKeys, themeModeIdx = { "auto", "default", "christmas", "halloween", "valentine" }, 1
 local activeTheme = Themes[detectSeasonTheme()]
 
---=============================================================
--- Тосты
---=============================================================
 local Toast = mk("Frame", { Size = UDim2.new(0,310,0,58), Position = UDim2.new(0.5,0,0,-90), AnchorPoint = Vector2.new(0.5,0), BackgroundColor3 = Color3.fromRGB(14,14,14), Visible = false, ZIndex = 100 }, SG, 12, Color3.fromRGB(255,215,70), 1.6)
 mk("TextLabel", { Size = UDim2.new(1,-20,0,20), Position = UDim2.new(0,10,0,6), BackgroundTransparency = 1, Text = "🏆 ДОСТИЖЕНИЕ ОТКРЫТО!", TextColor3 = Color3.fromRGB(255,215,70), Font = Enum.Font.GothamBlack, TextSize = 11, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 101 }, Toast)
 local tBody = mk("TextLabel", { Size = UDim2.new(1,-20,0,26), Position = UDim2.new(0,10,0,26), BackgroundTransparency = 1, TextColor3 = Color3.new(1,1,1), Font = Enum.Font.GothamBold, TextSize = 12, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 101 }, Toast)
@@ -185,20 +173,11 @@ local function showAchievementToast(title)
 	end)
 end
 
---=============================================================
--- Окно
---=============================================================
 local MiniBtn = mk("TextButton", { Size = UDim2.new(0,46,0,46), Position = UDim2.new(0,14,0.5,0), AnchorPoint = Vector2.new(0,0.5), Text = "CH", Font = Enum.Font.GothamBlack, TextSize = 15, BackgroundColor3 = Color3.fromRGB(11,11,11), TextColor3 = Color3.new(1,1,1), Visible = false }, SG, 99, activeTheme.btnNeon, 1.8, true)
 
-local M = mk("Frame", { Size = UDim2.new(0,565,0,385), Position = UDim2.new(0.5,0,0.5,0), AnchorPoint = Vector2.new(0.5,0.5), BackgroundColor3 = Color3.fromRGB(11,11,11), ClipsDescendants = true }, SG, 14, Color3.new(1,1,1), 1.4)
+local M = mk("Frame", { Size = UDim2.new(0,565,0,385), Position = UDim2.new(0.5,0,0.5,0), AnchorPoint = Vector2.new(0.5,0.5), BackgroundColor3 = Color3.fromRGB(11,11,11), ClipsDescendants = true }, SG, 14, activeTheme.stroke1, 1.5)
 local S = M:FindFirstChildOfClass("UIStroke")
-local StrokeGrad = mk("UIGradient", { Color = ColorSequence.new({
-	ColorSequenceKeypoint.new(0, activeTheme.stroke1),
-	ColorSequenceKeypoint.new(0.38, activeTheme.stroke1),
-	ColorSequenceKeypoint.new(0.5, activeTheme.stroke2),
-	ColorSequenceKeypoint.new(0.62, activeTheme.stroke1),
-	ColorSequenceKeypoint.new(1, activeTheme.stroke1)
-}) }, S)
+S.Transparency = 0.25
 
 local function computeScale()
 	local vp = viewport()
@@ -226,7 +205,7 @@ local function reclamp(target, scaleRef)
 	if sc <= 0.01 then return end
 	local ap = target.AbsolutePosition
 	local ax, ay = target.AnchorPoint.X, target.AnchorPoint.Y
-	local nx = math.clamp(ap.X, 4, math.max(4, vp.X - sz.X - 4))
+	local nx = math.clamp(ap.X, 8, math.max(8, vp.X - sz.X - 8))
 	local ny = math.clamp(ap.Y, TOP_INSET, math.max(TOP_INSET, vp.Y - sz.Y - BOTTOM_GAP))
 	if nx ~= ap.X or ny ~= ap.Y then
 		target.Position = UDim2.fromOffset((nx + sz.X * ax) / sc, (ny + sz.Y * ay) / sc)
@@ -256,7 +235,7 @@ local function makeDraggable(handle, target, scaleRef)
 		local sc = (scaleRef and scaleRef.Scale) or 1
 		if sc <= 0.01 then sc = 0.01 end
 		local ax, ay = target.AnchorPoint.X, target.AnchorPoint.Y
-		local nx = math.clamp(startAbs.X + d.X, 4, math.max(4, vp.X - sz.X - 4))
+		local nx = math.clamp(startAbs.X + d.X, 8, math.max(8, vp.X - sz.X - 8))
 		local ny = math.clamp(startAbs.Y + d.Y, TOP_INSET, math.max(TOP_INSET, vp.Y - sz.Y - BOTTOM_GAP))
 		target.Position = UDim2.fromOffset((nx + sz.X * ax) / sc, (ny + sz.Y * ay) / sc)
 	end)
@@ -302,9 +281,6 @@ bind(workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"), function(
 	task.defer(reclamp, MiniBtn)
 end)
 
---=============================================================
--- Навигация
---=============================================================
 local Sidebar = mk("Frame", { Size = UDim2.new(0,136,1,-58), Position = UDim2.new(0,10,0,52), BackgroundColor3 = Color3.fromRGB(15,15,15) }, M, 10, Color3.fromRGB(45,45,45))
 mk("UIListLayout", { Padding = UDim.new(0,7), HorizontalAlignment = Enum.HorizontalAlignment.Center }, Sidebar)
 mk("UIPadding", { PaddingTop = UDim.new(0,8) }, Sidebar)
@@ -333,9 +309,6 @@ for i, name in ipairs({ "🎮 Все скрипты", "🛠️ Утилиты", 
 	bind(b.MouseButton1Click, function() switchTab(i) end)
 end
 
---=============================================================
--- Статистика
---=============================================================
 local saveFile = "CoolHub_SaveV2.json"
 local Stats = {
 	seconds = 0, runsTotal = 0, runsSfoth = 0, runsAftermath = 0,
@@ -366,14 +339,8 @@ local function applyTheme(key)
 	local realKey = (key == "auto") and detectSeasonTheme() or key
 	activeTheme = Themes[realKey] or Themes.default
 	T.Text = activeTheme.title
+	S.Color = activeTheme.stroke1
 	CloseBtn.BackgroundColor3, CloseBtn.TextColor3 = activeTheme.accent, activeTheme.accentText
-	StrokeGrad.Color = ColorSequence.new({
-		ColorSequenceKeypoint.new(0, activeTheme.stroke1),
-		ColorSequenceKeypoint.new(0.38, activeTheme.stroke1),
-		ColorSequenceKeypoint.new(0.5, activeTheme.stroke2),
-		ColorSequenceKeypoint.new(0.62, activeTheme.stroke1),
-		ColorSequenceKeypoint.new(1, activeTheme.stroke1)
-	})
 	for _, g in ipairs(innerFrameGrads) do
 		if g and g.Parent then
 			g.Color = ColorSequence.new({
@@ -396,9 +363,6 @@ end
 themeModeIdx = math.clamp(Stats.themeIdx or 1, 1, #themeKeys)
 applyTheme(themeKeys[themeModeIdx])
 
---=============================================================
--- Скрипты
---=============================================================
 local scripts = {
 	{ id = "sfoth", name = "Dark SFOTH", desc = "360° хитбокс, пресеты образов, авто-сбор", file = "DarkSFOTH.lua", placeIds = { 114899836055363, 487316, 1215581239 } },
 	{ id = "aftermath", name = "Aftermath", desc = "ESP игроков и генераторов, авто-починка", file = "AFTERMATH.lua", placeIds = { 112900328111176, 13967662135, 14822302723, 100915453230971 } },
@@ -418,9 +382,6 @@ table.sort(scripts, function(a, b)
 	return false
 end)
 
---=============================================================
--- Модалка
---=============================================================
 local ModalBg = mk("Frame", { Size = UDim2.new(1,0,1,0), BackgroundColor3 = Color3.new(0,0,0), BackgroundTransparency = 0.45, Visible = false, ZIndex = 20 }, M)
 local Modal = mk("Frame", { Size = UDim2.new(0,315,0,148), Position = UDim2.new(0.5,0,0.5,0), AnchorPoint = Vector2.new(0.5,0.5), BackgroundColor3 = Color3.fromRGB(16,16,16), ZIndex = 21 }, ModalBg, 12, Color3.new(1,1,1), 1.6)
 local mTitle = mk("TextLabel", { Size = UDim2.new(1,-24,0,30), Position = UDim2.new(0,12,0,10), BackgroundTransparency = 1, Text = "Запуск скрипта", TextColor3 = Color3.new(1,1,1), Font = Enum.Font.GothamBlack, TextSize = 14, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 22 }, Modal)
@@ -486,9 +447,6 @@ bind(btnYes.MouseButton1Click, function()
 	end)
 end)
 
---=============================================================
--- Карточки скриптов
---=============================================================
 mk("UIGridLayout", { CellSize = UDim2.new(0.485,0,0,126), CellPadding = UDim2.new(0.03,0,0,8) }, pages[1])
 for _, item in ipairs(scripts) do
 	local here = isCurrentGame(item)
@@ -524,9 +482,6 @@ for _, item in ipairs(scripts) do
 	end)
 end
 
---=============================================================
--- Утилиты
---=============================================================
 mk("UIListLayout", { Padding = UDim.new(0,7) }, pages[2])
 local function addUtilBtn(text, cb)
 	local b = mk("TextButton", { Size = UDim2.new(1,-6,0,36), BackgroundColor3 = Color3.fromRGB(18,18,18), TextColor3 = Color3.new(1,1,1), Font = Enum.Font.GothamSemibold, TextSize = 10.5, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Text = text }, pages[2], 8, activeTheme.outline, 1.3)
@@ -699,9 +654,6 @@ addUtilBtn("❌ Выйти из хаба", function()
 	SG:Destroy()
 end)
 
---=============================================================
--- Достижения
---=============================================================
 local achList = {
 	{ key = "run1", name = "🚀 Первый контакт", desc = "Запустить любой скрипт 1 раз", goal = 1, stat = "runsTotal" },
 	{ key = "run5", name = "⚡ Двойной удар", desc = "Запустить скрипты 5 раз", goal = 5, stat = "runsTotal" },
@@ -873,9 +825,6 @@ _G.CoolHub_SetMax = function(key, val)
 	end
 end
 
---=============================================================
--- Профиль
---=============================================================
 local ProfileFrames = {
 	{ id = "default", name = "⚪ Стандарт", tag = "", c1 = Color3.fromRGB(240,240,240), c2 = Color3.fromRGB(130,130,130), thick = 2, check = function() return true end },
 	{ id = "rookie", name = "🌱 Росток (15 мин)", tag = "[🌱 РОСТОК]", c1 = Color3.fromRGB(95,235,140), c2 = Color3.fromRGB(35,145,80), thick = 2.4, check = function() return Stats.unlocked.t15m == true end },
@@ -1038,9 +987,6 @@ bind(bFramePick.MouseButton1Click, function()
 	FrameOverlay.Visible = true
 end)
 
---=============================================================
--- Лидерборд
---=============================================================
 local LbOverlay = mk("Frame", { Size = UDim2.new(1,0,1,0), BackgroundColor3 = Color3.new(0,0,0), BackgroundTransparency = 0.4, Visible = false, ZIndex = 30 }, M)
 local LbWin = mk("Frame", { Size = UDim2.new(0,440,0,305), Position = UDim2.new(0.5,0,0.5,0), AnchorPoint = Vector2.new(0.5,0.5), BackgroundColor3 = Color3.fromRGB(14,14,14), ZIndex = 31 }, LbOverlay, 12, Color3.new(1,1,1), 1.5)
 mk("TextLabel", { Size = UDim2.new(1,-44,0,34), Position = UDim2.new(0,12,0,0), BackgroundTransparency = 1, Text = "🏆 ГЛОБАЛЬНЫЙ ЛИДЕРБОРД COOLHUB", TextColor3 = Color3.new(1,1,1), Font = Enum.Font.GothamBlack, TextSize = 12, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 32 }, LbWin)
@@ -1165,9 +1111,6 @@ bind(bLeaderboard.MouseButton1Click, function()
 	end)
 end)
 
---=============================================================
--- Список достижений
---=============================================================
 local achHead = mk("TextLabel", { Size = UDim2.new(1,-6,0,22), BackgroundTransparency = 1, Text = "ДОСТИЖЕНИЯ (" .. countUnlocked() .. "/" .. #achList .. ")", TextColor3 = Color3.new(1,1,1), Font = Enum.Font.GothamBlack, TextSize = 11, TextXAlignment = Enum.TextXAlignment.Left }, pages[3])
 local achCards = {}
 for _, a in ipairs(achList) do
@@ -1178,9 +1121,6 @@ for _, a in ipairs(achList) do
 	table.insert(achCards, { a = a, t1 = t1, st = st })
 end
 
---=============================================================
--- Хоткеи оверлеев
---=============================================================
 bind(UserInputService.InputBegan, function(inp, gpe)
 	if gpe then return end
 	if inp.KeyCode == Enum.KeyCode.Escape then
@@ -1196,9 +1136,6 @@ bind(UserInputService.InputBegan, function(inp, gpe)
 	end
 end)
 
---=============================================================
--- Цикл
---=============================================================
 bind(LP.Idled, function()
 	if Stats.antiAfk then
 		VirtualUser:CaptureController()
@@ -1219,7 +1156,6 @@ bind(RunService.Heartbeat, function(dt)
 	local ok, err = pcall(function()
 		Stats.seconds += dt
 		uiAcc += dt; saveAcc += dt; fbAcc += dt; sparkAcc += dt
-		StrokeGrad.Rotation = (StrokeGrad.Rotation + dt * 18) % 360
 		avGrad.Rotation = (avGrad.Rotation + dt * 110) % 360
 
 		local pulse = 0.45 + 0.22 * math.sin(Stats.seconds * 2.2)
