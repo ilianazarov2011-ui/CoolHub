@@ -16,7 +16,6 @@ local TweenService = game:GetService("TweenService")
 local VirtualUser = game:GetService("VirtualUser")
 local HttpService = game:GetService("HttpService")
 local TeleportService = game:GetService("TeleportService")
-local Lighting = game:GetService("Lighting")
 local Debris = game:GetService("Debris")
 
 local LP = Players.LocalPlayer
@@ -148,7 +147,8 @@ local Stats = {
 	genRepairs = 0, maxSwordsLife = 0, maxSfothSurvive = 0, maxKillStreak = 0, hitboxMulti5 = 0,
 	usedGojo = 0, usedBigJoin = 0, gotFreeTool = 0, achCount = 0,
 	bestLbRank = 9999, selectedFrame = "default", theme = "auto",
-	antiAfk = true, sounds = true, beacon = false, unlocked = {},
+	antiAfk = true, sounds = true, beacon = false,
+	dualScript = false, tripleScript = false, unlocked = {},
 }
 local StatsDefault = {}
 for k, v in pairs(Stats) do if k ~= "unlocked" then StatsDefault[k] = v end end
@@ -201,10 +201,11 @@ end
 local function syncFirebase()
 	if not REQUEST_FN then return end
 	if not cloudReady then restoreFromFirebase() end
+	local rInfo = getRankInfo(Stats.seconds)
 	local payload = HttpService:JSONEncode({
-		userId = LP.UserId, name = LP.Name, rank = getRankInfo(Stats.seconds).name,
-		lvl = getRankInfo(Stats.seconds).lvl, seconds = math.floor(Stats.seconds),
-		achs = countUnlocked(), frame = Stats.selectedFrame, fullStats = Stats, updatedAt = os.time(),
+		userId = LP.UserId, name = LP.Name, rank = rInfo.name, lvl = rInfo.lvl,
+		seconds = math.floor(Stats.seconds), achs = countUnlocked(),
+		frame = Stats.selectedFrame, fullStats = Stats, updatedAt = os.time(),
 	})
 	if payload == lastPayload then return end
 	lastPayload = payload
@@ -220,7 +221,7 @@ local function syncFirebase()
 end
 
 --=============================================================
--- Ранги и достижения
+-- Ранги
 --=============================================================
 local Ranks = {
 	{ min = 0, max = 60, name = "Новичок", col = Color3.fromRGB(170,170,170) },
@@ -243,6 +244,9 @@ local function rankProgress(sec)
 	return math.clamp((sec - r.min) / (r.max - r.min), 0, 1)
 end
 
+--=============================================================
+-- Достижения
+--=============================================================
 local achList = {
 	{ key = "first", name = "🚪 Первый запуск", desc = "Запустить хаб впервые", goal = 1, stat = "runsTotal" },
 	{ key = "r10", name = "🔁 Десятка", desc = "Запустить хаб 10 раз", goal = 10, stat = "runsTotal" },
@@ -279,10 +283,6 @@ local achList = {
 	{ key = "a10", name = "⭐ Десяток", desc = "Открыть 10 достижений", goal = 10, stat = "achCount" },
 	{ key = "a25", name = "🌟 Четверть", desc = "Открыть 25 достижений", goal = 25, stat = "achCount" },
 }
-Stats.dualScript = Stats.dualScript or false
-Stats.tripleScript = Stats.tripleScript or false
-StatsDefault.dualScript = false
-StatsDefault.tripleScript = false
 
 local function countUnlocked()
 	local n = 0
@@ -300,7 +300,7 @@ local function achProgress(a)
 end
 
 --=============================================================
--- Рамки профиля
+-- Рамки
 --=============================================================
 local ProfileFrames = {
 	{ id = "default", name = "🖤 Стандарт", tag = "", c1 = Color3.fromRGB(200,200,200), c2 = Color3.fromRGB(120,120,120), thick = 2, check = function() return true end },
@@ -372,20 +372,20 @@ local UIScale = mk("UIScale", { Scale = 1 }, M)
 local function clampToViewport()
 	local vp, sz = viewport(), M.AbsoluteSize
 	local ap = M.AnchorPoint
-	local minX, maxX = 8 + sz.X * ap.X, math.max(8 + sz.X * ap.X, vp.X - 8 - sz.X * (1 - ap.X))
-	local minY, maxY = TOP_INSET + sz.Y * ap.Y, math.max(TOP_INSET + sz.Y * ap.Y, vp.Y - 8 - sz.Y * (1 - ap.Y))
+	local minX = 8 + sz.X * ap.X
+	local maxX = math.max(minX, vp.X - 8 - sz.X * (1 - ap.X))
+	local minY = TOP_INSET + sz.Y * ap.Y
+	local maxY = math.max(minY, vp.Y - 8 - sz.Y * (1 - ap.Y))
 	local pos = M.AbsolutePosition
 	M.Position = UDim2.fromOffset(math.clamp(pos.X, minX, maxX), math.clamp(pos.Y, minY, maxY))
 end
 local function computeScale()
 	local vp = viewport()
-	local s = math.clamp(math.min((vp.X - 24) / 565, (vp.Y - TOP_INSET - BOTTOM_GAP) / 385), 0.45, 1)
-	UIScale.Scale = s
+	UIScale.Scale = math.clamp(math.min((vp.X - 24) / 565, (vp.Y - TOP_INSET - BOTTOM_GAP) / 385), 0.45, 1)
 	task.defer(function() if M.Parent then clampToViewport() end end)
 end
 computeScale()
 if workspace.CurrentCamera then bind(workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"), computeScale) end
-tw(UIScale, 0.4, { Scale = UIScale.Scale }, Enum.EasingStyle.Back)
 
 local H = mk("Frame", { Size = UDim2.new(1,0,0,44), BackgroundColor3 = Color3.fromRGB(20,20,20), BorderSizePixel = 0, ZIndex = 5 }, M, 14)
 local T = mk("TextLabel", { Size = UDim2.new(1,-100,1,0), Position = UDim2.new(0,14,0,0), BackgroundTransparency = 1, Text = activeTheme.title, TextColor3 = Color3.new(1,1,1), Font = Enum.Font.GothamBlack, TextSize = 14, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 6 }, H)
@@ -412,7 +412,7 @@ end)
 local CloseBtn = mk("TextButton", { Size = UDim2.new(0,28,0,28), Position = UDim2.new(1,-70,0,8), Text = "X", Font = Enum.Font.GothamBold, TextSize = 13, BackgroundColor3 = activeTheme.accent, TextColor3 = activeTheme.accentText, ZIndex = 7 }, H, 7)
 local MinBtn = mk("TextButton", { Size = UDim2.new(0,28,0,28), Position = UDim2.new(1,-36,0,8), Text = "—", Font = Enum.Font.GothamBold, TextSize = 13, BackgroundColor3 = Color3.fromRGB(240,240,240), TextColor3 = Color3.fromRGB(12,12,12), ZIndex = 7 }, H, 7)
 
-local BgParticles = mk("Frame", { Size = UDim2.new(1,0,1,0), BackgroundTransparency = 1, ZIndex = 0 }, M)
+local BgParticles = mk("Frame", { Size = UDim2.new(1,0,1,0), BackgroundTransparency = 1, ZIndex = 1 }, M)
 local dots = {}
 for _ = 1, 16 do
 	local sz = math.random(2, 4)
@@ -421,11 +421,11 @@ for _ = 1, 16 do
 end
 
 local Body = mk("Frame", { Size = UDim2.new(1,0,1,-44), Position = UDim2.new(0,0,0,44), BackgroundTransparency = 1, ZIndex = 2 }, M)
-local Sidebar = mk("Frame", { Size = UDim2.new(0,132,1,-16), Position = UDim2.new(0,10,0,8), BackgroundColor3 = Color3.fromRGB(16,16,16), ZIndex = 3 }, Body, 10)
+local Sidebar = mk("Frame", { Size = UDim2.new(0,132,1,-16), Position = UDim2.new(0,10,0,8), BackgroundColor3 = Color3.fromRGB(16,16,16), ZIndex = 2 }, Body, 10)
 mk("UIListLayout", { Padding = UDim.new(0,5) }, Sidebar)
 local spad = mk("UIPadding", {}, Sidebar)
 spad.PaddingTop = UDim.new(0,7) spad.PaddingLeft = UDim.new(0,6) spad.PaddingRight = UDim.new(0,6)
-local Content = mk("Frame", { Size = UDim2.new(1,-154,1,-16), Position = UDim2.new(0,150,0,8), BackgroundTransparency = 1, ZIndex = 3 }, Body)
+local Content = mk("Frame", { Size = UDim2.new(1,-154,1,-16), Position = UDim2.new(0,150,0,8), BackgroundTransparency = 1, ZIndex = 2 }, Body)
 
 local navBtns, pages = {}, {}
 local currentTab = 1
@@ -438,9 +438,11 @@ local function switchTab(idx)
 	for i, pg in ipairs(pages) do pg.Visible = (i == idx) end
 end
 for i, name in ipairs({ "🚀 Скрипты", "🛠️ Утилиты", "👤 Профиль", "ℹ️ О хабе" }) do
-	local b = mk("TextButton", { Size = UDim2.new(1,-14,0,34), Text = name, Font = Enum.Font.GothamBold, TextSize = 11, BackgroundColor3 = (i == 1) and activeTheme.accent or Color3.fromRGB(22,22,22), TextColor3 = (i == 1) and activeTheme.accentText or Color3.fromRGB(205,205,205) }, Sidebar, 8, activeTheme.btnNeon, 1.2, true)
+	local b = mk("TextButton", { Size = UDim2.new(1,-14,0,34), Text = name, Font = Enum.Font.GothamBold, TextSize = 11, BackgroundColor3 = (i == 1) and activeTheme.accent or Color3.fromRGB(22,22,22), TextColor3 = (i == 1) and activeTheme.accentText or Color3.fromRGB(205,205,205), ZIndex = 3 }, Sidebar, 8, activeTheme.btnNeon, 1.2, true)
 	table.insert(navBtns, b)
 	local pg = mk("ScrollingFrame", { Size = UDim2.new(1,0,1,0), BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 3, ScrollBarImageColor3 = activeTheme.accent, AutomaticCanvasSize = Enum.AutomaticSize.Y, CanvasSize = UDim2.new(0,0,0,0), Visible = (i == 1) }, Content)
+	mk("UIListLayout", { Padding = UDim.new(0,6) }, pg)
+	mk("UIPadding", { PaddingRight = UDim.new(0,6) }, pg)
 	table.insert(pages, pg)
 	bind(b.MouseButton1Click, function() switchTab(i) end)
 end
@@ -462,15 +464,6 @@ local function applyTheme(key)
 		ColorSequenceKeypoint.new(0.75, activeTheme.stroke2),
 		ColorSequenceKeypoint.new(1, activeTheme.stroke1),
 	})
-	for _, g in ipairs(innerFrameGrads) do
-		if g and g.Parent then
-			g.Color = ColorSequence.new({
-				ColorSequenceKeypoint.new(0, activeTheme.inner),
-				ColorSequenceKeypoint.new(0.55, Color3.fromRGB(16,16,16)),
-				ColorSequenceKeypoint.new(1, Color3.fromRGB(14,14,14)),
-			})
-		end
-	end
 	for _, st in ipairs(allBtnStrokes) do if st and st.Parent then st.Color = activeTheme.btnNeon end end
 	for _, pt in ipairs(dots) do pt.obj.BackgroundColor3 = activeTheme.particle end
 	for _, pg in ipairs(pages) do pg.ScrollBarImageColor3 = activeTheme.accent end
@@ -563,7 +556,7 @@ local function isHere(placeIds)
 end
 
 for _, item in ipairs(scripts) do
-	local card = mk("Frame", { Size = UDim2.new(1,-6,0,108), BackgroundColor3 = Color3.fromRGB(18,18,18), ClipsDescendants = true }, pages[1], 10, Color3.fromRGB(45,45,45), 1.2)
+	local card = mk("Frame", { Size = UDim2.new(1,-6,0,108), BackgroundColor3 = Color3.fromRGB(18,18,18), ClipsDescendants = true, ZIndex = 3 }, pages[1], 10, Color3.fromRGB(45,45,45), 1.2)
 	mk("TextLabel", { Size = UDim2.new(1,-24,0,18), Position = UDim2.new(0,12,0,10), BackgroundTransparency = 1, Text = item.name, TextColor3 = Color3.new(1,1,1), Font = Enum.Font.GothamBlack, TextSize = 12, TextXAlignment = Enum.TextXAlignment.Left, TextWrapped = true, ZIndex = 4 }, card)
 	mk("TextLabel", { Size = UDim2.new(1,-24,0,30), Position = UDim2.new(0,12,0,32), BackgroundTransparency = 1, Text = item.desc, TextColor3 = Color3.fromRGB(140,140,140), Font = Enum.Font.Gotham, TextSize = 10, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 4 }, card)
 	local b = mk("TextButton", { Size = UDim2.new(1,-24,0,28), Position = UDim2.new(0,12,1,-38), Text = isHere(item.placeIds) and "▶ ЗАПУСТИТЬ (ты в этой игре)" or "▶ ЗАПУСТИТЬ", Font = Enum.Font.GothamBlack, TextSize = 11, BackgroundColor3 = activeTheme.accent, TextColor3 = activeTheme.accentText, ZIndex = 4 }, card, 7, activeTheme.btnNeon, 1.2, true)
@@ -574,7 +567,7 @@ for _, item in ipairs(scripts) do
 end
 
 local function addUtilBtn(text, cb)
-	local b = mk("TextButton", { Size = UDim2.new(1,-6,0,34), Text = "   " .. text, Font = Enum.Font.GothamBold, TextSize = 11, BackgroundColor3 = Color3.fromRGB(20,20,20), TextColor3 = Color3.new(1,1,1), TextXAlignment = Enum.TextXAlignment.Left }, pages[2], 8, activeTheme.btnNeon, 1.2, true)
+	local b = mk("TextButton", { Size = UDim2.new(1,-6,0,34), Text = "   " .. text, Font = Enum.Font.GothamBold, TextSize = 11, BackgroundColor3 = Color3.fromRGB(20,20,20), TextColor3 = Color3.new(1,1,1), TextXAlignment = Enum.TextXAlignment.Left, TextWrapped = true, ZIndex = 3 }, pages[2], 8, activeTheme.btnNeon, 1.2, true)
 	bind(b.MouseButton1Click, function() cb(b) end)
 	return b
 end
@@ -582,41 +575,43 @@ end
 --=============================================================
 -- Профиль
 --=============================================================
-local avHolder = mk("Frame", { Size = UDim2.new(0,74,0,74), Position = UDim2.new(0,6,0,0), BackgroundColor3 = Color3.fromRGB(20,20,20) }, pages[3], 99)
-local AuraBox = mk("Frame", { Size = UDim2.new(1,10,1,10), Position = UDim2.new(0.5,0,0.5,0), AnchorPoint = Vector2.new(0.5,0.5), BackgroundTransparency = 1, Visible = false }, avHolder, 99)
+local profTop = mk("Frame", { Size = UDim2.new(1,-6,0,100), BackgroundTransparency = 1, ZIndex = 3 }, pages[3])
+local avHolder = mk("Frame", { Size = UDim2.new(0,74,0,74), Position = UDim2.new(0,0,0,0), BackgroundColor3 = Color3.fromRGB(20,20,20), ZIndex = 3 }, profTop, 99)
+local AuraBox = mk("Frame", { Size = UDim2.new(1,10,1,10), Position = UDim2.new(0.5,0,0.5,0), AnchorPoint = Vector2.new(0.5,0.5), BackgroundTransparency = 1, Visible = false, ZIndex = 4 }, avHolder, 99)
 local AuraStroke = mk("UIStroke", { Thickness = 2, Transparency = 0.15 }, AuraBox)
 local AuraGrad = mk("UIGradient", { Rotation = 0 }, AuraStroke)
 local avStroke = mk("UIStroke", { Thickness = 2 }, avHolder)
 local avGrad = mk("UIGradient", { Rotation = 0 })
 avGrad.Parent = avStroke
-mk("ImageLabel", { Size = UDim2.new(1,0,1,0), BackgroundTransparency = 1, Image = "rbxthumb://type=AvatarHeadShot&id=" .. LP.UserId .. "&w=150&h=150" }, avHolder, 99)
-local SparkBox = mk("Frame", { Size = UDim2.new(1,0,1,0), BackgroundTransparency = 1, Visible = false }, avHolder)
+mk("ImageLabel", { Size = UDim2.new(1,0,1,0), BackgroundTransparency = 1, Image = "rbxthumb://type=AvatarHeadShot&id=" .. LP.UserId .. "&w=150&h=150", ZIndex = 5 }, avHolder, 99)
+local SparkBox = mk("Frame", { Size = UDim2.new(1,0,1,0), BackgroundTransparency = 1, Visible = false, ZIndex = 6 }, avHolder)
 
-local nameLbl = mk("TextLabel", { Size = UDim2.new(1,-90,0,20), Position = UDim2.new(0,88,0,4), BackgroundTransparency = 1, Text = LP.DisplayName, TextColor3 = Color3.new(1,1,1), Font = Enum.Font.GothamBlack, TextSize = 13, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd }, pages[3])
-local rankLbl = mk("TextLabel", { Size = UDim2.new(1,-90,0,16), Position = UDim2.new(0,88,0,24), BackgroundTransparency = 1, Text = "", TextColor3 = Color3.fromRGB(200,200,200), Font = Enum.Font.GothamBold, TextSize = 10, TextXAlignment = Enum.TextXAlignment.Left }, pages[3])
-local timeLbl = mk("TextLabel", { Size = UDim2.new(1,-90,0,16), Position = UDim2.new(0,88,0,42), BackgroundTransparency = 1, Text = "", TextColor3 = Color3.fromRGB(150,150,150), Font = Enum.Font.Gotham, TextSize = 9, TextXAlignment = Enum.TextXAlignment.Left }, pages[3])
+local nameLbl = mk("TextLabel", { Size = UDim2.new(1,-90,0,20), Position = UDim2.new(0,82,0,4), BackgroundTransparency = 1, Text = LP.DisplayName, TextColor3 = Color3.new(1,1,1), Font = Enum.Font.GothamBlack, TextSize = 13, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 4 }, profTop)
+local rankLbl = mk("TextLabel", { Size = UDim2.new(1,-90,0,16), Position = UDim2.new(0,82,0,24), BackgroundTransparency = 1, Text = "", TextColor3 = Color3.fromRGB(200,200,200), Font = Enum.Font.GothamBold, TextSize = 10, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 4 }, profTop)
+local timeLbl = mk("TextLabel", { Size = UDim2.new(1,-90,0,16), Position = UDim2.new(0,82,0,42), BackgroundTransparency = 1, Text = "", TextColor3 = Color3.fromRGB(150,150,150), Font = Enum.Font.Gotham, TextSize = 9, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 4 }, profTop)
 
-local barBg = mk("Frame", { Size = UDim2.new(1,-6,0,8), Position = UDim2.new(0,0,0,82), BackgroundColor3 = Color3.fromRGB(35,35,35), BorderSizePixel = 0 }, pages[3], 99)
-local barFill = mk("Frame", { Size = UDim2.new(0.05,0,1,0), BackgroundColor3 = activeTheme.accent, BorderSizePixel = 0 }, barBg, 99)
+local barBg = mk("Frame", { Size = UDim2.new(1,0,0,8), Position = UDim2.new(0,0,0,82), BackgroundColor3 = Color3.fromRGB(35,35,35), BorderSizePixel = 0, ZIndex = 4 }, profTop, 99)
+local barFill = mk("Frame", { Size = UDim2.new(0.05,0,1,0), BackgroundColor3 = activeTheme.accent, BorderSizePixel = 0, ZIndex = 5 }, barBg, 99)
 
 local FX = {
-	infinity = { seq = ColorSequence.new({ ColorSequenceKeypoint.new(0, Color3.fromRGB(125,240,255)), ColorSequenceKeypoint.new(0.5, Color3.fromRGB(40,85,255)), ColorSequenceKeypoint.new(1, Color3.fromRGB(125,240,255)) }), spin = 260, ripple = 2.2, sparkRate = 0.3 },
-	jackpot  = { seq = ColorSequence.new({ ColorSequenceKeypoint.new(0, Color3.fromRGB(45,255,125)), ColorSequenceKeypoint.new(0.5, Color3.fromRGB(255,215,70)), ColorSequenceKeypoint.new(1, Color3.fromRGB(45,255,125)) }), spin = 900, label = "777", labelEvery = 3, sparkRate = 0.28 },
-	crown    = { seq = ColorSequence.new({ ColorSequenceKeypoint.new(0, Color3.fromRGB(255,220,80)), ColorSequenceKeypoint.new(0.5, Color3.fromRGB(255,150,20)), ColorSequenceKeypoint.new(1, Color3.fromRGB(255,220,80)) }), spin = 40, pulse = true, sparkRate = 0.16 },
-	prism    = { seq = ColorSequence.new({ ColorSequenceKeypoint.new(0, Color3.fromRGB(235,250,255)), ColorSequenceKeypoint.new(0.33, Color3.fromRGB(160,220,255)), ColorSequenceKeypoint.new(0.66, Color3.fromRGB(220,180,255)), ColorSequenceKeypoint.new(1, Color3.fromRGB(235,250,255)) }), spin = 180, sparkRate = 0.14 },
+	infinity = { seq = ColorSequence.new({ ColorSequenceKeypoint.new(0, Color3.fromRGB(125,240,255)), ColorSequenceKeypoint.new(0.5, Color3.fromRGB(40,85,255)), ColorSequenceKeypoint.new(1, Color3.fromRGB(125,240,255)) }), ripple = 2.2 },
+	jackpot  = { seq = ColorSequence.new({ ColorSequenceKeypoint.new(0, Color3.fromRGB(45,255,125)), ColorSequenceKeypoint.new(0.5, Color3.fromRGB(255,215,70)), ColorSequenceKeypoint.new(1, Color3.fromRGB(45,255,125)) }), labelEvery = 3 },
+	crown    = { seq = ColorSequence.new({ ColorSequenceKeypoint.new(0, Color3.fromRGB(255,220,80)), ColorSequenceKeypoint.new(0.5, Color3.fromRGB(255,150,20)), ColorSequenceKeypoint.new(1, Color3.fromRGB(255,220,80)) }) },
+	prism    = { seq = ColorSequence.new({ ColorSequenceKeypoint.new(0, Color3.fromRGB(235,250,255)), ColorSequenceKeypoint.new(0.33, Color3.fromRGB(160,220,255)), ColorSequenceKeypoint.new(0.66, Color3.fromRGB(220,180,255)), ColorSequenceKeypoint.new(1, Color3.fromRGB(235,250,255)) }) },
 }
-local fxSpawned, fxAcc = {}, 0
-local function fxTrack(o) table.insert(fxSpawned, o) return o end
+local fxSpawned, fxTick = {}, 0
 local function spawnRipple()
-	local r = fxTrack(mk("Frame", { Size = UDim2.new(1,0,1,0), Position = UDim2.new(0.5,0,0.5,0), AnchorPoint = Vector2.new(0.5,0.5), BackgroundTransparency = 1, ZIndex = 3 }, avHolder, 99))
+	local r = mk("Frame", { Size = UDim2.new(1,0,1,0), Position = UDim2.new(0.5,0,0.5,0), AnchorPoint = Vector2.new(0.5,0.5), BackgroundTransparency = 1, ZIndex = 4 }, avHolder, 99)
 	local st = mk("UIStroke", { Thickness = 2, Transparency = 0.2 }, r)
-	tw(r, 0.9, { Size = UDim2.new(1.9,0,1.9,0), BackgroundTransparency = 1 })
+	tw(r, 0.9, { Size = UDim2.new(1.9,0,1.9,0) })
 	tw(st, 0.9, { Transparency = 1 })
+	table.insert(fxSpawned, r)
 	Debris:AddItem(r, 1)
 end
 local function spawnJackpot()
-	local l = fxTrack(mk("TextLabel", { Size = UDim2.new(1,0,0,14), Position = UDim2.new(0,0,1,2), BackgroundTransparency = 1, Text = "777", TextColor3 = Color3.fromRGB(255,215,70), Font = Enum.Font.GothamBlack, TextSize = 11, ZIndex = 6, TextStrokeTransparency = 0.4 }, avHolder))
+	local l = mk("TextLabel", { Size = UDim2.new(1,0,0,14), Position = UDim2.new(0,0,1,2), BackgroundTransparency = 1, Text = "777", TextColor3 = Color3.fromRGB(255,215,70), Font = Enum.Font.GothamBlack, TextSize = 11, ZIndex = 7, TextStrokeTransparency = 0.4 }, avHolder)
 	tw(l, 0.7, { Position = UDim2.new(0,0,1,14), TextTransparency = 1 })
+	table.insert(fxSpawned, l)
 	Debris:AddItem(l, 0.8)
 end
 
@@ -629,20 +624,15 @@ local function applyAvatarFrameUI()
 	SparkBox.Visible = (curFrameObj.sparks == true)
 	local cfg = curFrameObj.fx and FX[curFrameObj.fx]
 	AuraBox.Visible = cfg ~= nil
-	if cfg then
-		AuraGrad.Color = cfg.seq
-		AuraStroke.Thickness = 2.4
-	else
-		AuraStroke.Thickness = 2
-	end
+	if cfg then AuraGrad.Color = cfg.seq end
 	for _, o in ipairs(fxSpawned) do if o and o.Parent then o:Destroy() end end
 	table.clear(fxSpawned)
 end
 applyAvatarFrameUI()
 
-local btnRow = mk("Frame", { Size = UDim2.new(1,-6,0,32), BackgroundTransparency = 1 }, pages[3])
-local bFramePick = mk("TextButton", { Size = UDim2.new(0.485,0,1,0), BackgroundColor3 = Color3.fromRGB(22,22,22), TextColor3 = Color3.new(1,1,1), Font = Enum.Font.GothamBold, TextSize = 11, Text = "🖼️ Рамки (" .. #ProfileFrames .. ")" }, btnRow, 8, activeTheme.btnNeon, 1.2, true)
-local bLeaderboard = mk("TextButton", { Size = UDim2.new(0.485,0,1,0), Position = UDim2.new(0.515,0,0,0), BackgroundColor3 = activeTheme.accent, TextColor3 = activeTheme.accentText, Font = Enum.Font.GothamBold, TextSize = 11, Text = "🏆 Лидерборд" }, btnRow, 8, activeTheme.btnNeon, 1.2, true)
+local btnRow = mk("Frame", { Size = UDim2.new(1,-6,0,32), BackgroundTransparency = 1, ZIndex = 3 }, pages[3])
+local bFramePick = mk("TextButton", { Size = UDim2.new(0.485,0,1,0), BackgroundColor3 = Color3.fromRGB(22,22,22), TextColor3 = Color3.new(1,1,1), Font = Enum.Font.GothamBold, TextSize = 11, Text = "🖼️ Рамки (" .. #ProfileFrames .. ")", ZIndex = 4 }, btnRow, 8, activeTheme.btnNeon, 1.2, true)
+local bLeaderboard = mk("TextButton", { Size = UDim2.new(0.485,0,1,0), Position = UDim2.new(0.515,0,0,0), BackgroundColor3 = activeTheme.accent, TextColor3 = activeTheme.accentText, Font = Enum.Font.GothamBold, TextSize = 11, Text = "🏆 Лидерборд", ZIndex = 4 }, btnRow, 8, activeTheme.btnNeon, 1.2, true)
 table.insert(primaryButtons, bLeaderboard)
 
 local FrameOverlay = mk("Frame", { Size = UDim2.new(1,0,1,0), BackgroundColor3 = Color3.new(0,0,0), BackgroundTransparency = 0.4, Visible = false, ZIndex = 30 }, M)
@@ -727,15 +717,15 @@ bind(LbOverlay.InputBegan, function(inp)
 end)
 
 --=============================================================
--- Достижения в профиле
+-- Достижения
 --=============================================================
-local achHead = mk("TextLabel", { Size = UDim2.new(1,-6,0,22), BackgroundTransparency = 1, Text = "ДОСТИЖЕНИЯ (0/" .. #achList .. ")", TextColor3 = Color3.new(1,1,1), Font = Enum.Font.GothamBlack, TextSize = 11, TextXAlignment = Enum.TextXAlignment.Left }, pages[3])
+local achHead = mk("TextLabel", { Size = UDim2.new(1,-6,0,22), BackgroundTransparency = 1, Text = "ДОСТИЖЕНИЯ (0/" .. #achList .. ")", TextColor3 = Color3.new(1,1,1), Font = Enum.Font.GothamBlack, TextSize = 11, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 3 }, pages[3])
 local achCards = {}
 for _, a in ipairs(achList) do
-	local box = mk("Frame", { Size = UDim2.new(1,-6,0,46), BackgroundColor3 = Color3.fromRGB(18,18,18) }, pages[3], 8, Color3.fromRGB(45,45,45))
-	local t1 = mk("TextLabel", { Size = UDim2.new(1,-70,0,18), Position = UDim2.new(0,10,0,5), BackgroundTransparency = 1, Text = a.name, TextColor3 = Color3.fromRGB(165,165,165), Font = Enum.Font.GothamBold, TextSize = 11, TextXAlignment = Enum.TextXAlignment.Left }, box)
-	local t2 = mk("TextLabel", { Size = UDim2.new(1,-70,0,16), Position = UDim2.new(0,10,0,24), BackgroundTransparency = 1, Text = a.desc, TextColor3 = Color3.fromRGB(130,130,130), Font = Enum.Font.Gotham, TextSize = 9, TextXAlignment = Enum.TextXAlignment.Left }, box)
-	local st = mk("TextLabel", { Size = UDim2.new(0,56,0,20), Position = UDim2.new(1,-64,0.5,-10), BackgroundTransparency = 1, Text = "0%", TextColor3 = Color3.fromRGB(150,150,150), Font = Enum.Font.GothamBlack, TextSize = 11, TextXAlignment = Enum.TextXAlignment.Right }, box)
+	local box = mk("Frame", { Size = UDim2.new(1,-6,0,46), BackgroundColor3 = Color3.fromRGB(18,18,18), ZIndex = 3 }, pages[3], 8, Color3.fromRGB(45,45,45))
+	local t1 = mk("TextLabel", { Size = UDim2.new(1,-70,0,18), Position = UDim2.new(0,10,0,5), BackgroundTransparency = 1, Text = a.name, TextColor3 = Color3.fromRGB(165,165,165), Font = Enum.Font.GothamBold, TextSize = 11, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 4 }, box)
+	local t2 = mk("TextLabel", { Size = UDim2.new(1,-70,0,16), Position = UDim2.new(0,10,0,24), BackgroundTransparency = 1, Text = a.desc, TextColor3 = Color3.fromRGB(130,130,130), Font = Enum.Font.Gotham, TextSize = 9, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 4 }, box)
+	local st = mk("TextLabel", { Size = UDim2.new(0,56,0,20), Position = UDim2.new(1,-64,0.5,-10), BackgroundTransparency = 1, Text = "0%", TextColor3 = Color3.fromRGB(150,150,150), Font = Enum.Font.GothamBlack, TextSize = 11, TextXAlignment = Enum.TextXAlignment.Right, ZIndex = 4 }, box)
 	table.insert(achCards, { a = a, t1 = t1, st = st })
 end
 
@@ -769,7 +759,6 @@ addUtilBtn("⌨️ Сменить клавишу скрытия", function(b)
 end)
 
 addUtilBtn("🎨 Сменить тему", function()
-	Stats.theme = (Stats.theme == "auto") and "default" or Stats.theme
 	local idx = 1
 	for i, k in ipairs(themeKeys) do if k == Stats.theme then idx = i end end
 	idx = idx % #themeKeys + 1
@@ -857,12 +846,12 @@ end)
 --=============================================================
 -- О хабе
 --=============================================================
-local about = mk("TextLabel", { Size = UDim2.new(1,-6,0,300), BackgroundTransparency = 1, Text = "COOLHUB\n\nХаб для Dark SFOTH, AFTERMATH и Residence.\n\nКлавиша скрытия/показа окна: " .. CONFIG.toggleKey.Name .. "\nТема: авто по сезону\nПрогресс сохраняется локально и в облако.\n\nДанные лидерборда: Firebase Realtime Database.", TextColor3 = Color3.fromRGB(200,200,200), Font = Enum.Font.Gotham, TextSize = 11, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top }, pages[4])
+mk("TextLabel", { Size = UDim2.new(1,-6,0,300), BackgroundTransparency = 1, Text = "COOLHUB\n\nХаб для Dark SFOTH, AFTERMATH и Residence.\n\nКлавиша скрытия/показа: " .. CONFIG.toggleKey.Name .. "\nТема: авто по сезону\nПрогресс: локально + облако\n\nЛидерборд: Firebase Realtime Database", TextColor3 = Color3.fromRGB(200,200,200), Font = Enum.Font.Gotham, TextSize = 11, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, ZIndex = 3 }, pages[4])
 
 --=============================================================
 -- Heartbeat
 --=============================================================
-local lastPos, airTime, idleTime, saveAcc, fbAcc, sparkAcc, fxTick = nil, 0, 0, 0, 0, 0, 0
+local lastPos, airTime, idleTime, saveAcc, fbAcc, sparkAcc = nil, 0, 0, 0, 0, 0
 task.spawn(function() task.wait(0.6) restoreFromFirebase() syncFirebase() end)
 
 bind(RunService.Heartbeat, function(dt)
@@ -871,7 +860,6 @@ bind(RunService.Heartbeat, function(dt)
 	saveAcc += dt fbAcc += dt sparkAcc += dt fxTick += dt
 	StrokeGrad.Rotation = (StrokeGrad.Rotation + dt * 22) % 360
 	avGrad.Rotation = (avGrad.Rotation + dt * 110) % 360
-
 	if AuraBox.Visible then AuraGrad.Rotation = (AuraGrad.Rotation + dt * 90) % 360 end
 
 	for _, pt in ipairs(dots) do
@@ -888,15 +876,14 @@ bind(RunService.Heartbeat, function(dt)
 			local d = (hrp.Position - lastPos).Magnitude
 			if hum.FloorMaterial == Enum.Material.Air then
 				Stats.flyDist += d
+				airTime += dt
 			else
 				Stats.walkDist += d
-			end
-			if d < 0.05 then idleTime += dt else idleTime = 0 end
-			if idleTime > Stats.maxIdleStreak then Stats.maxIdleStreak = idleTime end
-			if hum.FloorMaterial == Enum.Material.Air then airTime += dt else
 				if airTime > Stats.maxAirStreak then Stats.maxAirStreak = airTime end
 				airTime = 0
 			end
+			if d < 0.05 then idleTime += dt else idleTime = 0 end
+			if idleTime > Stats.maxIdleStreak then Stats.maxIdleStreak = idleTime end
 		end
 		lastPos = hrp.Position
 	end
@@ -923,15 +910,18 @@ bind(RunService.Heartbeat, function(dt)
 
 	if SparkBox.Visible and sparkAcc >= 0.25 then
 		sparkAcc = 0
-		local sp = mk("Frame", { Size = UDim2.new(0,4,0,4), Position = UDim2.new(math.random(),0,math.random(),0), BackgroundColor3 = (math.random(1,2) == 1) and curFrameObj.c1 or curFrameObj.c2, BorderSizePixel = 0, ZIndex = 5 }, SparkBox, 99)
+		local sp = mk("Frame", { Size = UDim2.new(0,4,0,4), Position = UDim2.new(math.random(),0,math.random(),0), BackgroundColor3 = (math.random(1,2) == 1) and curFrameObj.c1 or curFrameObj.c2, BorderSizePixel = 0, ZIndex = 7 }, SparkBox, 99)
 		tw(sp, 0.55, { Position = UDim2.new(sp.Position.X.Scale, 0, sp.Position.Y.Scale - 0.28, 0), BackgroundTransparency = 1 })
 		Debris:AddItem(sp, 0.6)
 	end
 
-	if curFrameObj.fx and fxTick >= (FX[curFrameObj.fx].ripple or FX[curFrameObj.fx].labelEvery or 1) then
-		fxTick = 0
-		if curFrameObj.fx == "infinity" then spawnRipple()
-		elseif curFrameObj.fx == "jackpot" then spawnJackpot() end
+	if curFrameObj.fx then
+		local limit = FX[curFrameObj.fx].ripple or FX[curFrameObj.fx].labelEvery or 1
+		if fxTick >= limit then
+			fxTick = 0
+			if curFrameObj.fx == "infinity" then spawnRipple()
+			elseif curFrameObj.fx == "jackpot" then spawnJackpot() end
+		end
 	end
 
 	if saveAcc >= 5 then saveAcc = 0 saveStats() end
