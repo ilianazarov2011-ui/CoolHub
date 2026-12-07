@@ -36,7 +36,7 @@ Instance.new("UICorner", M).CornerRadius = UDim.new(0, 12)
 local scObj = Instance.new("UIScale", M)
 local function fitScale()
 	local vp = workspace.CurrentCamera.ViewportSize
-	scObj.Scale = math.clamp(math.min((vp.Y - 60) / 305, (vp.X - 40) / 485), 0.6, 1)
+	scObj.Scale = math.clamp(math.min((vp.Y - 80) / 305, (vp.X - 60) / 485), 0.6, 1)
 end
 fitScale()
 
@@ -57,16 +57,25 @@ bind(UIS.InputChanged, function(i)
 	local sc = scObj.Scale
 	if sc <= 0.01 then sc = 0.01 end
 	local d = i.Position - dStart
-	local nx = math.clamp(dragAbs.X + d.X, 0, math.max(0, vp.X - sz.X))
-	local ny = math.clamp(dragAbs.Y + d.Y, 0, math.max(0, vp.Y - sz.Y))
+	local nx = math.clamp(dragAbs.X + d.X, 8, math.max(8, vp.X - sz.X - 8))
+	local ny = math.clamp(dragAbs.Y + d.Y, 8, math.max(8, vp.Y - sz.Y - 8))
 	M.Position = UDim2.fromOffset((nx + sz.X / 2) / sc, (ny + sz.Y / 2) / sc)
 end)
 bind(UIS.InputEnded, function(i)
 	if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then drag = false end
 end)
 
-local T = Instance.new("TextLabel", H) T.Size = UDim2.new(1, -90, 1, 0) T.Position = UDim2.new(0, 14, 0, 0) T.Text = "COOLHUB // DARK SFOTH"
-T.TextColor3 = Color3.new(1, 1, 1) T.BackgroundTransparency = 1 T.TextXAlignment = Enum.TextXAlignment.Left T.Font = Enum.Font.GothamBlack T.TextSize = 14
+local T = Instance.new("TextLabel", H)
+T.Size = UDim2.new(1, -84, 1, 0)
+T.Position = UDim2.new(0, 0, 0, 0)
+T.Text = "COOLHUB // DARK SFOTH"
+T.TextColor3 = Color3.new(1, 1, 1)
+T.BackgroundTransparency = 1
+T.TextXAlignment = Enum.TextXAlignment.Left
+T.TextTruncate = Enum.TextTruncate.AtEnd
+T.Font = Enum.Font.GothamBlack
+T.TextSize = 14
+Instance.new("UIPadding", T).PaddingLeft = UDim.new(0, 14)
 
 local MB = Instance.new("TextButton", H) MB.Size = UDim2.new(0, 28, 0, 28) MB.Position = UDim2.new(1, -68, 0, 6) MB.Text = "—"
 MB.Font = Enum.Font.GothamBold MB.TextSize = 13 MB.BackgroundColor3 = Color3.fromRGB(245, 245, 245) MB.TextColor3 = Color3.fromRGB(10, 10, 10)
