@@ -73,17 +73,19 @@ end)
 local Themes = {
 	default = { label = "🖤 Стандарт", title = "COOLHUB // ULTIMATE LAUNCHER", bg = Color3.fromRGB(11,11,11), header = Color3.fromRGB(20,20,20), side = Color3.fromRGB(16,16,16), accent = Color3.fromRGB(245,245,245), accentText = Color3.fromRGB(10,10,10), stroke1 = Color3.fromRGB(255,255,255), stroke2 = Color3.fromRGB(55,55,55), particle = Color3.fromRGB(220,220,220), snowDown = false },
 	halloween = { label = "🎃 Хэллоуин", title = "🎃 COOLHUB // SPOOKY EDITION", bg = Color3.fromRGB(16,11,20), header = Color3.fromRGB(28,17,34), side = Color3.fromRGB(22,14,28), accent = Color3.fromRGB(255,125,25), accentText = Color3.fromRGB(15,10,5), stroke1 = Color3.fromRGB(255,130,30), stroke2 = Color3.fromRGB(145,45,220), particle = Color3.fromRGB(255,145,40), snowDown = false },
-	christmas = { label = "🎄 Рождество", title = "🎄 COOLHUB // WINTER EDITION", bg = Color3.fromRGB(10,16,26), header = Color3.fromRGB(16,26,42), side = Color3.fromRGB(13,21,35), accent = Color3.fromRGB(135,220,255), accentText = Color3.fromRGB(10,18,28), stroke1 = Color3.fromRGB(170,235,255), stroke2 = Color3.fromRGB(255,75,95), particle = Color3.fromRGB(235,248,255), snowDown = true }
+	christmas = { label = "🎄 Рождество", title = "🎄 COOLHUB // WINTER EDITION", bg = Color3.fromRGB(10,16,26), header = Color3.fromRGB(16,26,42), side = Color3.fromRGB(13,21,35), accent = Color3.fromRGB(135,220,255), accentText = Color3.fromRGB(10,18,28), stroke1 = Color3.fromRGB(170,235,255), stroke2 = Color3.fromRGB(255,75,95), particle = Color3.fromRGB(235,248,255), snowDown = true },
+	valentine = { label = "💖 Валентин", title = "💖 COOLHUB // LOVE EDITION", bg = Color3.fromRGB(22,10,18), header = Color3.fromRGB(36,15,28), side = Color3.fromRGB(28,12,22), accent = Color3.fromRGB(255,115,175), accentText = Color3.fromRGB(25,8,16), stroke1 = Color3.fromRGB(255,135,190), stroke2 = Color3.fromRGB(220,45,105), particle = Color3.fromRGB(255,165,205), snowDown = false }
 }
 
 local function detectSeasonTheme()
 	local m, d = tonumber(os.date("%m")) or 1, tonumber(os.date("%d")) or 1
-	if (m == 10 and d >= 25) or (m == 11 and d <= 3) then return "halloween" end
-	if (m == 12 and d >= 20) or (m == 1 and d <= 10) then return "christmas" end
+	if (m == 10 and d >= 20) or (m == 11 and d <= 5) then return "halloween" end
+	if m == 12 or m == 1 then return "christmas" end
+	if m == 2 and d >= 10 and d <= 18 then return "valentine" end
 	return "default"
 end
 
-local themeKeys, themeModeIdx = { "auto", "default", "halloween", "christmas" }, 1
+local themeKeys, themeModeIdx = { "auto", "default", "halloween", "christmas", "valentine" }, 1
 local activeTheme = Themes[detectSeasonTheme()]
 
 local Toast = mk("Frame", { Size = UDim2.new(0,310,0,58), Position = UDim2.new(0.5,0,0,-90), AnchorPoint = Vector2.new(0.5,0), BackgroundColor3 = Color3.fromRGB(16,16,16), Visible = false, ZIndex = 100 }, SG, 12, Color3.fromRGB(255,215,70), 1.6)
