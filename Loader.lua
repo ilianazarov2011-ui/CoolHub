@@ -16,6 +16,7 @@ local TweenService = game:GetService("TweenService")
 local VirtualUser = game:GetService("VirtualUser")
 local HttpService = game:GetService("HttpService")
 local TeleportService = game:GetService("TeleportService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Debris = game:GetService("Debris")
 
 local LP = Players.LocalPlayer
@@ -37,7 +38,7 @@ local guiParent = (type(gethui) == "function" and gethui()) or CoreGui
 if not pcall(function() return guiParent.Name end) then guiParent = LP:WaitForChild("PlayerGui") end
 if guiParent:FindFirstChild("CoolHub_Loader") then guiParent.CoolHub_Loader:Destroy() end
 
-local allBtnStrokes, innerFrameGrads = {}, {}
+local allBtnStrokes = {}
 local function mk(cls, props, parent, rad, strokeCol, strokeThick, isBtnStroke)
 	local o = Instance.new(cls)
 	for k, v in pairs(props or {}) do o[k] = v end
@@ -104,25 +105,33 @@ local function getRepoFile(fileName)
 end
 
 local function httpGetJson(url)
-	if REQUEST_FN then
-		local ok, res = pcall(function() return REQUEST_FN({ Url = url, Method = "GET" }) end)
-		if ok and res and res.Body and (not res.StatusCode or res.StatusCode < 400) then return res.Body end
-	end
-	local ok2, body = pcall(function() return game:HttpGet(url) end)
-	if ok2 and type(body) == "string" and #body > 0 then return body end
-	return nil
+	local done, body = false, nil
+	task.spawn(function()
+		if REQUEST_FN then
+			local ok, res = pcall(function() return REQUEST_FN({ Url = url, Method = "GET" }) end)
+			if ok and res and res.Body and (not res.StatusCode or res.StatusCode < 400) then body = res.Body end
+		end
+		if not body then
+			local ok2, b = pcall(function() return game:HttpGet(url) end)
+			if ok2 and type(b) == "string" and #b > 0 then body = b end
+		end
+		done = true
+	end)
+	local t = 0
+	while not done and t < 7 do task.wait(0.15) t += 0.15 end
+	return body
 end
 
 --=============================================================
 -- Темы
 --=============================================================
 local Themes = {
-	default   = { label = "🖤 Стандарт",  title = "COOLHUB // ULTIMATE LAUNCHER", inner = Color3.fromRGB(48,48,52), accent = Color3.fromRGB(245,245,245), accentText = Color3.fromRGB(10,10,10), stroke1 = Color3.fromRGB(255,255,255), stroke2 = Color3.fromRGB(255,255,255), btnNeon = Color3.fromRGB(235,235,235), particle = Color3.fromRGB(230,230,230), dir = -1 },
-	newyear   = { label = "🎄 Зима",      title = "🎄 COOLHUB // WINTER EDITION", inner = Color3.fromRGB(24,62,92), accent = Color3.fromRGB(125,220,255), accentText = Color3.fromRGB(10,16,24), stroke1 = Color3.fromRGB(255,45,65), stroke2 = Color3.fromRGB(255,255,255), btnNeon = Color3.fromRGB(140,225,255), particle = Color3.fromRGB(255,255,255), dir = -1 },
-	halloween = { label = "🎃 Хэллоуин",  title = "🎃 COOLHUB // HALLOWEEN", inner = Color3.fromRGB(58,30,10), accent = Color3.fromRGB(255,140,40), accentText = Color3.fromRGB(18,10,4), stroke1 = Color3.fromRGB(255,140,40), stroke2 = Color3.fromRGB(150,70,255), btnNeon = Color3.fromRGB(255,165,70), particle = Color3.fromRGB(255,150,60), dir = 1 },
-	valentine = { label = "💗 Love",      title = "💗 COOLHUB // VALENTINE", inner = Color3.fromRGB(70,20,40), accent = Color3.fromRGB(255,120,175), accentText = Color3.fromRGB(22,8,14), stroke1 = Color3.fromRGB(255,105,160), stroke2 = Color3.fromRGB(255,210,230), btnNeon = Color3.fromRGB(255,140,190), particle = Color3.fromRGB(255,160,200), dir = -1 },
-	summer    = { label = "🌊 Лето",      title = "🌊 COOLHUB // SUMMER", inner = Color3.fromRGB(10,58,70), accent = Color3.fromRGB(80,225,235), accentText = Color3.fromRGB(6,20,24), stroke1 = Color3.fromRGB(70,225,235), stroke2 = Color3.fromRGB(255,240,140), btnNeon = Color3.fromRGB(110,235,245), particle = Color3.fromRGB(180,250,255), dir = -1 },
-	neon      = { label = "🟣 Неон",      title = "🟣 COOLHUB // NEON", inner = Color3.fromRGB(40,10,62), accent = Color3.fromRGB(190,110,255), accentText = Color3.fromRGB(14,6,22), stroke1 = Color3.fromRGB(190,110,255), stroke2 = Color3.fromRGB(90,240,255), btnNeon = Color3.fromRGB(200,130,255), particle = Color3.fromRGB(190,130,255), dir = 1 },
+	default   = { title = "COOLHUB // ULTIMATE LAUNCHER", accent = Color3.fromRGB(245,245,245), accentText = Color3.fromRGB(10,10,10), stroke1 = Color3.fromRGB(255,255,255), stroke2 = Color3.fromRGB(255,255,255), btnNeon = Color3.fromRGB(235,235,235), particle = Color3.fromRGB(230,230,230), dir = -1, border = Color3.fromRGB(255,255,255) },
+	newyear   = { title = "🎄 COOLHUB // WINTER EDITION", accent = Color3.fromRGB(125,220,255), accentText = Color3.fromRGB(10,16,24), stroke1 = Color3.fromRGB(255,45,65), stroke2 = Color3.fromRGB(255,255,255), btnNeon = Color3.fromRGB(140,225,255), particle = Color3.fromRGB(255,255,255), dir = -1, border = Color3.fromRGB(125,220,255) },
+	halloween = { title = "🎃 COOLHUB // HALLOWEEN", accent = Color3.fromRGB(255,140,40), accentText = Color3.fromRGB(18,10,4), stroke1 = Color3.fromRGB(255,140,40), stroke2 = Color3.fromRGB(150,70,255), btnNeon = Color3.fromRGB(255,165,70), particle = Color3.fromRGB(255,150,60), dir = 1, border = Color3.fromRGB(255,140,40) },
+	valentine = { title = "💗 COOLHUB // VALENTINE", accent = Color3.fromRGB(255,120,175), accentText = Color3.fromRGB(22,8,14), stroke1 = Color3.fromRGB(255,105,160), stroke2 = Color3.fromRGB(255,210,230), btnNeon = Color3.fromRGB(255,140,190), particle = Color3.fromRGB(255,160,200), dir = -1, border = Color3.fromRGB(255,120,175) },
+	summer    = { title = "🌊 COOLHUB // SUMMER", accent = Color3.fromRGB(80,225,235), accentText = Color3.fromRGB(6,20,24), stroke1 = Color3.fromRGB(70,225,235), stroke2 = Color3.fromRGB(255,240,140), btnNeon = Color3.fromRGB(110,235,245), particle = Color3.fromRGB(180,250,255), dir = -1, border = Color3.fromRGB(80,225,235) },
+	neon      = { title = "🟣 COOLHUB // NEON", accent = Color3.fromRGB(190,110,255), accentText = Color3.fromRGB(14,6,22), stroke1 = Color3.fromRGB(190,110,255), stroke2 = Color3.fromRGB(90,240,255), btnNeon = Color3.fromRGB(200,130,255), particle = Color3.fromRGB(190,130,255), dir = 1, border = Color3.fromRGB(190,110,255) },
 }
 local themeKeys = { "default", "newyear", "halloween", "valentine", "summer", "neon" }
 
@@ -142,13 +151,15 @@ local activeTheme = Themes.default
 --=============================================================
 local saveFile = "CoolHub_SaveV2.json"
 local Stats = {
-	seconds = 0, runsTotal = 0, runsSfoth = 0, runsAftermath = 0, runsResidence = 0,
+	seconds = 0, runsTotal = 0, runsSfoth = 0, runsAftermath = 0,
 	walkDist = 0, flyDist = 0, maxAirStreak = 0, maxIdleStreak = 0, maxHubPeers = 0,
 	genRepairs = 0, maxSwordsLife = 0, maxSfothSurvive = 0, maxKillStreak = 0, hitboxMulti5 = 0,
 	usedGojo = 0, usedBigJoin = 0, gotFreeTool = 0, achCount = 0,
+	utilClicks = 0, dumpsMade = 0, themeChanges = 0,
 	bestLbRank = 9999, selectedFrame = "default", theme = "auto",
 	antiAfk = true, sounds = true, beacon = false,
-	dualScript = false, tripleScript = false, unlocked = {},
+	dualScript = false, nightOwl = false, friday13 = false, holidayGuest = false,
+	unlocked = {},
 }
 local StatsDefault = {}
 for k, v in pairs(Stats) do if k ~= "unlocked" then StatsDefault[k] = v end end
@@ -175,6 +186,11 @@ local function loadStats()
 	end)
 end
 loadStats()
+
+local hrNow, wdNow, mdNow = tonumber(os.date("%H")) or 12, tonumber(os.date("%w")) or 1, tonumber(os.date("%d")) or 1
+if hrNow >= 3 and hrNow < 5 then Stats.nightOwl = true end
+if wdNow == 5 and mdNow == 13 then Stats.friday13 = true end
+if detectSeasonTheme() ~= "default" then Stats.holidayGuest = true end
 
 local cloudReady, lastPayload = false, ""
 
@@ -224,16 +240,19 @@ end
 -- Ранги
 --=============================================================
 local Ranks = {
-	{ min = 0, max = 60, name = "Новичок", col = Color3.fromRGB(170,170,170) },
-	{ min = 60, max = 300, name = "Гость", col = Color3.fromRGB(150,200,255) },
-	{ min = 300, max = 900, name = "Свой", col = Color3.fromRGB(120,255,160) },
-	{ min = 900, max = 2400, name = "Ветеран", col = Color3.fromRGB(255,215,70) },
-	{ min = 2400, max = 6000, name = "Легенда", col = Color3.fromRGB(255,140,60) },
-	{ min = 6000, max = 15000, name = "СТУЛ", col = Color3.fromRGB(190,110,255) },
+	{ name = "🌱 Новичок", min = 0, col = Color3.fromRGB(165,165,165) },
+	{ name = "⚡ Постоялец", min = 3600, col = Color3.fromRGB(95,215,255) },
+	{ name = "🔥 Ветеран", min = 36000, col = Color3.fromRGB(255,145,60) },
+	{ name = "💎 Мастер", min = 180000, col = Color3.fromRGB(195,90,255) },
+	{ name = "🏆 Легенда", min = 900000, col = Color3.fromRGB(255,215,70) },
+	{ name = "👑 СТУЛ", min = 3600000, col = Color3.fromRGB(255,120,25) },
 }
 local function getRankInfo(sec)
 	for i, r in ipairs(Ranks) do
-		if sec < r.max then return { name = r.name, col = r.col, lvl = i, min = r.min, max = r.max } end
+		local nx = Ranks[i + 1]
+		if not nx or sec < nx.min then
+			return { name = r.name, col = r.col, lvl = i, min = r.min, max = nx and nx.min or math.huge }
+		end
 	end
 	local l = Ranks[#Ranks]
 	return { name = l.name, col = l.col, lvl = #Ranks, min = l.min, max = math.huge }
@@ -248,41 +267,95 @@ end
 -- Достижения
 --=============================================================
 local achList = {
-	{ key = "first", name = "🚪 Первый запуск", desc = "Запустить хаб впервые", goal = 1, stat = "runsTotal" },
-	{ key = "r10", name = "🔁 Десятка", desc = "Запустить хаб 10 раз", goal = 10, stat = "runsTotal" },
-	{ key = "r50", name = "💯 Полтинник", desc = "Запустить хаб 50 раз", goal = 50, stat = "runsTotal" },
-	{ key = "min5", name = "⏱️ Пять минут", desc = "Провести в хабе 5 минут", goal = 300, stat = "seconds" },
-	{ key = "min30", name = "🕐 Полчаса", desc = "Провести в хабе 30 минут", goal = 1800, stat = "seconds" },
-	{ key = "h2", name = "🕓 Два часа", desc = "Провести в хабе 2 часа", goal = 7200, stat = "seconds" },
-	{ key = "walk1k", name = "🚶 Пешеход", desc = "Пройти 1000 шагов", goal = 1000, stat = "walkDist" },
-	{ key = "walk10k", name = "🏃 Марафонец", desc = "Пройти 10000 шагов", goal = 10000, stat = "walkDist" },
-	{ key = "fly1k", name = "🪂 Первый полёт", desc = "Пролететь 1000 шагов", goal = 1000, stat = "flyDist" },
-	{ key = "air30", name = "🌪️ В воздухе", desc = "Продержаться в воздухе 30 сек", goal = 30, stat = "maxAirStreak" },
-	{ key = "idle10", name = "💤 Афк", desc = "Простоять 10 минут", goal = 600, stat = "maxIdleStreak" },
-	{ key = "hub3", name = "👥 Компания", desc = "3 человека в хабе одновременно", goal = 3, stat = "maxHubPeers" },
-	{ key = "hub10", name = "🎉 Толпа", desc = "10 человек в хабе одновременно", goal = 10, stat = "maxHubPeers" },
-	{ key = "sf1", name = "🗡️ В SFOTH", desc = "Запустить Dark SFOTH", goal = 1, stat = "runsSfoth" },
-	{ key = "sf10", name = "⚔️ Гладиатор", desc = "Запустить Dark SFOTH 10 раз", goal = 10, stat = "runsSfoth" },
-	{ key = "af1", name = "☣️ В зону", desc = "Запустить AFTERMATH", goal = 1, stat = "runsAftermath" },
-	{ key = "af10", name = "🛡️ Выживший", desc = "Запустить AFTERMATH 10 раз", goal = 10, stat = "runsAftermath" },
-	{ key = "res1", name = "🏚️ В резню", desc = "Запустить Residence", goal = 1, stat = "runsResidence" },
-	{ key = "dual", name = "🧩 Дуэт", desc = "Запустить два разных скрипта", goal = 1, stat = "dualScript" },
-	{ key = "tri", name = "🎯 Триплет", desc = "Запустить все три скрипта", goal = 1, stat = "tripleScript" },
-	{ key = "gen10", name = "🔧 Ремонтник", desc = "Починить 10 генераторов", goal = 10, stat = "genRepairs" },
-	{ key = "sw5", name = "🗡️ Оруженосец", desc = "Держать 5 мечей за жизнь", goal = 5, stat = "maxSwordsLife" },
-	{ key = "tool10", name = "📦 Собиратель", desc = "Подобрать 10 предметов", goal = 10, stat = "gotFreeTool" },
-	{ key = "surv15", name = "🛡️ Спартанец", desc = "Прожить 15 минут в SFOTH", goal = 900, stat = "maxSfothSurvive" },
-	{ key = "surv30", name = "🔱 Бессмертный", desc = "Прожить 30 минут в SFOTH", goal = 1800, stat = "maxSfothSurvive" },
-	{ key = "hb5", name = "🌀 Хитбокс", desc = "Попасть по 5 врагам за 3 сек", goal = 1, stat = "hitboxMulti5" },
-	{ key = "ks10", name = "💀 Серия", desc = "Серия из 10 убийств", goal = 10, stat = "maxKillStreak" },
-	{ key = "gojo", name = "👁️ Шесть Глаз", desc = "Включить образ Годжо", goal = 1, stat = "usedGojo" },
-	{ key = "bigjoin", name = "👑 Наследие", desc = "Включить образ BigJoinRU", goal = 1, stat = "usedBigJoin" },
-	{ key = "lb1", name = "🥇 Топ-1", desc = "Занять 1 место в лидерборде", goal = 1, stat = "bestLbRank", inv = true },
-	{ key = "lb3", name = "🥈 Топ-3", desc = "Войти в топ-3", goal = 3, stat = "bestLbRank", inv = true },
-	{ key = "lb10", name = "🥉 Топ-10", desc = "Войти в топ-10", goal = 10, stat = "bestLbRank", inv = true },
-	{ key = "a10", name = "⭐ Десяток", desc = "Открыть 10 достижений", goal = 10, stat = "achCount" },
-	{ key = "a25", name = "🌟 Четверть", desc = "Открыть 25 достижений", goal = 25, stat = "achCount" },
+	{ key = "run1", name = "🚀 Первый контакт", desc = "Запустить любой скрипт 1 раз", goal = 1, stat = "runsTotal" },
+	{ key = "run5", name = "⚡ Двойной удар", desc = "Запустить скрипты 5 раз", goal = 5, stat = "runsTotal" },
+	{ key = "run25", name = "🔥 Постоянный клиент", desc = "Запустить скрипты 25 раз", goal = 25, stat = "runsTotal" },
+	{ key = "run50", name = "💎 Фанат хаба", desc = "Запустить скрипты 50 раз", goal = 50, stat = "runsTotal" },
+	{ key = "run100", name = "💯 Сотня", desc = "Запустить скрипты 100 раз", goal = 100, stat = "runsTotal" },
+	{ key = "run250", name = "⚙️ Ветеран запуска", desc = "Запустить скрипты 250 раз", goal = 250, stat = "runsTotal" },
+	{ key = "run500", name = "🤖 Машина запуска", desc = "Запустить скрипты 500 раз", goal = 500, stat = "runsTotal" },
+	{ key = "ludoman", name = "🎰 Лудоман", desc = "Запустить скрипты 777 раз", goal = 777, stat = "runsTotal" },
+	{ key = "run1000", name = "👑 Тысячник", desc = "Запустить скрипты 1 000 раз", goal = 1000, stat = "runsTotal" },
+	{ key = "dual", name = "🎭 Двуликий", desc = "Запустить 2 разных скрипта за одну сессию", goal = 1, stat = "dualScript" },
+	{ key = "util5", name = "🛠️ Исследователь утилит", desc = "Использовать утилиты хаба 5 раз", goal = 5, stat = "utilClicks" },
+	{ key = "util25", name = "🧰 Мастер инструментов", desc = "Использовать утилиты хаба 25 раз", goal = 25, stat = "utilClicks" },
+	{ key = "dump1", name = "🗺️ Картограф", desc = "Сделать 1 умный дамп карты", goal = 1, stat = "dumpsMade" },
+	{ key = "dump10", name = "📚 Архивариус", desc = "Сделать 10 умных дампов карт", goal = 10, stat = "dumpsMade" },
+	{ key = "theme5", name = "🎨 Смена стиля", desc = "Переключить тему оформления 5 раз", goal = 5, stat = "themeChanges" },
+	{ key = "t1m", name = "⏱️ Первая минута", desc = "Провести 1 минуту в CoolHub", goal = 60, stat = "seconds" },
+	{ key = "t15m", name = "🌱 Разминка", desc = "Провести 15 минут в CoolHub", goal = 900, stat = "seconds" },
+	{ key = "t1h", name = "⏰ Часовой", desc = "Провести 1 час в CoolHub", goal = 3600, stat = "seconds" },
+	{ key = "t3h", name = "☕ Посиделки", desc = "Провести 3 часа в CoolHub", goal = 10800, stat = "seconds" },
+	{ key = "t12h", name = "🌗 Полусутки", desc = "Провести 12 часов в CoolHub", goal = 43200, stat = "seconds" },
+	{ key = "t24h", name = "🌞 Сутки в сети", desc = "Провести 24 часа в CoolHub", goal = 86400, stat = "seconds" },
+	{ key = "t50h", name = "🏅 Марафонец", desc = "Провести 50 часов в CoolHub", goal = 180000, stat = "seconds" },
+	{ key = "chairs100", name = "🪑 Стулья стульями", desc = "Накопить 100 часов в хабе", goal = 360000, stat = "seconds" },
+	{ key = "t250h", name = "💠 Четверть тысячи", desc = "Накопить 250 часов в хабе", goal = 900000, stat = "seconds" },
+	{ key = "t500h", name = "🔮 Полутысячник", desc = "Накопить 500 часов в хабе", goal = 1800000, stat = "seconds" },
+	{ key = "t1000h", name = "⏳ Тысяча часов", desc = "Накопить 1 000 часов в хабе", goal = 3600000, stat = "seconds" },
+	{ key = "t10000h", name = "🌌 Вне времени", desc = "Накопить 10 000 часов в хабе", goal = 36000000, stat = "seconds" },
+	{ key = "t50000h", name = "🔱 Повелитель стульев", desc = "Накопить 50 000 часов в хабе", goal = 180000000, stat = "seconds" },
+	{ key = "chair", name = "👑 Абсолютный Стул", desc = "Накопить 99 999 часов в хабе", goal = 99999 * 3600, stat = "seconds" },
+	{ key = "w1k", name = "👟 Первые шаги", desc = "Пройти 1 000 студов", goal = 1000, stat = "walkDist" },
+	{ key = "w10k", name = "🚶 Прогулка", desc = "Пройти 10 000 студов", goal = 10000, stat = "walkDist" },
+	{ key = "walk50k", name = "🏃 Маленькая пробежка", desc = "Пройти 50 000 студов", goal = 50000, stat = "walkDist" },
+	{ key = "w250k", name = "🎽 Марафон", desc = "Пройти 250 000 студов", goal = 250000, stat = "walkDist" },
+	{ key = "cantstop", name = "⚡ Я не могу остановиться", desc = "Пройти 1 000 000 студов", goal = 1000000, stat = "walkDist" },
+	{ key = "w5m", name = "🌍 Кругосветка", desc = "Пройти 5 000 000 студов", goal = 5000000, stat = "walkDist" },
+	{ key = "w25m", name = "🧭 Вечный странник", desc = "Пройти 25 000 000 студов", goal = 25000000, stat = "walkDist" },
+	{ key = "air1m", name = "🎈 Отрыв от земли", desc = "Провести 1 минуту в воздухе", goal = 60, stat = "maxAirStreak" },
+	{ key = "air15m", name = "🦅 Парящий", desc = "Провести 15 минут подряд в воздухе", goal = 900, stat = "maxAirStreak" },
+	{ key = "air1h", name = "✈️ Пилот", desc = "Провести 1 час подряд в воздухе", goal = 3600, stat = "maxAirStreak" },
+	{ key = "sky10h", name = "🕊️ Повелитель небес", desc = "Провести 10 часов подряд в воздухе", goal = 36000, stat = "maxAirStreak" },
+	{ key = "air100h", name = "🚀 Стратосфера", desc = "Провести 100 часов подряд в воздухе", goal = 360000, stat = "maxAirStreak" },
+	{ key = "fly1t", name = "🌠 Любитель полётов", desc = "Пролететь суммарно 1 триллион студов", goal = 1000000000000, stat = "flyDist" },
+	{ key = "fly10t", name = "🌌 Покоритель бездны", desc = "Пролететь суммарно 10 триллионов студов", goal = 10000000000000, stat = "flyDist" },
+	{ key = "idle5m", name = "☕ Перекур", desc = "Простоять неподвижно 5 минут", goal = 300, stat = "maxIdleStreak" },
+	{ key = "idle15m", name = "🤔 Задумчивый", desc = "Простоять неподвижно 15 минут", goal = 900, stat = "maxIdleStreak" },
+	{ key = "idle30", name = "🗿 Каменная статуя", desc = "Простоять неподвижно 30 минут подряд", goal = 1800, stat = "maxIdleStreak" },
+	{ key = "monument", name = "🏛️ Монумент", desc = "Простоять неподвижно 2 часа подряд", goal = 7200, stat = "maxIdleStreak" },
+	{ key = "sf1", name = "⚔️ Новичок арены", desc = "Запустить Dark SFOTH 1 раз", goal = 1, stat = "runsSfoth" },
+	{ key = "sf10", name = "🛡️ Гроза арены", desc = "Запустить Dark SFOTH 10 раз", goal = 10, stat = "runsSfoth" },
+	{ key = "nahwin", name = "🤞 Nah, I'd win", desc = "Запустить Dark SFOTH 25 раз", goal = 25, stat = "runsSfoth" },
+	{ key = "sf50", name = "🔥 Ветеран SFOTH", desc = "Запустить Dark SFOTH 50 раз", goal = 50, stat = "runsSfoth" },
+	{ key = "sf100", name = "🏆 Легенда арены", desc = "Запустить Dark SFOTH 100 раз", goal = 100, stat = "runsSfoth" },
+	{ key = "free", name = "🎁 ЭТО БЕСПЛАТНО?!?!?", desc = "Подобрать любой бесплатный тул в Dark SFOTH", goal = 1, stat = "gotFreeTool" },
+	{ key = "swords5", name = "🗡️ Коллекционер клинков", desc = "Собрать 5 разных мечей за одну жизнь в SFOTH", goal = 5, stat = "maxSwordsLife" },
+	{ key = "swords8", name = "⚔️ Оружейный барон", desc = "Собрать 8 разных мечей за одну жизнь в SFOTH", goal = 8, stat = "maxSwordsLife" },
+	{ key = "ks3", name = "🩸 Первая кровь", desc = "Сделать серию из 3 убийств в Dark SFOTH", goal = 3, stat = "maxKillStreak" },
+	{ key = "ks5", name = "🔥 Неудержимый", desc = "Сделать серию из 5 убийств в Dark SFOTH", goal = 5, stat = "maxKillStreak" },
+	{ key = "ks10", name = "⚡ Берсерк", desc = "Сделать серию из 10 убийств в Dark SFOTH", goal = 10, stat = "maxKillStreak" },
+	{ key = "ks20", name = "💀 Бог войны", desc = "Сделать серию из 20 убийств в Dark SFOTH", goal = 20, stat = "maxKillStreak" },
+	{ key = "sf5m", name = "⏳ Выживший на краю", desc = "Прожить 5 минут без смертей в Dark SFOTH", goal = 300, stat = "maxSfothSurvive" },
+	{ key = "spartan", name = "🛡️ Спартанец", desc = "Прожить 15 минут без смертей в Dark SFOTH", goal = 900, stat = "maxSfothSurvive" },
+	{ key = "immortal", name = "🔱 Бессмертный гладиатор", desc = "Прожить 30 минут без смертей в Dark SFOTH", goal = 1800, stat = "maxSfothSurvive" },
+	{ key = "hb5", name = "🌀 Мастер хитбокса", desc = "Поразить 5 противников за 3 секунды в SFOTH", goal = 1, stat = "hitboxMulti5" },
+	{ key = "gojo", name = "👁️ Шесть Глаз", desc = "Активировать образ Годжо Сатору в Dark SFOTH", goal = 1, stat = "usedGojo" },
+	{ key = "bigjoin", name = "👑 Наследие BigJoinRU", desc = "Активировать образ BigJoinRU в Dark SFOTH", goal = 1, stat = "usedBigJoin" },
+	{ key = "af1", name = "☣️ Вход в зону", desc = "Запустить AFTERMATH 1 раз", goal = 1, stat = "runsAftermath" },
+	{ key = "af10", name = "🛡️ Выживший в бункере", desc = "Запустить AFTERMATH 10 раз", goal = 10, stat = "runsAftermath" },
+	{ key = "af25", name = "☢️ Сталкер пустоши", desc = "Запустить AFTERMATH 25 раз", goal = 25, stat = "runsAftermath" },
+	{ key = "af50", name = "🎖️ Ветеран AFTERMATH", desc = "Запустить AFTERMATH 50 раз", goal = 50, stat = "runsAftermath" },
+	{ key = "gen1", name = "💡 Искра жизни", desc = "Починить генератор 1 раз в AFTERMATH", goal = 1, stat = "genRepairs" },
+	{ key = "gen10", name = "⚡ Генераторин", desc = "Починить генератор 10 раз в AFTERMATH", goal = 10, stat = "genRepairs" },
+	{ key = "gen25", name = "🔧 Мастер-электрик", desc = "Починить генератор 25 раз в AFTERMATH", goal = 25, stat = "genRepairs" },
+	{ key = "gen50", name = "🛠️ Инженер от бога", desc = "Починить генератор 50 раз в AFTERMATH", goal = 50, stat = "genRepairs" },
+	{ key = "gen100", name = "🏭 Главный энергетик", desc = "Починить генератор 100 раз в AFTERMATH", goal = 100, stat = "genRepairs" },
+	{ key = "gen250", name = "🔌 Повелитель тока", desc = "Починить генератор 250 раз в AFTERMATH", goal = 250, stat = "genRepairs" },
+	{ key = "peer1", name = "🤝 Ты мой враг или друг?", desc = "Быть на сервере с 1 пользователем CoolHub", goal = 1, stat = "maxHubPeers" },
+	{ key = "peer5", name = "👥 Команда", desc = "Быть на сервере с 5 пользователями CoolHub", goal = 5, stat = "maxHubPeers" },
+	{ key = "peer10", name = "🥳 Вечеринка", desc = "Быть на сервере с 10 пользователями CoolHub", goal = 10, stat = "maxHubPeers" },
+	{ key = "peer15", name = "🎉 Мега-пати", desc = "Быть на сервере с 15 пользователями CoolHub", goal = 15, stat = "maxHubPeers" },
+	{ key = "top10", name = "🔟 Десятка лучших", desc = "Войти в топ-10 глобального лидерборда", goal = 10, stat = "bestLbRank", inv = true },
+	{ key = "top3", name = "🥉 Подиум", desc = "Войти в топ-3 глобального лидерборда", goal = 3, stat = "bestLbRank", inv = true },
+	{ key = "top1", name = "🥇 Лидер списка", desc = "Занять 1-е место в глобальном лидерборде", goal = 1, stat = "bestLbRank", inv = true },
+	{ key = "owl", name = "🦉 Ночной дозор", desc = "Запустить хаб ночью (с 03:00 до 05:00)", goal = 1, stat = "nightOwl" },
+	{ key = "fri13", name = "🔪 Пятница 13-е", desc = "Запустить хаб в пятницу 13-го числа", goal = 1, stat = "friday13" },
+	{ key = "holiday", name = "🎊 Праздничный гость", desc = "Запустить хаб во время сезонного праздника", goal = 1, stat = "holidayGuest" },
+	{ key = "ach50", name = "💎 Полпути к вершине", desc = "Открыть 50 достижений CoolHub", goal = 50, stat = "achCount" },
+	{ key = "plat", name = "👑 АБСОЛЮТНАЯ ПЛАТИНА", desc = "Открыть все остальные достижения хаба", goal = 86, stat = "achCount" },
 }
+achList[#achList].goal = #achList - 1
 
 local function countUnlocked()
 	local n = 0
@@ -291,7 +364,9 @@ local function countUnlocked()
 end
 local function getAchCur(a)
 	if a.stat == "achCount" then return countUnlocked() end
-	return Stats[a.stat] or 0
+	local v = Stats[a.stat]
+	if type(v) == "boolean" then return v and 1 or 0 end
+	return tonumber(v) or 0
 end
 local function achProgress(a)
 	local cur = getAchCur(a)
@@ -303,25 +378,28 @@ end
 -- Рамки
 --=============================================================
 local ProfileFrames = {
-	{ id = "default", name = "🖤 Стандарт", tag = "", c1 = Color3.fromRGB(200,200,200), c2 = Color3.fromRGB(120,120,120), thick = 2, check = function() return true end },
-	{ id = "blue", name = "💙 Синяя", tag = "", c1 = Color3.fromRGB(90,170,255), c2 = Color3.fromRGB(40,85,255), thick = 2.2, check = function() return Stats.runsTotal >= 5 end },
-	{ id = "green", name = "💚 Зелёная", tag = "", c1 = Color3.fromRGB(80,240,140), c2 = Color3.fromRGB(20,150,90), thick = 2.2, check = function() return Stats.walkDist >= 500 end },
-	{ id = "gold", name = "💛 Золотая", tag = "★", c1 = Color3.fromRGB(255,225,90), c2 = Color3.fromRGB(200,150,20), thick = 2.6, sparks = true, check = function() return countUnlocked() >= 5 end },
-	{ id = "purple", name = "💜 Фиолетовая", tag = "◆", c1 = Color3.fromRGB(190,110,255), c2 = Color3.fromRGB(110,40,200), thick = 2.6, sparks = true, check = function() return countUnlocked() >= 10 end },
-	{ id = "red", name = "❤️ Алая", tag = "✖", c1 = Color3.fromRGB(255,80,90), c2 = Color3.fromRGB(150,20,30), thick = 2.8, sparks = true, check = function() return Stats.maxKillStreak >= 5 end },
-	{ id = "ice", name = "❄️ Ледяная", tag = "❄", c1 = Color3.fromRGB(160,240,255), c2 = Color3.fromRGB(60,150,220), thick = 2.4, check = function() return Stats.flyDist >= 1000 end },
-	{ id = "toxic", name = "🧪 Токс", tag = "☣", c1 = Color3.fromRGB(170,255,60), c2 = Color3.fromRGB(60,150,20), thick = 2.4, sparks = true, check = function() return Stats.genRepairs >= 5 end },
-	{ id = "shadow", name = "🌑 Тень", tag = "☾", c1 = Color3.fromRGB(120,120,160), c2 = Color3.fromRGB(30,30,50), thick = 2.8, check = function() return Stats.seconds >= 3600 end },
-	{ id = "top10", name = "🥉 Топ-10", tag = "[ТОП-10]", c1 = Color3.fromRGB(205,130,60), c2 = Color3.fromRGB(120,70,30), thick = 3, sparks = true, check = function() return Stats.bestLbRank <= 10 end },
-	{ id = "top3", name = "🥈 Топ-3", tag = "[ТОП-3]", c1 = Color3.fromRGB(235,235,245), c2 = Color3.fromRGB(150,150,170), thick = 3.2, sparks = true, fx = "prism", check = function() return Stats.bestLbRank <= 3 end },
-	{ id = "top1", name = "🥇 Топ-1", tag = "[ТОП-1]", c1 = Color3.fromRGB(255,220,80), c2 = Color3.fromRGB(255,150,20), thick = 3.4, sparks = true, fx = "crown", check = function() return Stats.bestLbRank <= 1 end },
-	{ id = "hakari", name = "🎰 Джекпот Хакари", tag = "[777]", c1 = Color3.fromRGB(45,255,125), c2 = Color3.fromRGB(255,215,70), thick = 3.2, sparks = true, fx = "jackpot", check = function() return Stats.maxKillStreak >= 25 end },
-	{ id = "gojo", name = "🤞 Nah, I'd win", tag = "[∞]", c1 = Color3.fromRGB(125,240,255), c2 = Color3.fromRGB(40,85,255), thick = 3.2, sparks = true, fx = "infinity", check = function() return Stats.usedGojo > 0 end },
-	{ id = "bigjoin", name = "👑 BigJoinRU", tag = "[👑]", c1 = Color3.fromRGB(255,225,85), c2 = Color3.fromRGB(255,50,75), thick = 3.4, sparks = true, check = function() return Stats.usedBigJoin > 0 end },
-	{ id = "platinum", name = "💎 Платина", tag = "[💎]", c1 = Color3.fromRGB(235,250,255), c2 = Color3.fromRGB(120,200,255), thick = 3.2, sparks = true, fx = "prism", check = function() return countUnlocked() >= 25 end },
+	{ id = "default", name = "⚪ Стандарт", tag = "", c1 = Color3.fromRGB(240,240,240), c2 = Color3.fromRGB(130,130,130), thick = 2, check = function() return true end },
+	{ id = "rookie", name = "🌱 Росток (15 мин)", tag = "[🌱 РОСТОК]", c1 = Color3.fromRGB(95,235,140), c2 = Color3.fromRGB(35,145,80), thick = 2.4, check = function() return Stats.unlocked.t15m == true end },
+	{ id = "regular", name = "⚡ Постоялец (1 час)", tag = "[⚡ ПОСТОЯЛЕЦ]", c1 = Color3.fromRGB(80,210,255), c2 = Color3.fromRGB(30,115,220), thick = 2.6, check = function() return Stats.unlocked.t1h == true end },
+	{ id = "veteran", name = "🔥 Ветеран (12 часов)", tag = "[🔥 ВЕТЕРАН]", c1 = Color3.fromRGB(255,155,45), c2 = Color3.fromRGB(215,50,35), thick = 2.8, sparks = true, check = function() return Stats.unlocked.t12h == true end },
+	{ id = "master", name = "💎 Мастер (50 часов)", tag = "[💎 МАСТЕР]", c1 = Color3.fromRGB(195,90,255), c2 = Color3.fromRGB(95,45,210), thick = 3.0, sparks = true, check = function() return Stats.unlocked.t50h == true end },
+	{ id = "frost", name = "❄️ Ледяной Кристалл", tag = "[❄️ МОРОЗ]", c1 = Color3.fromRGB(185,245,255), c2 = Color3.fromRGB(65,165,255), thick = 3.0, sparks = true, check = function() return Stats.unlocked.holiday == true end },
+	{ id = "love", name = "💖 Амур", tag = "[💖 LOVE]", c1 = Color3.fromRGB(255,120,185), c2 = Color3.fromRGB(220,35,95), thick = 3.0, sparks = true, check = function() return Stats.unlocked.holiday == true end },
+	{ id = "berserk", name = "🔥 Берсерк (10 киллов)", tag = "[🔥 БЕРСЕРК]", c1 = Color3.fromRGB(255,75,45), c2 = Color3.fromRGB(130,15,15), thick = 3.0, sparks = true, check = function() return Stats.unlocked.ks10 == true end },
+	{ id = "spartan", name = "🛡️ Спартанец (15 мин)", tag = "[🛡️ СПАРТА]", c1 = Color3.fromRGB(255,205,75), c2 = Color3.fromRGB(165,105,25), thick = 2.8, check = function() return Stats.unlocked.spartan == true end },
+	{ id = "hitbox", name = "🌀 Мастер Хитбокса", tag = "[🌀 ХИТБОКС]", c1 = Color3.fromRGB(55,245,215), c2 = Color3.fromRGB(125,65,255), thick = 3.0, sparks = true, check = function() return Stats.unlocked.hb5 == true end },
+	{ id = "gen", name = "⚡ Генераторин (10 рем.)", tag = "[⚡ ТОК]", c1 = Color3.fromRGB(255,235,65), c2 = Color3.fromRGB(45,165,255), thick = 2.8, check = function() return Stats.unlocked.gen10 == true end },
+	{ id = "eng", name = "🏭 Главный Энергетик", tag = "[🏭 ЭНЕРГИЯ]", c1 = Color3.fromRGB(70,255,165), c2 = Color3.fromRGB(20,145,95), thick = 3.0, sparks = true, check = function() return Stats.unlocked.gen100 == true end },
+	{ id = "gojo", name = "🤞 Nah, I'd win (Годжо)", tag = "[🤞 БЕСКОНЕЧНОСТЬ]", c1 = Color3.fromRGB(125,240,255), c2 = Color3.fromRGB(40,85,255), thick = 3.2, sparks = true, fx = "infinity", sub = "Nah, I'd win", check = function() return Stats.unlocked.nahwin == true or Stats.unlocked.gojo == true end },
+	{ id = "bigjoin", name = "👑 BigJoinRU (Легенда)", tag = "[👑 BIGJOINRU]", c1 = Color3.fromRGB(255,225,85), c2 = Color3.fromRGB(255,50,75), thick = 3.4, sparks = true, check = function() return Stats.unlocked.bigjoin == true or LP.Name == "BigJoinRU" end },
+	{ id = "hakari", name = "🎰 Джекпот Хакари", tag = "[🎰 777 JACKPOT]", c1 = Color3.fromRGB(45,255,125), c2 = Color3.fromRGB(255,215,50), thick = 3.2, sparks = true, fx = "jackpot", sub = "777 JACKPOT", check = function() return Stats.unlocked.ludoman == true end },
+	{ id = "top3", name = "🥉 Подиум Лидерборда", tag = "[🥉 ТОП-3]", c1 = Color3.fromRGB(255,195,90), c2 = Color3.fromRGB(195,115,45), thick = 3.0, check = function() return Stats.unlocked.top3 == true end },
+	{ id = "top1", name = "🥇 Король Лидерборда", tag = "[🥇 ТОП-1]", c1 = Color3.fromRGB(255,235,85), c2 = Color3.fromRGB(255,155,20), thick = 3.4, sparks = true, fx = "crown", check = function() return Stats.unlocked.top1 == true end },
+	{ id = "chair", name = "👑 Абсолютный Стул", tag = "[👑 АБСОЛЮТНЫЙ СТУЛ]", c1 = Color3.fromRGB(255,230,75), c2 = Color3.fromRGB(255,120,25), thick = 3.4, sparks = true, check = function() return Stats.unlocked.chair == true end },
+	{ id = "platinum", name = "💎 АБСОЛЮТНАЯ ПЛАТИНА", tag = "[💎 ПЛАТИНА]", c1 = Color3.fromRGB(185,105,255), c2 = Color3.fromRGB(18,12,28), thick = 3.5, sparks = true, fx = "void", sub = "purple / black", check = function() return Stats.unlocked.plat == true end },
 }
 local function getFrameById(id)
-	for _, f in ipairs(ProfileFrames) do if f.id == id then return f end end
+	for _, fr in ipairs(ProfileFrames) do if fr.id == id then return fr end end
 	return ProfileFrames[1]
 end
 
@@ -447,7 +525,7 @@ for i, name in ipairs({ "🚀 Скрипты", "🛠️ Утилиты", "👤 �
 	bind(b.MouseButton1Click, function() switchTab(i) end)
 end
 
-local primaryButtons = {}
+local primaryButtons, cardStrokes = {}, {}
 
 --=============================================================
 -- Тема
@@ -465,6 +543,7 @@ local function applyTheme(key)
 		ColorSequenceKeypoint.new(1, activeTheme.stroke1),
 	})
 	for _, st in ipairs(allBtnStrokes) do if st and st.Parent then st.Color = activeTheme.btnNeon end end
+	for _, st in ipairs(cardStrokes) do if st and st.Parent then st.Color = activeTheme.border end end
 	for _, pt in ipairs(dots) do pt.obj.BackgroundColor3 = activeTheme.particle end
 	for _, pg in ipairs(pages) do pg.ScrollBarImageColor3 = activeTheme.accent end
 	for _, btn in ipairs(primaryButtons) do if btn and btn.Parent then btn.BackgroundColor3, btn.TextColor3 = activeTheme.accent, activeTheme.accentText end end
@@ -512,11 +591,8 @@ local function launchScript(item)
 	if ok then
 		Stats.runsTotal += 1
 		sessionRan[item.id] = true
-		if item.id == "sfoth" then Stats.runsSfoth += 1 elseif item.id == "aftermath" then Stats.runsAftermath += 1 elseif item.id == "residence" then Stats.runsResidence += 1 end
-		local n = 0
-		for _ in pairs(sessionRan) do n += 1 end
-		if n >= 2 then Stats.dualScript = true end
-		if n >= 3 then Stats.tripleScript = true end
+		if item.id == "sfoth" then Stats.runsSfoth += 1 elseif item.id == "aftermath" then Stats.runsAftermath += 1 end
+		if sessionRan.sfoth and sessionRan.aftermath then Stats.dualScript = true end
 		checkAchievements()
 		saveStats()
 		closeModal()
@@ -556,10 +632,12 @@ local function isHere(placeIds)
 end
 
 for _, item in ipairs(scripts) do
-	local card = mk("Frame", { Size = UDim2.new(1,-6,0,108), BackgroundColor3 = Color3.fromRGB(18,18,18), ClipsDescendants = true, ZIndex = 3 }, pages[1], 10, Color3.fromRGB(45,45,45), 1.2)
-	mk("TextLabel", { Size = UDim2.new(1,-24,0,18), Position = UDim2.new(0,12,0,10), BackgroundTransparency = 1, Text = item.name, TextColor3 = Color3.new(1,1,1), Font = Enum.Font.GothamBlack, TextSize = 12, TextXAlignment = Enum.TextXAlignment.Left, TextWrapped = true, ZIndex = 4 }, card)
-	mk("TextLabel", { Size = UDim2.new(1,-24,0,30), Position = UDim2.new(0,12,0,32), BackgroundTransparency = 1, Text = item.desc, TextColor3 = Color3.fromRGB(140,140,140), Font = Enum.Font.Gotham, TextSize = 10, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 4 }, card)
-	local b = mk("TextButton", { Size = UDim2.new(1,-24,0,28), Position = UDim2.new(0,12,1,-38), Text = isHere(item.placeIds) and "▶ ЗАПУСТИТЬ (ты в этой игре)" or "▶ ЗАПУСТИТЬ", Font = Enum.Font.GothamBlack, TextSize = 11, BackgroundColor3 = activeTheme.accent, TextColor3 = activeTheme.accentText, ZIndex = 4 }, card, 7, activeTheme.btnNeon, 1.2, true)
+	local card = mk("Frame", { Size = UDim2.new(1,-6,0,112), BackgroundColor3 = Color3.fromRGB(18,18,18), ClipsDescendants = true, ZIndex = 3 }, pages[1], 10, activeTheme.border, 1.4)
+	table.insert(cardStrokes, card:FindFirstChildOfClass("UIStroke"))
+	mk("ImageLabel", { Size = UDim2.new(0,52,0,52), Position = UDim2.new(0,10,0,10), BackgroundColor3 = Color3.fromRGB(30,30,30), Image = "rbxthumb://type=GameIcon&id=" .. item.placeIds[1] .. "&w=150&h=150", ZIndex = 4 }, card, 8, Color3.fromRGB(60,60,60), 1)
+	mk("TextLabel", { Size = UDim2.new(1,-84,0,18), Position = UDim2.new(0,70,0,10), BackgroundTransparency = 1, Text = item.name, TextColor3 = Color3.new(1,1,1), Font = Enum.Font.GothamBlack, TextSize = 12, TextXAlignment = Enum.TextXAlignment.Left, TextWrapped = true, ZIndex = 4 }, card)
+	mk("TextLabel", { Size = UDim2.new(1,-84,0,32), Position = UDim2.new(0,70,0,32), BackgroundTransparency = 1, Text = item.desc, TextColor3 = Color3.fromRGB(140,140,140), Font = Enum.Font.Gotham, TextSize = 10, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 4 }, card)
+	local b = mk("TextButton", { Size = UDim2.new(1,-84,0,28), Position = UDim2.new(0,70,1,-40), Text = isHere(item.placeIds) and "▶ ЗАПУСТИТЬ (ты в этой игре)" or "▶ ЗАПУСТИТЬ", Font = Enum.Font.GothamBlack, TextSize = 11, BackgroundColor3 = activeTheme.accent, TextColor3 = activeTheme.accentText, ZIndex = 4 }, card, 7, activeTheme.btnNeon, 1.2, true)
 	table.insert(primaryButtons, b)
 	bind(b.MouseButton1Click, function()
 		showConfirm(item.name, "Загрузить скрипт «" .. item.name .. "»? Хаб свернётся в кнопку CH.", "Запустить", function() launchScript(item) end)
@@ -568,7 +646,11 @@ end
 
 local function addUtilBtn(text, cb)
 	local b = mk("TextButton", { Size = UDim2.new(1,-6,0,34), Text = "   " .. text, Font = Enum.Font.GothamBold, TextSize = 11, BackgroundColor3 = Color3.fromRGB(20,20,20), TextColor3 = Color3.new(1,1,1), TextXAlignment = Enum.TextXAlignment.Left, TextWrapped = true, ZIndex = 3 }, pages[2], 8, activeTheme.btnNeon, 1.2, true)
-	bind(b.MouseButton1Click, function() cb(b) end)
+	bind(b.MouseButton1Click, function()
+		Stats.utilClicks += 1
+		cb(b)
+		checkAchievements()
+	end)
 	return b
 end
 
@@ -594,12 +676,14 @@ local barBg = mk("Frame", { Size = UDim2.new(1,0,0,8), Position = UDim2.new(0,0,
 local barFill = mk("Frame", { Size = UDim2.new(0.05,0,1,0), BackgroundColor3 = activeTheme.accent, BorderSizePixel = 0, ZIndex = 5 }, barBg, 99)
 
 local FX = {
-	infinity = { seq = ColorSequence.new({ ColorSequenceKeypoint.new(0, Color3.fromRGB(125,240,255)), ColorSequenceKeypoint.new(0.5, Color3.fromRGB(40,85,255)), ColorSequenceKeypoint.new(1, Color3.fromRGB(125,240,255)) }), ripple = 2.2 },
-	jackpot  = { seq = ColorSequence.new({ ColorSequenceKeypoint.new(0, Color3.fromRGB(45,255,125)), ColorSequenceKeypoint.new(0.5, Color3.fromRGB(255,215,70)), ColorSequenceKeypoint.new(1, Color3.fromRGB(45,255,125)) }), labelEvery = 3 },
+	infinity = { seq = ColorSequence.new({ ColorSequenceKeypoint.new(0, Color3.fromRGB(125,240,255)), ColorSequenceKeypoint.new(0.5, Color3.fromRGB(40,85,255)), ColorSequenceKeypoint.new(1, Color3.fromRGB(125,240,255)) }), ripple = 2.2, phraseEvery = 3.2 },
+	jackpot  = { seq = ColorSequence.new({ ColorSequenceKeypoint.new(0, Color3.fromRGB(45,255,125)), ColorSequenceKeypoint.new(0.5, Color3.fromRGB(255,215,70)), ColorSequenceKeypoint.new(1, Color3.fromRGB(45,255,125)) }), labelEvery = 3, slot = true },
+	void     = { seq = ColorSequence.new({ ColorSequenceKeypoint.new(0, Color3.fromRGB(190,120,255)), ColorSequenceKeypoint.new(0.5, Color3.fromRGB(40,20,60)), ColorSequenceKeypoint.new(1, Color3.fromRGB(190,120,255)) }), phraseEvery = 4 },
 	crown    = { seq = ColorSequence.new({ ColorSequenceKeypoint.new(0, Color3.fromRGB(255,220,80)), ColorSequenceKeypoint.new(0.5, Color3.fromRGB(255,150,20)), ColorSequenceKeypoint.new(1, Color3.fromRGB(255,220,80)) }) },
 	prism    = { seq = ColorSequence.new({ ColorSequenceKeypoint.new(0, Color3.fromRGB(235,250,255)), ColorSequenceKeypoint.new(0.33, Color3.fromRGB(160,220,255)), ColorSequenceKeypoint.new(0.66, Color3.fromRGB(220,180,255)), ColorSequenceKeypoint.new(1, Color3.fromRGB(235,250,255)) }) },
 }
 local fxSpawned, fxTick = {}, 0
+
 local function spawnRipple()
 	local r = mk("Frame", { Size = UDim2.new(1,0,1,0), Position = UDim2.new(0.5,0,0.5,0), AnchorPoint = Vector2.new(0.5,0.5), BackgroundTransparency = 1, ZIndex = 4 }, avHolder, 99)
 	local st = mk("UIStroke", { Thickness = 2, Transparency = 0.2 }, r)
@@ -608,11 +692,27 @@ local function spawnRipple()
 	table.insert(fxSpawned, r)
 	Debris:AddItem(r, 1)
 end
+
 local function spawnJackpot()
 	local l = mk("TextLabel", { Size = UDim2.new(1,0,0,14), Position = UDim2.new(0,0,1,2), BackgroundTransparency = 1, Text = "777", TextColor3 = Color3.fromRGB(255,215,70), Font = Enum.Font.GothamBlack, TextSize = 11, ZIndex = 7, TextStrokeTransparency = 0.4 }, avHolder)
 	tw(l, 0.7, { Position = UDim2.new(0,0,1,14), TextTransparency = 1 })
 	table.insert(fxSpawned, l)
 	Debris:AddItem(l, 0.8)
+end
+
+local function spawnPhrase(txt, col)
+	local l = mk("TextLabel", { Size = UDim2.new(1,60,0,16), Position = UDim2.new(-0.4,0,0.5,-8), BackgroundTransparency = 1, Text = txt, TextColor3 = col, Font = Enum.Font.GothamBlack, TextSize = 10, ZIndex = 7, TextStrokeTransparency = 0.2, TextStrokeColor3 = Color3.new(0,0,0) }, avHolder)
+	tw(l, 1.5, { Position = UDim2.new(0.7,0,0.5,-8), TextTransparency = 1 })
+	table.insert(fxSpawned, l)
+	Debris:AddItem(l, 1.7)
+end
+
+local function spawnSlot()
+	local txt = ({ "7", "7", "7", "◆", "✦", "★" })[math.random(1, 6)]
+	local l = mk("TextLabel", { Size = UDim2.new(0,16,0,14), Position = UDim2.new(math.random(),0,0.5,-7), BackgroundTransparency = 1, Text = txt, TextColor3 = Color3.fromRGB(45,255,125), Font = Enum.Font.GothamBlack, TextSize = 10, ZIndex = 7, TextStrokeTransparency = 0.35 }, avHolder)
+	tw(l, 0.6, { Position = UDim2.new(l.Position.X.Scale, 0, 0.05, 0), TextTransparency = 1 })
+	table.insert(fxSpawned, l)
+	Debris:AddItem(l, 0.7)
 end
 
 local curFrameObj = getFrameById(Stats.selectedFrame)
@@ -648,7 +748,11 @@ bind(bFramePick.MouseButton1Click, function()
 	for _, fr in ipairs(ProfileFrames) do
 		local ok = fr.check()
 		local act = (Stats.selectedFrame == fr.id)
-		local b = mk("TextButton", { Size = UDim2.new(1,-4,0,32), BackgroundColor3 = act and Color3.fromRGB(30,42,30) or Color3.fromRGB(20,20,20), TextColor3 = ok and Color3.new(1,1,1) or Color3.fromRGB(120,120,120), Font = Enum.Font.GothamBold, TextSize = 11, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 33, Text = "   " .. fr.name .. (act and " [ВЫБРАНО]" or (ok and "" or " [ЗАКРЫТО]")) }, FrScroll, 7, ok and fr.c1 or Color3.fromRGB(45,45,45), act and 1.8 or 1.2)
+		local b = mk("TextButton", { Size = UDim2.new(1,-4,0,38), BackgroundColor3 = act and Color3.fromRGB(30,42,30) or Color3.fromRGB(20,20,20), Text = "", ZIndex = 33 }, FrScroll, 7, ok and fr.c1 or Color3.fromRGB(45,45,45), act and 1.8 or 1.2)
+		mk("TextLabel", { Size = UDim2.new(1,-16,0,18), Position = UDim2.new(0,10,0,3), BackgroundTransparency = 1, Text = fr.name .. (act and " [ВЫБРАНО]" or (ok and "" or " [ЗАКРЫТО]")), TextColor3 = ok and Color3.new(1,1,1) or Color3.fromRGB(120,120,120), Font = Enum.Font.GothamBold, TextSize = 11, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 34 }, b)
+		if fr.sub then
+			mk("TextLabel", { Size = UDim2.new(1,-16,0,14), Position = UDim2.new(0,10,0,20), BackgroundTransparency = 1, Text = fr.sub, TextColor3 = fr.c1, Font = Enum.Font.Gotham, TextSize = 9, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 34 }, b)
+		end
 		bind(b.MouseButton1Click, function()
 			if not ok then return end
 			Stats.selectedFrame = fr.id
@@ -686,10 +790,11 @@ bind(bLeaderboard.MouseButton1Click, function()
 	isFetchingLb = true
 	msgLb("Загрузка топа игроков...")
 	task.spawn(function()
-		syncFirebase()
 		local raw = httpGetJson(CONFIG.firebase .. "/users.json")
+		task.spawn(syncFirebase)
 		if not LbOverlay.Visible then isFetchingLb = false return end
 		if not raw then msgLb("Нет доступа к Firebase (проверь правила базы).") isFetchingLb = false return end
+		if raw == "null" or raw == "{}" then msgLb("Пока никого нет.") isFetchingLb = false return end
 		local dOk, map = pcall(function() return HttpService:JSONDecode(raw) end)
 		if not dOk or type(map) ~= "table" then msgLb("Список игроков пуст.") isFetchingLb = false return end
 		local list = {}
@@ -730,16 +835,37 @@ for _, a in ipairs(achList) do
 end
 
 local function checkAchievements()
+	local changed = false
 	for _, a in ipairs(achList) do
 		if not Stats.unlocked[a.key] then
 			local cur = getAchCur(a)
-			local done = a.inv and (cur > 0 and cur <= a.goal) or (not a.inv and cur >= a.goal)
+			local done = a.inv and (cur > 0 and cur <= a.goal and cur < 9999) or (cur >= a.goal)
 			if done then
 				Stats.unlocked[a.key] = true
+				changed = true
 				toast("🏆 ДОСТИЖЕНИЕ: " .. a.name)
 			end
 		end
 	end
+	if changed then saveStats() end
+end
+
+local function addStat(key, val)
+	if type(Stats[key]) == "number" then Stats[key] += (val or 1)
+	elseif type(Stats[key]) == "boolean" then Stats[key] = true end
+	checkAchievements()
+end
+local function setMax(key, val)
+	if type(Stats[key]) == "number" and (val or 0) > Stats[key] then
+		Stats[key] = val
+		checkAchievements()
+	end
+end
+_G.CoolHub_AddStat = addStat
+_G.CoolHub_SetMax = setMax
+if type(getgenv) == "function" then
+	getgenv().CoolHub_AddStat = addStat
+	getgenv().CoolHub_SetMax = setMax
 end
 
 --=============================================================
@@ -763,8 +889,40 @@ addUtilBtn("🎨 Сменить тему", function()
 	for i, k in ipairs(themeKeys) do if k == Stats.theme then idx = i end end
 	idx = idx % #themeKeys + 1
 	Stats.theme = themeKeys[idx]
+	Stats.themeChanges += 1
 	applyTheme(Stats.theme)
 	saveStats()
+end)
+
+addUtilBtn("🔍 Умный дамп карты (в буфер)", function(b)
+	Stats.dumpsMade += 1
+	local junk = { Script = true, LocalScript = true, ModuleScript = true, Sound = true, Animation = true, Decal = true, Texture = true, SpecialMesh = true, Highlight = true }
+	local function isTrash(n) return n == "Health" or n == "Humanoid" or n == "HumanoidRootPart" or n == "Animator" end
+	local out, seen = {}, {}
+	local function scan(root, dep, lim)
+		for _, ch in ipairs(root:GetChildren()) do
+			if not junk[ch.ClassName] and not isTrash(ch.Name) then
+				seen[ch.Name] = (seen[ch.Name] or 0) + 1
+				if seen[ch.Name] <= 3 then
+					local extra = ch:IsA("ValueBase") and (" = " .. tostring(ch.Value)) or ""
+					table.insert(out, string.rep("  ", dep) .. ch.Name .. " [" .. ch.ClassName .. "]" .. extra)
+					if #ch:GetChildren() > 0 and dep < lim then scan(ch, dep + 1, lim) end
+				elseif seen[ch.Name] == 4 then
+					table.insert(out, string.rep("  ", dep) .. "... (и ещё копии: " .. ch.Name .. ")")
+				end
+			end
+		end
+	end
+	table.insert(out, "--- WORKSPACE ---") scan(workspace, 0, 3)
+	table.insert(out, "--- REPLICATED STORAGE ---") scan(ReplicatedStorage, 0, 3)
+	local res = table.concat(out, "\n")
+	if setclipboard then
+		setclipboard(res)
+		b.Text = "   ✅ Дамп скопирован (" .. #out .. " строк)!"
+	else
+		print(res)
+		b.Text = "   ✅ Дамп выведен в консоль F9!"
+	end
 end)
 
 addUtilBtn("😴 Анти-АФК: " .. (Stats.antiAfk and "ВКЛ" or "ВЫКЛ"), function(b)
@@ -836,11 +994,15 @@ addUtilBtn("🌐 Сменить сервер", function()
 end)
 
 addUtilBtn("🗑️ Сбросить прогресс", function()
-	Stats.unlocked = {}
-	for k, v in pairs(StatsDefault) do Stats[k] = v end
-	applyAvatarFrameUI()
-	saveStats()
-	toast("Прогресс сброшен")
+	showConfirm("Сброс прогресса", "Достижения, время и настройки профиля обнулятся. Продолжить?", "Сбросить", function()
+		local frame = Stats.selectedFrame
+		for k, v in pairs(StatsDefault) do Stats[k] = v end
+		Stats.unlocked = {}
+		Stats.selectedFrame = frame
+		applyAvatarFrameUI()
+		saveStats()
+		toast("Прогресс сброшен")
+	end)
 end)
 
 --=============================================================
@@ -851,8 +1013,8 @@ mk("TextLabel", { Size = UDim2.new(1,-6,0,300), BackgroundTransparency = 1, Text
 --=============================================================
 -- Heartbeat
 --=============================================================
-local lastPos, airTime, idleTime, saveAcc, fbAcc, sparkAcc = nil, 0, 0, 0, 0, 0
-task.spawn(function() task.wait(0.6) restoreFromFirebase() syncFirebase() end)
+local lastPos, airTime, idleTime, saveAcc, fbAcc, sparkAcc, slotAcc = nil, 0, 0, 0, 0, 0, 0
+task.spawn(function() task.wait(0.6) restoreFromFirebase() syncFirebase() checkAchievements() end)
 
 bind(RunService.Heartbeat, function(dt)
 	if not SG.Parent then return end
@@ -916,12 +1078,24 @@ bind(RunService.Heartbeat, function(dt)
 	end
 
 	if curFrameObj.fx then
-		local limit = FX[curFrameObj.fx].ripple or FX[curFrameObj.fx].labelEvery or 1
+		local cfg = FX[curFrameObj.fx]
+		local limit = cfg.ripple or cfg.labelEvery or cfg.phraseEvery or 1
 		if fxTick >= limit then
 			fxTick = 0
-			if curFrameObj.fx == "infinity" then spawnRipple()
-			elseif curFrameObj.fx == "jackpot" then spawnJackpot() end
+			if curFrameObj.fx == "infinity" then
+				spawnRipple()
+				spawnPhrase("Nah, I'd win", Color3.fromRGB(150,240,255))
+			elseif curFrameObj.fx == "jackpot" then
+				spawnJackpot()
+			elseif curFrameObj.fx == "void" then
+				spawnPhrase("✧ void ✧", Color3.fromRGB(195,130,255))
+			end
 		end
+	end
+
+	if curFrameObj.fx == "jackpot" then
+		slotAcc += dt
+		if slotAcc >= 0.3 then slotAcc = 0 spawnSlot() end
 	end
 
 	if saveAcc >= 5 then saveAcc = 0 saveStats() end
