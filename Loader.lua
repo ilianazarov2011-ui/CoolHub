@@ -145,6 +145,7 @@ local function detectSeasonTheme()
 end
 
 local activeTheme = Themes.default
+local getRankInfo, countUnlocked, checkAchievements
 
 --=============================================================
 -- Статистика
@@ -154,7 +155,7 @@ local Stats = {
 	seconds = 0, runsTotal = 0, runsSfoth = 0, runsAftermath = 0,
 	walkDist = 0, flyDist = 0, maxAirStreak = 0, maxIdleStreak = 0, maxHubPeers = 0,
 	genRepairs = 0, maxSwordsLife = 0, maxSfothSurvive = 0, maxKillStreak = 0, hitboxMulti5 = 0,
-	usedGojo = 0, usedBigJoin = 0, gotFreeTool = 0, achCount = 0,
+	usedGojo = 0, usedBigJoin = 0, gotFreeTool = 0,
 	utilClicks = 0, dumpsMade = 0, themeChanges = 0,
 	bestLbRank = 9999, selectedFrame = "default", theme = "auto",
 	antiAfk = true, sounds = true, beacon = false,
@@ -247,7 +248,7 @@ local Ranks = {
 	{ name = "🏆 Легенда", min = 900000, col = Color3.fromRGB(255,215,70) },
 	{ name = "👑 СТУЛ", min = 3600000, col = Color3.fromRGB(255,120,25) },
 }
-local function getRankInfo(sec)
+function getRankInfo(sec)
 	for i, r in ipairs(Ranks) do
 		local nx = Ranks[i + 1]
 		if not nx or sec < nx.min then
@@ -357,7 +358,7 @@ local achList = {
 }
 achList[#achList].goal = #achList - 1
 
-local function countUnlocked()
+function countUnlocked()
 	local n = 0
 	for _, a in ipairs(achList) do if Stats.unlocked[a.key] then n = n + 1 end end
 	return n
@@ -384,7 +385,7 @@ local ProfileFrames = {
 	{ id = "veteran", name = "🔥 Ветеран (12 часов)", tag = "[🔥 ВЕТЕРАН]", c1 = Color3.fromRGB(255,155,45), c2 = Color3.fromRGB(215,50,35), thick = 2.8, sparks = true, check = function() return Stats.unlocked.t12h == true end },
 	{ id = "master", name = "💎 Мастер (50 часов)", tag = "[💎 МАСТЕР]", c1 = Color3.fromRGB(195,90,255), c2 = Color3.fromRGB(95,45,210), thick = 3.0, sparks = true, check = function() return Stats.unlocked.t50h == true end },
 	{ id = "frost", name = "❄️ Ледяной Кристалл", tag = "[❄️ МОРОЗ]", c1 = Color3.fromRGB(185,245,255), c2 = Color3.fromRGB(65,165,255), thick = 3.0, sparks = true, check = function() return Stats.unlocked.holiday == true end },
-	{ id = "love", name = "💖 Амур", tag = "[💖 LOVE]", c1 = Color3.fromRGB(255,120,185), c2 = Color3.fromRGB(220,35,95), thick = 3.0, sparks = true, check = function() return Stats.unlocked.holiday == true end },
+	{ id = "love", name = "💖 Амур", tag = "[💖 LOVE]", c1 = Color3.fromRGB(255,120,185), c2 = Color3.fromRGB(220,35,95), thick = 3.0, sparks = true, check = function() return Stats.unlocked.ach50 == true end },
 	{ id = "berserk", name = "🔥 Берсерк (10 киллов)", tag = "[🔥 БЕРСЕРК]", c1 = Color3.fromRGB(255,75,45), c2 = Color3.fromRGB(130,15,15), thick = 3.0, sparks = true, check = function() return Stats.unlocked.ks10 == true end },
 	{ id = "spartan", name = "🛡️ Спартанец (15 мин)", tag = "[🛡️ СПАРТА]", c1 = Color3.fromRGB(255,205,75), c2 = Color3.fromRGB(165,105,25), thick = 2.8, check = function() return Stats.unlocked.spartan == true end },
 	{ id = "hitbox", name = "🌀 Мастер Хитбокса", tag = "[🌀 ХИТБОКС]", c1 = Color3.fromRGB(55,245,215), c2 = Color3.fromRGB(125,65,255), thick = 3.0, sparks = true, check = function() return Stats.unlocked.hb5 == true end },
@@ -406,28 +407,40 @@ end
 --=============================================================
 -- GUI
 --=============================================================
-local SG = mk("ScreenGui", { Name = "CoolHub_Loader", ResetOnSpawn = false, IgnoreGuiInset = true, DisplayOrder = 999 }, guiParent)
+local SG = mk("ScreenGui", { Name = "CoolHub_Loader", ResetOnSpawn = false, IgnoreGuiInset = true, DisplayOrder = 10000 }, guiParent)
 bind(SG.Destroying, function() clearConns(charConns) clearConns(conns) end)
 
-local Toast = mk("TextLabel", { Size = UDim2.new(0.5,0,0,64), Position = UDim2.new(0.5,0,0,-90), AnchorPoint = Vector2.new(0.5,0), BackgroundColor3 = Color3.fromRGB(16,16,16), Text = "", TextColor3 = Color3.new(1,1,1), Font = Enum.Font.GothamBold, TextSize = 11, TextWrapped = true, Visible = false, ZIndex = 100 }, SG, 10, Color3.new(1,1,1), 1.5)
-local showingToast = false
+local Toast = mk("Frame", { Size = UDim2.new(0.62,0,0,74), Position = UDim2.new(0.5,0,0,-100), AnchorPoint = Vector2.new(0.5,0), BackgroundColor3 = Color3.fromRGB(9,9,11), Visible = false, ZIndex = 100 }, SG, 10, Color3.fromRGB(85,85,95), 1)
+mk("Frame", { Size = UDim2.new(0,4,1,-12), Position = UDim2.new(0,5,0,6), BackgroundColor3 = Color3.fromRGB(255,200,60), BorderSizePixel = 0, ZIndex = 101 }, Toast, 99)
+mk("TextLabel", { Size = UDim2.new(1,-26,0,16), Position = UDim2.new(0,14,0,8), BackgroundTransparency = 1, Text = "🏆 ДОСТИЖЕНИЕ ОТКРЫТО", TextColor3 = Color3.fromRGB(145,145,155), Font = Enum.Font.GothamBold, TextSize = 9, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 101 }, Toast)
+local ToastName = mk("TextLabel", { Size = UDim2.new(1,-26,0,36), Position = UDim2.new(0,14,0,25), BackgroundTransparency = 1, Text = "", TextColor3 = Color3.fromRGB(255,215,90), Font = Enum.Font.GothamBlack, TextSize = 13, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, TextStrokeTransparency = 0.35, TextStrokeColor3 = Color3.new(0,0,0), ZIndex = 101 }, Toast)
+
+local toastQueue, toastBusy = {}, false
 local function toast(text)
-	if showingToast or not SG.Parent then return end
-	showingToast = true
+	table.insert(toastQueue, text)
+	if toastBusy then return end
+	toastBusy = true
 	task.spawn(function()
-		Toast.Text = text
-		Toast.Visible = true
-		if Stats.sounds then pcall(function()
-			local s = mk("Sound", { SoundId = "rbxassetid://4590662766", Volume = 0.6 }, SG)
-			s:Play()
-			Debris:AddItem(s, 2)
-		end) end
-		tw(Toast, 0.35, { Position = UDim2.new(0.5, 0, 0, 16) }, Enum.EasingStyle.Back)
-		task.wait(3)
-		tw(Toast, 0.28, { Position = UDim2.new(0.5, 0, 0, -90) })
-		task.wait(0.32)
-		Toast.Visible = false
-		showingToast = false
+		while #toastQueue > 0 do
+			local t = table.remove(toastQueue, 1)
+			if SG.Parent then
+				ToastName.Text = t
+				Toast.Visible = true
+				Toast.Position = UDim2.new(0.5,0,0,-100)
+				if Stats.sounds then pcall(function()
+					local s = mk("Sound", { SoundId = "rbxassetid://4590662766", Volume = 0.5 }, SG)
+					s:Play()
+					Debris:AddItem(s, 2)
+				end) end
+				tw(Toast, 0.3, { Position = UDim2.new(0.5,0,0,14) }, Enum.EasingStyle.Back)
+				task.wait(2.6)
+				tw(Toast, 0.25, { Position = UDim2.new(0.5,0,0,-100) })
+				task.wait(0.3)
+				Toast.Visible = false
+			end
+			task.wait(0.1)
+		end
+		toastBusy = false
 	end)
 end
 
@@ -435,7 +448,7 @@ local MiniBtn = mk("TextButton", { Size = UDim2.new(0,46,0,46), Position = UDim2
 
 local TOP_INSET, BOTTOM_GAP = 34, 12
 local M = mk("Frame", { Size = UDim2.new(0,565,0,385), Position = UDim2.new(0.5,0,0.5,0), AnchorPoint = Vector2.new(0.5,0.5), BackgroundColor3 = Color3.fromRGB(11,11,11), ClipsDescendants = true }, SG, 14)
-local Border = mk("Frame", { Size = UDim2.new(1,-2,1,-2), Position = UDim2.new(0,1,0,1), BackgroundTransparency = 1, ZIndex = 60 }, M, 13, Color3.new(1,1,1), 1.5)
+local Border = mk("Frame", { Size = UDim2.new(1,-2,1,-2), Position = UDim2.new(0,1,0,1), BackgroundTransparency = 1, ZIndex = 10 }, M, 13, Color3.new(1,1,1), 1.5)
 local S = Border:FindFirstChildOfClass("UIStroke")
 S.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 local StrokeGrad = mk("UIGradient", { Color = ColorSequence.new({
@@ -547,6 +560,7 @@ local function applyTheme(key)
 	for _, pt in ipairs(dots) do pt.obj.BackgroundColor3 = activeTheme.particle end
 	for _, pg in ipairs(pages) do pg.ScrollBarImageColor3 = activeTheme.accent end
 	for _, btn in ipairs(primaryButtons) do if btn and btn.Parent then btn.BackgroundColor3, btn.TextColor3 = activeTheme.accent, activeTheme.accentText end end
+	if btnNo and btnNo.Parent then btnNo.BackgroundColor3, btnNo.TextColor3 = Color3.fromRGB(30,30,30), Color3.new(1,1,1) end
 	switchTab(currentTab)
 end
 
@@ -631,10 +645,37 @@ local function isHere(placeIds)
 	return false
 end
 
+local uniCache = {}
+local function placeIcon(placeId, img)
+	local function apply(id)
+		if img and img.Parent then
+			img.Image = "rbxthumb://type=GameIcon&id=" .. tostring(id) .. "&w=150&h=150"
+		end
+	end
+	if uniCache[placeId] then apply(uniCache[placeId]) return end
+	task.spawn(function()
+		local ok, raw = pcall(function()
+			return game:HttpGet("https://apis.roblox.com/universes/v1/places/" .. tostring(placeId) .. "/universe")
+		end)
+		if ok and type(raw) == "string" then
+			local ok2, dec = pcall(function() return HttpService:JSONDecode(raw) end)
+			if ok2 and type(dec) == "table" and dec.universeId then
+				uniCache[placeId] = dec.universeId
+				apply(dec.universeId)
+				return
+			end
+		end
+		apply(placeId)
+	end)
+end
+
 for _, item in ipairs(scripts) do
 	local card = mk("Frame", { Size = UDim2.new(1,-6,0,112), BackgroundColor3 = Color3.fromRGB(18,18,18), ClipsDescendants = true, ZIndex = 3 }, pages[1], 10, activeTheme.border, 1.4)
 	table.insert(cardStrokes, card:FindFirstChildOfClass("UIStroke"))
-	mk("ImageLabel", { Size = UDim2.new(0,52,0,52), Position = UDim2.new(0,10,0,10), BackgroundColor3 = Color3.fromRGB(30,30,30), Image = "rbxthumb://type=GameIcon&id=" .. item.placeIds[1] .. "&w=150&h=150", ZIndex = 4 }, card, 8, Color3.fromRGB(60,60,60), 1)
+	local thumb = mk("Frame", { Size = UDim2.new(0,52,0,52), Position = UDim2.new(0,10,0,10), BackgroundColor3 = Color3.fromRGB(30,30,30), ClipsDescendants = true, ZIndex = 4 }, card, 8, Color3.fromRGB(60,60,60), 1)
+	mk("TextLabel", { Size = UDim2.new(1,0,1,0), BackgroundTransparency = 1, Text = string.sub(item.name, 1, 1), TextColor3 = Color3.fromRGB(110,110,110), Font = Enum.Font.GothamBlack, TextSize = 18, ZIndex = 4 }, thumb)
+	local thumbImg = mk("ImageLabel", { Size = UDim2.new(1,0,1,0), BackgroundTransparency = 1, Image = "", ZIndex = 5 }, thumb)
+	placeIcon(item.placeIds[1], thumbImg)
 	mk("TextLabel", { Size = UDim2.new(1,-84,0,18), Position = UDim2.new(0,70,0,10), BackgroundTransparency = 1, Text = item.name, TextColor3 = Color3.new(1,1,1), Font = Enum.Font.GothamBlack, TextSize = 12, TextXAlignment = Enum.TextXAlignment.Left, TextWrapped = true, ZIndex = 4 }, card)
 	mk("TextLabel", { Size = UDim2.new(1,-84,0,32), Position = UDim2.new(0,70,0,32), BackgroundTransparency = 1, Text = item.desc, TextColor3 = Color3.fromRGB(140,140,140), Font = Enum.Font.Gotham, TextSize = 10, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 4 }, card)
 	local b = mk("TextButton", { Size = UDim2.new(1,-84,0,28), Position = UDim2.new(0,70,1,-40), Text = isHere(item.placeIds) and "▶ ЗАПУСТИТЬ (ты в этой игре)" or "▶ ЗАПУСТИТЬ", Font = Enum.Font.GothamBlack, TextSize = 11, BackgroundColor3 = activeTheme.accent, TextColor3 = activeTheme.accentText, ZIndex = 4 }, card, 7, activeTheme.btnNeon, 1.2, true)
@@ -647,8 +688,8 @@ end
 local function addUtilBtn(text, cb)
 	local b = mk("TextButton", { Size = UDim2.new(1,-6,0,34), Text = "   " .. text, Font = Enum.Font.GothamBold, TextSize = 11, BackgroundColor3 = Color3.fromRGB(20,20,20), TextColor3 = Color3.new(1,1,1), TextXAlignment = Enum.TextXAlignment.Left, TextWrapped = true, ZIndex = 3 }, pages[2], 8, activeTheme.btnNeon, 1.2, true)
 	bind(b.MouseButton1Click, function()
-		Stats.utilClicks += 1
-		cb(b)
+		if cb ~= nil then cb(b) end
+		if Stats.utilClicks > 0 or true then Stats.utilClicks += 1 end
 		checkAchievements()
 	end)
 	return b
@@ -754,10 +795,10 @@ bind(bFramePick.MouseButton1Click, function()
 			mk("TextLabel", { Size = UDim2.new(1,-16,0,14), Position = UDim2.new(0,10,0,20), BackgroundTransparency = 1, Text = fr.sub, TextColor3 = fr.c1, Font = Enum.Font.Gotham, TextSize = 9, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 34 }, b)
 		end
 		bind(b.MouseButton1Click, function()
-			if not ok then return end
 			Stats.selectedFrame = fr.id
 			applyAvatarFrameUI()
 			saveStats()
+			toast((ok and "Рамка надета: " or "Примерка (закрыта): ") .. fr.name)
 			FrameOverlay.Visible = false
 		end)
 	end
@@ -834,7 +875,7 @@ for _, a in ipairs(achList) do
 	table.insert(achCards, { a = a, t1 = t1, st = st })
 end
 
-local function checkAchievements()
+function checkAchievements()
 	local changed = false
 	for _, a in ipairs(achList) do
 		if not Stats.unlocked[a.key] then
@@ -843,7 +884,7 @@ local function checkAchievements()
 			if done then
 				Stats.unlocked[a.key] = true
 				changed = true
-				toast("🏆 ДОСТИЖЕНИЕ: " .. a.name)
+				toast(a.name)
 			end
 		end
 	end
@@ -999,8 +1040,10 @@ addUtilBtn("🗑️ Сбросить прогресс", function()
 		for k, v in pairs(StatsDefault) do Stats[k] = v end
 		Stats.unlocked = {}
 		Stats.selectedFrame = frame
+		applyTheme(Stats.theme or "auto")
 		applyAvatarFrameUI()
 		saveStats()
+		closeModal()
 		toast("Прогресс сброшен")
 	end)
 end)
@@ -1013,13 +1056,27 @@ mk("TextLabel", { Size = UDim2.new(1,-6,0,300), BackgroundTransparency = 1, Text
 --=============================================================
 -- Heartbeat
 --=============================================================
-local lastPos, airTime, idleTime, saveAcc, fbAcc, sparkAcc, slotAcc = nil, 0, 0, 0, 0, 0, 0
+local lastPos, airTime, idleTime, saveAcc, fbAcc, sparkAcc, slotAcc, uiAcc = nil, 0, 0, 0, 0, 0, 0, 0
+
+bind(LP.CharacterAdded, function()
+	lastPos, airTime, idleTime = nil, 0, 0
+	if Stats.beacon then
+		task.spawn(function()
+			task.wait(0.5)
+			local hrp = LP.Character and LP.Character:FindFirstChild("HumanoidRootPart")
+			if hrp and not hrp:FindFirstChild("CoolHub_UserTag") then
+				mk("BoolValue", { Name = "CoolHub_UserTag", Value = true }, hrp)
+			end
+		end)
+	end
+end)
+
 task.spawn(function() task.wait(0.6) restoreFromFirebase() syncFirebase() checkAchievements() end)
 
 bind(RunService.Heartbeat, function(dt)
 	if not SG.Parent then return end
 	Stats.seconds += dt
-	saveAcc += dt fbAcc += dt sparkAcc += dt fxTick += dt
+	saveAcc += dt fbAcc += dt sparkAcc += dt fxTick += dt uiAcc += dt
 	StrokeGrad.Rotation = (StrokeGrad.Rotation + dt * 22) % 360
 	avGrad.Rotation = (avGrad.Rotation + dt * 110) % 360
 	if AuraBox.Visible then AuraGrad.Rotation = (AuraGrad.Rotation + dt * 90) % 360 end
@@ -1039,15 +1096,17 @@ bind(RunService.Heartbeat, function(dt)
 			if hum.FloorMaterial == Enum.Material.Air then
 				Stats.flyDist += d
 				airTime += dt
+				if airTime > Stats.maxAirStreak then Stats.maxAirStreak = airTime end
 			else
 				Stats.walkDist += d
-				if airTime > Stats.maxAirStreak then Stats.maxAirStreak = airTime end
 				airTime = 0
 			end
 			if d < 0.05 then idleTime += dt else idleTime = 0 end
 			if idleTime > Stats.maxIdleStreak then Stats.maxIdleStreak = idleTime end
 		end
 		lastPos = hrp.Position
+	else
+		idleTime = 0
 	end
 
 	local peers = 0
@@ -1056,18 +1115,21 @@ bind(RunService.Heartbeat, function(dt)
 	end
 	if peers > Stats.maxHubPeers then Stats.maxHubPeers = peers end
 
-	local rInfo = getRankInfo(Stats.seconds)
-	rankLbl.Text = "Ранг: " .. rInfo.name .. " (Ур. " .. rInfo.lvl .. ")"
-	rankLbl.TextColor3 = rInfo.col
-	barFill.Size = UDim2.new(math.clamp(rankProgress(Stats.seconds), 0.02, 1), 0, 1, 0)
-	barFill.BackgroundColor3 = rInfo.col
-	timeLbl.Text = string.format("Время: %dч %dм | Запусков: %d", math.floor(Stats.seconds / 3600), math.floor((Stats.seconds % 3600) / 60), Stats.runsTotal)
-	achHead.Text = "ДОСТИЖЕНИЯ (" .. countUnlocked() .. "/" .. #achList .. ")"
-	for _, item in ipairs(achCards) do
-		local unl = Stats.unlocked[item.a.key] == true
-		item.t1.TextColor3 = unl and Color3.fromRGB(255,215,70) or Color3.fromRGB(165,165,165)
-		item.st.TextColor3 = unl and Color3.fromRGB(115,245,155) or Color3.fromRGB(150,150,150)
-		item.st.Text = unl and "ГОТОВО" or (math.floor(achProgress(item.a) * 100) .. "%")
+	if uiAcc >= 0.25 then
+		uiAcc = 0
+		local rInfo = getRankInfo(Stats.seconds)
+		rankLbl.Text = "Ранг: " .. rInfo.name .. " (Ур. " .. rInfo.lvl .. ")"
+		rankLbl.TextColor3 = rInfo.col
+		barFill.Size = UDim2.new(math.clamp(rankProgress(Stats.seconds), 0.02, 1), 0, 1, 0)
+		barFill.BackgroundColor3 = rInfo.col
+		timeLbl.Text = string.format("Время: %dч %dм | Запусков: %d", math.floor(Stats.seconds / 3600), math.floor((Stats.seconds % 3600) / 60), Stats.runsTotal)
+		achHead.Text = "ДОСТИЖЕНИЯ (" .. countUnlocked() .. "/" .. #achList .. ")"
+		for _, item in ipairs(achCards) do
+			local unl = Stats.unlocked[item.a.key] == true
+			item.t1.TextColor3 = unl and Color3.fromRGB(255,215,70) or Color3.fromRGB(165,165,165)
+			item.st.TextColor3 = unl and Color3.fromRGB(115,245,155) or Color3.fromRGB(150,150,150)
+			item.st.Text = unl and "ГОТОВО" or (math.floor(achProgress(item.a) * 100) .. "%")
+		end
 	end
 
 	if SparkBox.Visible and sparkAcc >= 0.25 then
