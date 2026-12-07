@@ -235,7 +235,7 @@ local function saveStats() pcall(function() if writefile then writefile(saveFile
 
 local scripts = {
 	{ id = "sfoth", name = "Dark SFOTH", desc = "360° хитбокс, пресеты образов и авто-сбор мечей", file = "DarkSFOTH.lua", placeIds = { 114899836055363, 487316, 1215581239 } },
-	{ id = "aftermath", name = "AFTERMATH", desc = "ESP игроков и генераторов, авто-починка и анти-инфекция", file = "AFTERMATH.lua", placeIds = { 112900328111176, 13967662135, 14822302723 } },
+	{ id = "aftermath", name = "Aftermath", desc = "ESP игроков и генераторов, авто-починка и анти-инфекция", file = "AFTERMATH.lua", placeIds = { 112900328111176, 13967662135, 14822302723 } },
 	{ id = "residence", name = "Residence Massacre", desc = "ESP аномалий, генераторов, авто-ремонт и яркий свет", file = "Residence.lua", placeIds = { 14437001043, 14896802601, 16667550979, 140260816701736, 14908286297, 124095328182831, 100255403764514 } }
 }
 
@@ -266,25 +266,28 @@ end
 bind(btnNo.MouseButton1Click, closeModal)
 
 local function getGithubFile(fileName)
-	local stamp = tostring(math.floor(os.time() / 120))
 	local repo = "ilianazarov2011-ui/CoolHub@main/" .. fileName
 	local urls = {
-		"https://jsdelivr.net" .. repo .. "?t=" .. stamp,
-		"https://jsdelivr.net" .. repo .. "?t=" .. stamp,
-		"https://jsdelivr.net" .. repo .. "?t=" .. stamp,
-		"https://jsdelivr.net" .. repo .. "?t=" .. stamp,
-		BASE .. fileName .. "?t=" .. stamp
+		"https://jsdelivr.net" .. repo,
+		"https://jsdelivr.net" .. repo,
+		"https://jsdelivr.net" .. repo,
+		"https://jsdelivr.net" .. repo,
+		BASE .. fileName
 	}
 	local rFn = (syn and syn.request) or http_request or request or (http and http.request)
 	local lastErr = "Ошибка сети"
 	for _, u in ipairs(urls) do
 		local ok1, res1 = pcall(function() return game:HttpGet(u) end)
-		if ok1 and type(res1) == "string" and #res1 > 30 and not string.find(res1, "404: Not Found", 1, true) then return res1 end
+		if ok1 and type(res1) == "string" and #res1 > 30 and not string.find(res1, "404: Not Found", 1, true) then
+			return res1
+		end
 		lastErr = tostring(res1)
 		if rFn then
 			local ok2, res2 = pcall(function() return rFn({ Url = u, Method = "GET" }) end)
 			local body = ok2 and res2 and res2.Body
-			if type(body) == "string" and #body > 30 and not string.find(body, "404: Not Found", 1, true) then return body end
+			if type(body) == "string" and #body > 30 and not string.find(body, "404: Not Found", 1, true) then
+				return body
+			end
 		end
 	end
 	error(lastErr)
