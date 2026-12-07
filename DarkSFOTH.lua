@@ -1,4 +1,6 @@
+-- BUILD: 2026-12-07 · sfoth-gojo-assets (GetObjects + LoadAsset + локальный фолбэк)
 local P, CG, RS, Run, UIS = game:GetService("Players"), game:GetService("CoreGui"), game:GetService("ReplicatedStorage"), game:GetService("RunService"), game:GetService("UserInputService")
+local Ins, Http = game:GetService("InsertService"), game:GetService("HttpService")
 local LP = P.LocalPlayer
 
 local function addHubStat(key, val, isMax)
@@ -65,7 +67,6 @@ computeScale()
 if workspace.CurrentCamera then
 	bind(workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"), computeScale)
 end
-bind(SG:GetPropertyChangedSignal("Parent"), function() if not SG.Parent then end end)
 
 local S = Instance.new("UIStroke", M) S.Color = Color3.fromRGB(245, 245, 245) S.Thickness = 1.5
 local H = Instance.new("Frame", M) H.Size = UDim2.new(1, 0, 0, 40) H.BackgroundColor3 = Color3.fromRGB(20, 20, 20) H.BorderSizePixel = 0
@@ -612,40 +613,48 @@ bind(bBoss.MouseButton1Click, function()
 	local pe = Instance.new("ParticleEmitter", r) pe.Name = "KS" pe.Color = ColorSequence.new(Color3.new(1, 0, 0), Color3.new(0, 0, 0)) pe.Size = NumberSequence.new(1.5, 0) pe.Rate = 18 pe.Lifetime = NumberRange.new(0.6, 1) pe.Speed = NumberRange.new(2, 4)
 end)
 
--- === ОБРАЗ ГОДЖО ИЗ АССЕТОВ КАТАЛОГА ===
-local GOJO_HAIR_IDS = { 14272401908, 15735427548, 15622892599, 14760864732, 17691026349, 17710046571, 15434018470 }
-local GOJO_SHIRT_IDS = { 6426414107, 18772823149 }
-local GOJO_PANTS_IDS = { 6052697739, 14232236857, 7186640816, 6057056258 }
+-- ============================================================
+-- ОБРАЗ ГОДЖО: ассеты каталога, два загрузчика, локальный фолбэк
+-- ============================================================
+local GOJO_HAIR = { 14272401908, 15735427548, 15622892599, 14760864732, 17691026349, 17710046571, 15434018470 }
+local GOJO_FACE = { 14275347925 }
+local GOJO_SHIRT = { 6426414107, 18772823149 }
+local GOJO_PANTS = { 6052697739, 14232236857, 7186640816, 6057056258 }
+local GOJO_COLLAR = { 14797462285 }
 
-local function getObj(id)
+local function fetchAsset(id)
 	local ok, res = pcall(function() return game:GetObjects("rbxassetid://" .. tostring(id)) end)
 	if ok and type(res) == "table" and res[1] then return res[1] end
+	local ok2, model = pcall(function() return Ins:LoadAsset(id) end)
+	if ok2 and model then return model end
 	return nil
 end
 
-local function wearAsset(id, c, kind)
-	local m = getObj(id)
+local function weldAccessory(acc, c)
+	local a = acc:Clone()
+	a.Parent = c
+	local hd = a:FindFirstChild("Handle")
+	local at = hd and hd:FindFirstChildWhichIsA("Attachment")
+	if not hd or not at then a:Destroy() return false end
+	for _, pt in ipairs(c:GetChildren()) do
+		local ta = pt:FindFirstChild(at.Name)
+		if ta then
+			hd.CFrame = pt.CFrame * ta.CFrame * at.CFrame:Inverse()
+			local w = Instance.new("WeldConstraint", hd) w.Part0 = hd w.Part1 = pt
+			return true
+		end
+	end
+	a:Destroy()
+	return false
+end
+
+local function wear(id, c, kind)
+	local m = fetchAsset(id)
 	if not m then return false end
 	local done = false
-	if kind == "hair" then
+	if kind == "acc" then
 		local acc = m:IsA("Accessory") and m or m:FindFirstChildWhichIsA("Accessory", true)
-		if acc then
-			local a = acc:Clone() a.Parent = c
-			local hd = a:FindFirstChild("Handle")
-			local at = hd and hd:FindFirstChildWhichIsA("Attachment")
-			if hd and at then
-				for _, pt in ipairs(c:GetChildren()) do
-					local ta = pt:FindFirstChild(at.Name)
-					if ta then
-						hd.CFrame = pt.CFrame * ta.CFrame * at.CFrame:Inverse()
-						local w = Instance.new("WeldConstraint", hd) w.Part0 = hd w.Part1 = pt
-						done = true
-						break
-					end
-				end
-			end
-			if not done then a:Destroy() end
-		end
+		if acc then done = weldAccessory(acc, c) end
 	elseif kind == "shirt" then
 		local sh = m:IsA("Shirt") and m or m:FindFirstChildWhichIsA("Shirt", true)
 		if sh then sh:Clone().Parent = c done = true end
@@ -657,14 +666,46 @@ local function wearAsset(id, c, kind)
 	return done
 end
 
-local function applyGojoLook(c)
-	if not c then return end
-	local hairOk, shirtOk, pantsOk = false, false, false
-	for _, id in ipairs(GOJO_HAIR_IDS) do if wearAsset(id, c, "hair") then hairOk = true break end end
-	for _, id in ipairs(GOJO_SHIRT_IDS) do if wearAsset(id, c, "shirt") then shirtOk = true break end end
-	for _, id in ipairs(GOJO_PANTS_IDS) do if wearAsset(id, c, "pants") then pantsOk = true break end end
+local function tryList(list, c, kind)
+	for _, id in ipairs(list) do
+		if wear(id, c, kind) then return true end
+	end
+	return false
+end
 
-	if not (shirtOk and pantsOk) then
+local function localGojoHair(c, head)
+	local function chunk(sz, off, rot, col)
+		local p = Instance.new("Part", c)
+		p.Name = "GOJO_HAIR"
+		p.Size = sz
+		p.Color = col or Color3.fromRGB(252, 252, 255)
+		p.Material = Enum.Material.SmoothPlastic
+		p.CanCollide = false
+		p.Massless = true
+		p.CFrame = head.CFrame * CFrame.new(off) * CFrame.Angles(rot.X, rot.Y, rot.Z)
+		local w = Instance.new("WeldConstraint", p) w.Part0 = p w.Part1 = head
+	end
+	chunk(Vector3.new(1.34, 0.62, 1.34), Vector3.new(0, 0.55, 0), Vector3.new(0, 0, 0))
+	chunk(Vector3.new(1.1, 0.5, 0.3), Vector3.new(0, 0.85, -0.5), Vector3.new(math.rad(-22), 0, 0))
+	chunk(Vector3.new(0.34, 0.85, 0.34), Vector3.new(-0.45, 0.78, -0.32), Vector3.new(math.rad(18), 0, math.rad(16)))
+	chunk(Vector3.new(0.34, 0.9, 0.34), Vector3.new(0.45, 0.8, -0.3), Vector3.new(math.rad(20), 0, math.rad(-14)))
+	chunk(Vector3.new(0.3, 0.7, 0.3), Vector3.new(0, 0.95, 0.42), Vector3.new(math.rad(28), 0, 0))
+	chunk(Vector3.new(0.26, 0.5, 0.26), Vector3.new(-0.3, 0.35, -0.62), Vector3.new(math.rad(-10), 0, 0))
+	chunk(Vector3.new(0.26, 0.5, 0.26), Vector3.new(0.3, 0.35, -0.62), Vector3.new(math.rad(-10), 0, 0))
+end
+
+local function applyGojoLook(c)
+	if not c then return 0 end
+	local worn = 0
+	if tryList(GOJO_HAIR, c, "acc") then worn = worn + 1 end
+	if tryList(GOJO_FACE, c, "acc") then worn = worn + 1 end
+	if tryList(GOJO_COLLAR, c, "acc") then worn = worn + 1 end
+	local cloth = 0
+	if tryList(GOJO_SHIRT, c, "shirt") then cloth = cloth + 1 end
+	if tryList(GOJO_PANTS, c, "pants") then cloth = cloth + 1 end
+	worn = worn + cloth
+
+	if cloth < 2 then
 		for _, v in ipairs(c:GetChildren()) do
 			if v:IsA("BasePart") then
 				if v.Name == "Head" or string.find(v.Name, "Arm") then v.Color = Color3.fromRGB(246, 232, 222)
@@ -675,26 +716,22 @@ local function applyGojoLook(c)
 	end
 
 	local head = c:FindFirstChild("Head")
-	if head and not hairOk and not head:FindFirstChild("GOJO_HAIR") then
-		local hair = Instance.new("Part", c)
-		hair.Name = "GOJO_HAIR"
-		hair.Size = Vector3.new(1.3, 0.55, 1.3)
-		hair.Color = Color3.fromRGB(250, 250, 255)
-		hair.Material = Enum.Material.SmoothPlastic
-		hair.CanCollide = false
-		hair.CFrame = head.CFrame * CFrame.new(0, 0.55, 0)
-		local w = Instance.new("WeldConstraint", hair) w.Part0 = hair w.Part1 = head
-	end
+	if head and worn == 0 then localGojoHair(c, head) end
+	return worn
 end
 
 bind(bGojo.MouseButton1Click, function()
 	if activeMorph == "gojo" then resetMorph() return end
 	local c = LP.Character local h = c and c:FindFirstChildOfClass("Humanoid") local r = c and c:FindFirstChild("HumanoidRootPart")
 	if not c or not h or not r then return end
-	activeMorph = "gojo" tog(bGojo, true, "Образ Годжо (Бесконечность)") tog(bMe, false, "Стать BigJoinRU (Стулья + Искры)") tog(bBoss, false, "Стать 75x75x75x2")
+	activeMorph = "gojo"
+	tog(bGojo, true, "Образ Годжо (Бесконечность)")
+	tog(bMe, false, "Стать BigJoinRU (Стулья + Искры)")
+	tog(bBoss, false, "Стать 75x75x75x2")
 	clearFx(c, r)
 	addHubStat("usedGojo", 1)
 	snd.SoundId = "rbxassetid://1845554017" snd:Play()
+
 	local hl = Instance.new("Highlight", c) hl.Name = "HL" hl.FillColor = Color3.fromRGB(90, 170, 255) hl.OutlineColor = Color3.fromRGB(180, 240, 255) hl.FillTransparency = 0.62
 	local pe = Instance.new("ParticleEmitter", r) pe.Name = "KS" pe.Texture = "rbxasset://textures/particles/sparkles_main.dds" pe.Color = ColorSequence.new(Color3.fromRGB(130, 235, 255), Color3.fromRGB(40, 85, 255)) pe.Size = NumberSequence.new(0.5, 0) pe.Rate = 30 pe.Lifetime = NumberRange.new(0.7, 1.1) pe.Speed = NumberRange.new(3, 6) pe.SpreadAngle = Vector2.new(180, 180)
 	local ring = Instance.new("Folder", workspace) ring.Name = "FloweyRing"
@@ -704,7 +741,19 @@ bind(bGojo.MouseButton1Click, function()
 		table.insert(pellets, { seat = p })
 	end
 	floweyMode = true
-	task.spawn(applyGojoLook, c)
+
+	bGojo.Text = "Собираю образ..."
+	task.spawn(function()
+		local worn = applyGojoLook(c)
+		task.wait(0.2)
+		if bGojo.Parent then
+			if worn > 0 then
+				bGojo.Text = "Образ Годжо: ON (" .. worn .. "/5 ассетов)"
+			else
+				bGojo.Text = "Образ Годжо: ON (локальный)"
+			end
+		end
+	end)
 end)
 
 -- === ТРЕКЕР ДОСТИЖЕНИЙ COOLHUB И ВОССТАНОВЛЕНИЕ ПРИ РЕСПАВНЕ ===
@@ -746,7 +795,7 @@ hbConn = bind(Run.Heartbeat, function(dt)
 	survT = survT + dt
 	if survT >= 1 then
 		survT = 0
-		if h.Health > 0 then addHubStat("maxSfothSurvive", math.floor((tick() % 100000))) end
+		if h.Health > 0 then addHubStat("maxSfothSurvive", 1) end
 	end
 
 	if st.spd and h.WalkSpeed < 42 then h.WalkSpeed = 42 end
@@ -863,4 +912,4 @@ bind(CB.MouseButton1Click, function()
 	SG:Destroy()
 end)
 
-print("[CoolHub] DARK SFOTH загружен")
+print("[CoolHub] DARK SFOTH · build gojo-assets загружен")
