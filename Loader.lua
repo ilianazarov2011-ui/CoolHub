@@ -928,31 +928,73 @@ local function buildProfile()
 		end)
 	end
 
+	-- Лидерборд: только топ-3
+	local LBBg = mk("Frame", { Size = UDim2.new(1, 0, 1, 0), BackgroundColor3 = Color3.new(0,0,0), BackgroundTransparency = 0.6, Visible = false, ZIndex = 310 }, Main)
+	local LB = mk("Frame", { Size = UDim2.fromOffset(300, 262), Position = UDim2.new(0.5, 0, 0.5, 0), AnchorPoint = Vector2.new(0.5, 0.5), BackgroundColor3 = Color3.fromRGB(7,7,8), ZIndex = 311 }, LBBg, 16, Color3.fromRGB(232,50,58), 1.6)
+	mk("TextLabel", { Size = UDim2.new(1, -50, 0, 20), Position = UDim2.new(0, 12, 0, 12), BackgroundTransparency = 1, Text = "ЛИДЕРБОРД", Font = Enum.Font.GothamBlack, TextSize = 13, TextColor3 = Color3.new(1,1,1), TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 312 }, LB)
+	local lbClose = mk("TextButton", { Size = UDim2.fromOffset(24, 24), Position = UDim2.new(1, -34, 0, 10), Text = "X", Font = Enum.Font.GothamBlack, TextSize = 11, BackgroundColor3 = Color3.fromRGB(30,16,18), TextColor3 = Color3.fromRGB(255,120,130), AutoButtonColor = false, ZIndex = 312 }, LB, 6, Color3.fromRGB(232,80,90), 1.2)
+
+	local medals = {
+		{ col = Color3.fromRGB(255,199,0), txt = Color3.new(1,1,1), label = "ТОП 1" },
+		{ col = Color3.fromRGB(158,158,158), txt = Color3.new(1,1,1), label = "ТОП 2" },
+		{ col = Color3.fromRGB(148,88,54), txt = Color3.fromRGB(18,10,6), label = "ТОП 3" },
+	}
+	local lbRows = {}
+	for i, m in ipairs(medals) do
+		local row = mk("Frame", { Size = UDim2.new(1, -24, 0, 48), Position = UDim2.new(0, 12, 0, 40 + (i - 1) * 56), BackgroundColor3 = m.col, BorderSizePixel = 0, ZIndex = 312 }, LB, 6)
+		mk("TextLabel", { Size = UDim2.new(0, 52, 1, 0), Position = UDim2.new(0, 8, 0, 0), BackgroundTransparency = 1, Text = m.label, Font = Enum.Font.GothamBlack, TextSize = 11, TextColor3 = m.txt, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 313 }, row)
+		local nm = mk("TextLabel", { Size = UDim2.new(1, -134, 1, 0), Position = UDim2.new(0, 62, 0, 0), BackgroundTransparency = 1, Text = "—", Font = Enum.Font.GothamBold, TextSize = 11, TextColor3 = m.txt, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 313 }, row)
+		local pts = mk("TextLabel", { Size = UDim2.new(0, 58, 1, 0), Position = UDim2.new(1, -66, 0, 0), BackgroundTransparency = 1, Text = "", Font = Enum.Font.GothamBlack, TextSize = 11, TextColor3 = m.txt, TextXAlignment = Enum.TextXAlignment.Right, ZIndex = 313 }, row)
+		table.insert(lbRows, { name = nm, pts = pts })
+	end
+
+	local lbNote = mk("TextLabel", { Size = UDim2.new(1, -24, 0, 16), Position = UDim2.new(0, 12, 0, 216), BackgroundTransparency = 1, Text = "", Font = Enum.Font.Gotham, TextSize = 9, TextColor3 = Color3.fromRGB(140,144,152), TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 312 }, LB)
+	local lbRefresh = mk("TextButton", { Size = UDim2.new(1, -24, 0, 24), Position = UDim2.new(0, 12, 0, 232), Text = "Обновить", Font = Enum.Font.GothamBold, TextSize = 10, BackgroundColor3 = Color3.fromRGB(24,25,29), TextColor3 = Color3.fromRGB(220,224,232), AutoButtonColor = false, ZIndex = 312 }, LB, 6, Color3.fromRGB(70,74,82), 1)
+
 	local function loadLB()
-		mBody.Text = "Загрузка..."
+		lbNote.Text = "Загрузка..."
 		task.spawn(function()
 			local ok, body = httpJson(CONFIG.firebase .. "/users.json")
-			if not ok or type(body) ~= "string" then mBody.Text = "Не удалось загрузить (F9)." return end
+			if not ok or type(body) ~= "string" then
+				lbNote.Text = "Не удалось загрузить."
+				return
+			end
 			local ok2, data = pcall(function() return HttpService:JSONDecode(body) end)
-			if not ok2 or type(data) ~= "table" then mBody.Text = "Пусто." return end
+			if not ok2 or type(data) ~= "table" then
+				lbNote.Text = "Пусто."
+				return
+			end
 			local list = {}
 			for _, rec in pairs(data) do
-				if type(rec) == "table" then table.insert(list, { name = tostring(rec.name or "?"), points = tonumber(rec.points) or 0 }) end
+				if type(rec) == "table" then
+					table.insert(list, { name = tostring(rec.name or "?"), points = tonumber(rec.points) or 0 })
+				end
 			end
 			table.sort(list, function(a, b) return a.points > b.points end)
-			if #list == 0 then mBody.Text = "Пока никого нет." return end
-			local out = {}
-			for i2, r in ipairs(list) do
-				if i2 > 12 then break end
-				table.insert(out, i2 .. ". " .. r.name .. " — " .. r.points)
+
+			for i, r in ipairs(lbRows) do
+				local rec = list[i]
+				r.name.Text = rec and rec.name or "—"
+				r.pts.Text = rec and tostring(rec.points) or ""
 			end
-			mBody.Text = table.concat(out, "\n")
+			lbNote.Text = #list == 0 and "Пока никого нет." or ("Всего участников: " .. #list)
 		end)
 	end
 
-	bind(lbBtn.MouseButton1Click, function()
-		openModal("Лидерборд", "Загрузка...", "Обновить", loadLB)
+	local function openLB()
+		LBBg.Visible = true
+		for _, r in ipairs(lbRows) do
+			r.name.Text = "—"
+			r.pts.Text = ""
+		end
 		loadLB()
+	end
+
+	bind(lbBtn.MouseButton1Click, openLB)
+	bind(lbRefresh.MouseButton1Click, loadLB)
+	bind(lbClose.MouseButton1Click, function() LBBg.Visible = false end)
+	bind(LBBg.InputBegan, function(inp)
+		if inp.UserInputType == Enum.UserInputType.MouseButton1 then LBBg.Visible = false end
 	end)
 end
 local okP, errP = pcall(buildProfile)
