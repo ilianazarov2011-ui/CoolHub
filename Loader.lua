@@ -10,6 +10,8 @@ local CONFIG = {
 	syncInterval = 60,
 }
 
+local TOP_INSET = 44
+
 local Players = game:GetService("Players")
 local CoreGui = game:GetService("CoreGui")
 local MarketplaceService = game:GetService("MarketplaceService")
@@ -187,9 +189,15 @@ end
 --=============================================================
 local MiniBtn = mk("TextButton", { Size = UDim2.new(0,46,0,46), Position = UDim2.new(0,14,0.5,0), AnchorPoint = Vector2.new(0,0.5), Text = "CH", Font = Enum.Font.GothamBlack, TextSize = 15, BackgroundColor3 = Color3.fromRGB(11,11,11), TextColor3 = Color3.new(1,1,1), Visible = false }, SG, 99, activeTheme.btnNeon, 1.8, true)
 
-local M = mk("Frame", { Size = UDim2.new(0,565,0,385), Position = UDim2.new(0.5,0,0.5,0), AnchorPoint = Vector2.new(0.5,0.5), BackgroundColor3 = Color3.fromRGB(11,11,11), ClipsDescendants = true }, SG, 14, Color3.new(1,1,1), 2.0)
+local M = mk("Frame", { Size = UDim2.new(0,565,0,385), Position = UDim2.new(0.5,0,0.5,0), AnchorPoint = Vector2.new(0.5,0.5), BackgroundColor3 = Color3.fromRGB(11,11,11), ClipsDescendants = true }, SG, 14, Color3.new(1,1,1), 1.6)
 local S = M:FindFirstChildOfClass("UIStroke")
-local StrokeGrad = mk("UIGradient", { Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, activeTheme.stroke1), ColorSequenceKeypoint.new(0.5, activeTheme.stroke2), ColorSequenceKeypoint.new(1, activeTheme.stroke1) }) }, S)
+local StrokeGrad = mk("UIGradient", { Color = ColorSequence.new({
+	ColorSequenceKeypoint.new(0, activeTheme.stroke1),
+	ColorSequenceKeypoint.new(0.25, activeTheme.stroke2),
+	ColorSequenceKeypoint.new(0.5, activeTheme.stroke1),
+	ColorSequenceKeypoint.new(0.75, activeTheme.stroke2),
+	ColorSequenceKeypoint.new(1, activeTheme.stroke1)
+}) }, S)
 
 local function computeScale()
 	local vp = viewport()
@@ -232,8 +240,8 @@ local function makeDraggable(handle, target, scaleRef)
 		local sc = (scaleRef and scaleRef.Scale) or 1
 		if sc <= 0.01 then sc = 0.01 end
 		local ax, ay = target.AnchorPoint.X, target.AnchorPoint.Y
-		local nx = math.clamp(startAbs.X + d.X, 0, math.max(0, vp.X - sz.X))
-		local ny = math.clamp(startAbs.Y + d.Y, 0, math.max(0, vp.Y - sz.Y))
+		local nx = math.clamp(startAbs.X + d.X, 4, math.max(4, vp.X - sz.X - 4))
+		local ny = math.clamp(startAbs.Y + d.Y, TOP_INSET, math.max(TOP_INSET, vp.Y - sz.Y - 4))
 		target.Position = UDim2.fromOffset((nx + sz.X * ax) / sc, (ny + sz.Y * ay) / sc)
 	end)
 end
@@ -340,7 +348,9 @@ local function applyTheme(key)
 	CloseBtn.BackgroundColor3, CloseBtn.TextColor3 = activeTheme.accent, activeTheme.accentText
 	StrokeGrad.Color = ColorSequence.new({
 		ColorSequenceKeypoint.new(0, activeTheme.stroke1),
-		ColorSequenceKeypoint.new(0.5, activeTheme.stroke2),
+		ColorSequenceKeypoint.new(0.25, activeTheme.stroke2),
+		ColorSequenceKeypoint.new(0.5, activeTheme.stroke1),
+		ColorSequenceKeypoint.new(0.75, activeTheme.stroke2),
 		ColorSequenceKeypoint.new(1, activeTheme.stroke1)
 	})
 	for _, g in ipairs(innerFrameGrads) do
@@ -1188,7 +1198,7 @@ bind(RunService.Heartbeat, function(dt)
 	local ok, err = pcall(function()
 		Stats.seconds += dt
 		uiAcc += dt; saveAcc += dt; fbAcc += dt; sparkAcc += dt
-		StrokeGrad.Rotation = (StrokeGrad.Rotation + dt * 65) % 360
+		StrokeGrad.Rotation = (StrokeGrad.Rotation + dt * 22) % 360
 		avGrad.Rotation = (avGrad.Rotation + dt * 110) % 360
 
 		local pulse = 0.35 + 0.28 * math.sin(Stats.seconds * 2.2)
