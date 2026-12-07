@@ -10,7 +10,8 @@ local CONFIG = {
 	syncInterval = 60,
 }
 
-local TOP_INSET = 44
+local TOP_INSET = 36
+local BOTTOM_GAP = 36
 
 local Players = game:GetService("Players")
 local CoreGui = game:GetService("CoreGui")
@@ -189,19 +190,21 @@ end
 --=============================================================
 local MiniBtn = mk("TextButton", { Size = UDim2.new(0,46,0,46), Position = UDim2.new(0,14,0.5,0), AnchorPoint = Vector2.new(0,0.5), Text = "CH", Font = Enum.Font.GothamBlack, TextSize = 15, BackgroundColor3 = Color3.fromRGB(11,11,11), TextColor3 = Color3.new(1,1,1), Visible = false }, SG, 99, activeTheme.btnNeon, 1.8, true)
 
-local M = mk("Frame", { Size = UDim2.new(0,565,0,385), Position = UDim2.new(0.5,0,0.5,0), AnchorPoint = Vector2.new(0.5,0.5), BackgroundColor3 = Color3.fromRGB(11,11,11), ClipsDescendants = true }, SG, 14, Color3.new(1,1,1), 1.6)
+local M = mk("Frame", { Size = UDim2.new(0,565,0,385), Position = UDim2.new(0.5,0,0.5,0), AnchorPoint = Vector2.new(0.5,0.5), BackgroundColor3 = Color3.fromRGB(11,11,11), ClipsDescendants = true }, SG, 14, Color3.new(1,1,1), 1.4)
 local S = M:FindFirstChildOfClass("UIStroke")
 local StrokeGrad = mk("UIGradient", { Color = ColorSequence.new({
 	ColorSequenceKeypoint.new(0, activeTheme.stroke1),
-	ColorSequenceKeypoint.new(0.25, activeTheme.stroke2),
-	ColorSequenceKeypoint.new(0.5, activeTheme.stroke1),
-	ColorSequenceKeypoint.new(0.75, activeTheme.stroke2),
+	ColorSequenceKeypoint.new(0.38, activeTheme.stroke1),
+	ColorSequenceKeypoint.new(0.5, activeTheme.stroke2),
+	ColorSequenceKeypoint.new(0.62, activeTheme.stroke1),
 	ColorSequenceKeypoint.new(1, activeTheme.stroke1)
 }) }, S)
 
 local function computeScale()
 	local vp = viewport()
-	return math.clamp(math.min((vp.X - 20) / 565, (vp.Y - 20) / 385), 0.55, 1)
+	local byH = (vp.Y - TOP_INSET - BOTTOM_GAP) / 385
+	local byW = (vp.X - 24) / 565
+	return math.clamp(math.min(byH, byW), 0.5, 1)
 end
 local baseScale = computeScale()
 local UIScale = mk("UIScale", { Scale = baseScale * 0.82 }, M)
@@ -216,6 +219,19 @@ for _ = 1, 16 do
 end
 
 local H = mk("Frame", { Size = UDim2.new(1,0,0,46), BackgroundColor3 = Color3.fromRGB(18,18,18), BorderSizePixel = 0 }, M, 14)
+
+local function reclamp(target, scaleRef)
+	local sz, vp = target.AbsoluteSize, viewport()
+	local sc = (scaleRef and scaleRef.Scale) or 1
+	if sc <= 0.01 then return end
+	local ap = target.AbsolutePosition
+	local ax, ay = target.AnchorPoint.X, target.AnchorPoint.Y
+	local nx = math.clamp(ap.X, 4, math.max(4, vp.X - sz.X - 4))
+	local ny = math.clamp(ap.Y, TOP_INSET, math.max(TOP_INSET, vp.Y - sz.Y - BOTTOM_GAP))
+	if nx ~= ap.X or ny ~= ap.Y then
+		target.Position = UDim2.fromOffset((nx + sz.X * ax) / sc, (ny + sz.Y * ay) / sc)
+	end
+end
 
 local function makeDraggable(handle, target, scaleRef)
 	local dragging, dragInput, dragStart, startAbs
@@ -241,7 +257,7 @@ local function makeDraggable(handle, target, scaleRef)
 		if sc <= 0.01 then sc = 0.01 end
 		local ax, ay = target.AnchorPoint.X, target.AnchorPoint.Y
 		local nx = math.clamp(startAbs.X + d.X, 4, math.max(4, vp.X - sz.X - 4))
-		local ny = math.clamp(startAbs.Y + d.Y, TOP_INSET, math.max(TOP_INSET, vp.Y - sz.Y - 4))
+		local ny = math.clamp(startAbs.Y + d.Y, TOP_INSET, math.max(TOP_INSET, vp.Y - sz.Y - BOTTOM_GAP))
 		target.Position = UDim2.fromOffset((nx + sz.X * ax) / sc, (ny + sz.Y * ay) / sc)
 	end)
 end
@@ -278,7 +294,12 @@ bind(UserInputService.InputBegan, function(inp, gpe)
 end)
 
 bind(workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"), function()
-	if M.Visible then UIScale.Scale = computeScale() end
+	baseScale = computeScale()
+	if M.Visible then
+		UIScale.Scale = baseScale
+		task.defer(reclamp, M, UIScale)
+	end
+	task.defer(reclamp, MiniBtn)
 end)
 
 --=============================================================
@@ -348,9 +369,9 @@ local function applyTheme(key)
 	CloseBtn.BackgroundColor3, CloseBtn.TextColor3 = activeTheme.accent, activeTheme.accentText
 	StrokeGrad.Color = ColorSequence.new({
 		ColorSequenceKeypoint.new(0, activeTheme.stroke1),
-		ColorSequenceKeypoint.new(0.25, activeTheme.stroke2),
-		ColorSequenceKeypoint.new(0.5, activeTheme.stroke1),
-		ColorSequenceKeypoint.new(0.75, activeTheme.stroke2),
+		ColorSequenceKeypoint.new(0.38, activeTheme.stroke1),
+		ColorSequenceKeypoint.new(0.5, activeTheme.stroke2),
+		ColorSequenceKeypoint.new(0.62, activeTheme.stroke1),
 		ColorSequenceKeypoint.new(1, activeTheme.stroke1)
 	})
 	for _, g in ipairs(innerFrameGrads) do
@@ -508,7 +529,7 @@ end
 --=============================================================
 mk("UIListLayout", { Padding = UDim.new(0,7) }, pages[2])
 local function addUtilBtn(text, cb)
-	local b = mk("TextButton", { Size = UDim2.new(1,-6,0,36), BackgroundColor3 = Color3.fromRGB(18,18,18), TextColor3 = Color3.new(1,1,1), Font = Enum.Font.GothamSemibold, TextSize = 10.5, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Text = text }, pages[2], 8, activeTheme.outline, 1.6)
+	local b = mk("TextButton", { Size = UDim2.new(1,-6,0,36), BackgroundColor3 = Color3.fromRGB(18,18,18), TextColor3 = Color3.new(1,1,1), Font = Enum.Font.GothamSemibold, TextSize = 10.5, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Text = text }, pages[2], 8, activeTheme.outline, 1.3)
 	mk("UIPadding", { PaddingLeft = UDim.new(0,12), PaddingRight = UDim.new(0,12) }, b)
 	local st = b:FindFirstChildOfClass("UIStroke")
 	if st then table.insert(utilStrokes, st) end
@@ -1198,10 +1219,10 @@ bind(RunService.Heartbeat, function(dt)
 	local ok, err = pcall(function()
 		Stats.seconds += dt
 		uiAcc += dt; saveAcc += dt; fbAcc += dt; sparkAcc += dt
-		StrokeGrad.Rotation = (StrokeGrad.Rotation + dt * 22) % 360
+		StrokeGrad.Rotation = (StrokeGrad.Rotation + dt * 18) % 360
 		avGrad.Rotation = (avGrad.Rotation + dt * 110) % 360
 
-		local pulse = 0.35 + 0.28 * math.sin(Stats.seconds * 2.2)
+		local pulse = 0.45 + 0.22 * math.sin(Stats.seconds * 2.2)
 		for _, st in ipairs(utilStrokes) do st.Transparency = pulse end
 
 		local fx = curFrameObj.fx
