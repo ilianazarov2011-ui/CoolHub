@@ -1,1 +1,686 @@
+local Players = game:GetService("Players")
+local CoreGui = game:GetService("CoreGui")
+local Lighting = game:GetService("Lighting")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local VirtualInputManager = game:GetService("VirtualInputManager")
 
+local LP = Players.LocalPlayer
+local PID = game.PlaceId
+local guiParent = (type(gethui) == "function" and gethui()) or CoreGui
+if not pcall(function() return guiParent.Name end) then guiParent = LP:WaitForChild("PlayerGui") end
+if guiParent:FindFirstChild("CoolHub_Residence") then guiParent.CoolHub_Residence:Destroy() end
+
+local placeNames = {
+	[14437001043] = "COOLHUB // RM (LOBBY)",
+	[14896802601] = "COOLHUB // RM (NIGHT 1: HOUSE)",
+	[16667550979] = "COOLHUB // RM (NIGHT 2: FACTORY)",
+	[140260816701736] = "COOLHUB // RM (NIGHT 3: CAMP)",
+	[14908286297] = "COOLHUB // RM (PAYBACK)",
+	[124095328182831] = "COOLHUB // RM (MANSION)",
+	[100255403764514] = "COOLHUB // RM (THE BUNKER)"
+}
+
+local conns, espItems = {}, {}
+local function bind(sig, fn)
+	local c = sig:Connect(fn)
+	table.insert(conns, c)
+	return c
+end
+
+local function clearEsp(tag)
+	for i = #espItems, 1, -1 do
+		local it = espItems[i]
+		if not tag or it.tag == tag then
+			if it.hl then pcall(function() it.hl:Destroy() end) end
+			if it.bb then pcall(function() it.bb:Destroy() end) end
+			table.remove(espItems, i)
+		end
+	end
+end
+
+local heldKey = nil
+local function releaseHeldKey()
+	if heldKey then
+		pcall(function() VirtualInputManager:SendKeyEvent(false, heldKey, false, game) end)
+		heldKey = nil
+	end
+end
+
+local SG = Instance.new("ScreenGui")
+SG.Name = "CoolHub_Residence"
+SG.ResetOnSpawn = false
+SG.Parent = guiParent
+
+bind(SG.Destroying, function()
+	releaseHeldKey()
+	clearEsp()
+	for _, c in ipairs(conns) do if c.Connected then pcall(function() c:Disconnect() end) end end
+	table.clear(conns)
+end)
+
+local Main = Instance.new("Frame", SG)
+Main.Size = UDim2.new(0, 295, 0, 395)
+Main.Position = UDim2.new(0.03, 0, 0.22, 0)
+Main.BackgroundColor3 = Color3.fromRGB(13, 13, 13)
+Main.Active = true
+Main.Draggable = true
+Instance.new("UICorner", Main).CornerRadius = UDim.new(0, 12)
+local Stroke = Instance.new("UIStroke", Main)
+Stroke.Color = Color3.fromRGB(245, 245, 245)
+Stroke.Thickness = 1.5
+
+local Title = Instance.new("TextLabel", Main)
+Title.Size = UDim2.new(1, -44, 0, 34)
+Title.Position = UDim2.new(0, 14, 0, 0)
+Title.BackgroundTransparency = 1
+Title.Text = placeNames[PID] or "COOLHUB // RESIDENCE MASSACRE"
+Title.TextColor3 = Color3.new(1, 1, 1)
+Title.Font = Enum.Font.GothamBlack
+Title.TextSize = 12
+Title.TextXAlignment = Enum.TextXAlignment.Left
+
+local Close = Instance.new("TextButton", Main)
+Close.Size = UDim2.new(0, 26, 0, 26)
+Close.Position = UDim2.new(1, -32, 0, 4)
+Close.Text = "X"
+Close.Font = Enum.Font.GothamBold
+Close.TextSize = 12
+Close.BackgroundColor3 = Color3.fromRGB(240, 240, 240)
+Close.TextColor3 = Color3.fromRGB(12, 12, 12)
+Instance.new("UICorner", Close).CornerRadius = UDim.new(0, 7)
+bind(Close.MouseButton1Click, function() SG:Destroy() end)
+
+local objLbl = Instance.new("TextLabel", Main)
+objLbl.Size = UDim2.new(1, -24, 0, 22)
+objLbl.Position = UDim2.new(0, 12, 0, 32)
+objLbl.BackgroundColor3 = Color3.fromRGB(22, 22, 22)
+objLbl.TextColor3 = Color3.fromRGB(255, 215, 70)
+objLbl.Font = Enum.Font.GothamBold
+objLbl.TextSize = 10
+objLbl.TextTruncate = Enum.TextTruncate.AtEnd
+objLbl.Text = "Статус: готов к работе"
+Instance.new("UICorner", objLbl).CornerRadius = UDim.new(0, 6)
+
+local Scroll = Instance.new("ScrollingFrame", Main)
+Scroll.Size = UDim2.new(1, -16, 1, -64)
+Scroll.Position = UDim2.new(0, 8, 0, 58)
+Scroll.BackgroundTransparency = 1
+Scroll.BorderSizePixel = 0
+Scroll.ScrollBarThickness = 3
+Scroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
+Scroll.CanvasSize = UDim2.new(0, 0, 0, 0)
+local Lay = Instance.new("UIListLayout", Scroll)
+Lay.Padding = UDim.new(0, 6)
+local function addToggle(label, cb)
+	local on = false
+	local btn = Instance.new("TextButton", Scroll)
+	btn.Size = UDim2.new(1, 0, 0, 32)
+	btn.BackgroundColor3 = Color3.fromRGB(22, 22, 22)
+	btn.TextColor3 = Color3.fromRGB(225, 225, 225)
+	btn.Font = Enum.Font.GothamBold
+	btn.TextSize = 11
+	btn.Text = label .. ": ВЫКЛ"
+	Instance.new("UICorner", btn).CornerRadius = UDim.new(0, 8)
+	local st = Instance.new("UIStroke", btn)
+	st.Color = Color3.fromRGB(55, 55, 55)
+
+	bind(btn.MouseButton1Click, function()
+		on = not on
+		btn.BackgroundColor3 = on and Color3.fromRGB(245, 245, 245) or Color3.fromRGB(22, 22, 22)
+		btn.TextColor3 = on and Color3.fromRGB(12, 12, 12) or Color3.fromRGB(225, 225, 225)
+		st.Color = on and Color3.new(1, 1, 1) or Color3.fromRGB(55, 55, 55)
+		btn.Text = label .. (on and ": ВКЛ" or ": ВЫКЛ")
+		cb(on)
+	end)
+end
+
+local function addAction(label, cb)
+	local btn = Instance.new("TextButton", Scroll)
+	btn.Size = UDim2.new(1, 0, 0, 30)
+	btn.BackgroundColor3 = Color3.fromRGB(28, 28, 28)
+	btn.TextColor3 = Color3.fromRGB(240, 240, 240)
+	btn.Font = Enum.Font.GothamSemibold
+	btn.TextSize = 11
+	btn.Text = label
+	Instance.new("UICorner", btn).CornerRadius = UDim.new(0, 8)
+	Instance.new("UIStroke", btn).Color = Color3.fromRGB(65, 65, 65)
+	bind(btn.MouseButton1Click, cb)
+end
+
+local function markTarget(target, tag, label, color)
+	if not target or target:FindFirstChild("CH_ESP") then return end
+	local hl = Instance.new("Highlight")
+	hl.Name = "CH_ESP"
+	hl.FillColor = color
+	hl.OutlineColor = Color3.new(1, 1, 1)
+	hl.FillTransparency = 0.55
+	hl.Adornee = target
+	hl.Parent = target
+
+	local part = target:IsA("BasePart") and target or target:FindFirstChildWhichIsA("BasePart", true)
+	local bb, txt
+	if part then
+		bb = Instance.new("BillboardGui", part)
+		bb.Size = UDim2.new(0, 175, 0, 24)
+		bb.AlwaysOnTop = true
+		bb.StudsOffset = Vector3.new(0, 2.5, 0)
+		txt = Instance.new("TextLabel", bb)
+		txt.Size = UDim2.new(1, 0, 1, 0)
+		txt.BackgroundTransparency = 1
+		txt.TextColor3 = color
+		txt.TextStrokeTransparency = 0.2
+		txt.Font = Enum.Font.GothamBlack
+		txt.TextSize = 11
+		txt.Text = label
+	end
+	table.insert(espItems, { target = target, tag = tag, hl = hl, bb = bb, txt = txt, part = part, base = label })
+end
+
+local function tpToModel(model)
+	local r = LP.Character and LP.Character:FindFirstChild("HumanoidRootPart")
+	local p = model and (model:IsA("BasePart") and model or model:FindFirstChildWhichIsA("BasePart", true))
+	if r and p then r.CFrame = p.CFrame + Vector3.new(0, 3.5, 0) end
+end
+
+local function interactWith(obj)
+	if not obj then return false end
+	local cd = obj:FindFirstChildWhichIsA("ClickDetector", true)
+	if cd and cd.MaxActivationDistance > 0 and fireclickdetector then
+		pcall(fireclickdetector, cd)
+		return true
+	end
+	local pp = obj:FindFirstChildWhichIsA("ProximityPrompt", true)
+	if pp and pp.Enabled and fireproximityprompt then
+		pcall(fireproximityprompt, pp)
+		return true
+	end
+	return false
+end
+
+local function isTargetNode(obj)
+	for _, d in ipairs(obj:GetDescendants()) do
+		if (d:IsA("ParticleEmitter") or d:IsA("PointLight") or d:IsA("Sparkles") or d:IsA("Highlight")) and d.Enabled == true then
+			return true
+		end
+		if d:IsA("SelectionBox") and d.Visible == true then return true end
+		if d:IsA("Sound") and d.IsPlaying == true then return true end
+	end
+	return false
+end
+
+local lastSafeClick = 0
+local function safeRepairObject(container)
+	if not container or os.clock() - lastSafeClick < 1.2 then return end
+	local cds = {}
+	for _, ch in ipairs(container:GetDescendants()) do
+		if ch:IsA("ClickDetector") and ch.MaxActivationDistance > 0 then table.insert(cds, ch) end
+	end
+	if #cds == 1 then
+		lastSafeClick = os.clock()
+		if fireclickdetector then pcall(fireclickdetector, cds[1]) end
+		return
+	end
+	for _, cd in ipairs(cds) do
+		if cd.Parent and isTargetNode(cd.Parent) then
+			lastSafeClick = os.clock()
+			if fireclickdetector then pcall(fireclickdetector, cd) end
+			return
+		end
+	end
+end
+local infStaminaLight = false
+local cachedStamina = {}
+local lastStamScan = 0
+
+local function maintainStaminaAndLight()
+	if not infStaminaLight then return end
+	local char = LP.Character
+	local bp = LP:FindFirstChild("Backpack")
+
+	for _, cont in ipairs({ char, bp }) do
+		if cont then
+			for _, tool in ipairs(cont:GetChildren()) do
+				if tool:IsA("Tool") then
+					local bat = tool:FindFirstChild("Battery", true)
+					if bat and bat:IsA("NumberValue") and bat.Value < 100 then bat.Value = 100 end
+					local chg = tool:FindFirstChild("Charges", true)
+					if chg and (chg:IsA("NumberValue") or chg:IsA("IntValue")) and chg.Value < 99 then chg.Value = 99 end
+				end
+			end
+		end
+	end
+
+	if os.clock() - lastStamScan > 2 then
+		lastStamScan = os.clock()
+		table.clear(cachedStamina)
+		for _, rootObj in ipairs({ char, LP, LP:FindFirstChild("PlayerGui") }) do
+			if rootObj then
+				for _, d in ipairs(rootObj:GetDescendants()) do
+					if d:IsA("NumberValue") or d:IsA("IntValue") then
+						local low = string.lower(d.Name)
+						if string.find(low, "stamina", 1, true) or string.find(low, "sprint", 1, true) or string.find(low, "endurance", 1, true) then
+							table.insert(cachedStamina, d)
+						end
+					end
+				end
+			end
+		end
+	end
+
+	for _, st in ipairs(cachedStamina) do
+		if st and st.Parent and st.Value < 100 then st.Value = 100 end
+	end
+end
+
+local autoFixFuseN1, autoRepelLarryOn = false, false
+local lastLarryTick = 0
+
+local function isLightOn(lt)
+	for _, d in ipairs(lt:GetDescendants()) do
+		if (d:IsA("PointLight") or d:IsA("SpotLight") or d:IsA("SurfaceLight")) and d.Enabled == true then return true end
+	end
+	return false
+end
+
+local function runNight1Logic()
+	if PID ~= 14896802601 then return end
+	if autoFixFuseN1 then
+		local char = LP.Character
+		local hum = char and char:FindFirstChildOfClass("Humanoid")
+		local bp = LP:FindFirstChild("Backpack")
+		if char and hum and bp then
+			local wrench = char:FindFirstChild("Wrench") or bp:FindFirstChild("Wrench")
+			if not wrench then
+				interactWith(workspace:FindFirstChild("WrenchGiver"))
+			else
+				if wrench.Parent ~= char then pcall(function() hum:EquipTool(wrench) end) end
+				safeRepairObject(workspace:FindFirstChild("FuseBox"))
+			end
+		end
+	end
+
+	if autoRepelLarryOn and os.clock() - lastLarryTick >= 1.4 then
+		local larry = workspace:FindFirstChild("Mutant")
+		local lPart = larry and (larry:FindFirstChild("HumanoidRootPart") or larry:FindFirstChildWhichIsA("BasePart", true))
+		local lights = workspace:FindFirstChild("Lights")
+		if lPart and lights then
+			local bestCd, bestDist = nil, 32
+			for _, lt in ipairs(lights:GetChildren()) do
+				if not isLightOn(lt) then
+					local sw = lt:FindFirstChild("Switch")
+					local cd = sw and sw:FindFirstChildWhichIsA("ClickDetector", true)
+					local p = (sw and sw:FindFirstChildWhichIsA("BasePart", true)) or lt:FindFirstChildWhichIsA("BasePart", true)
+					if cd and cd.MaxActivationDistance > 0 and p then
+						local d = (p.Position - lPart.Position).Magnitude
+						if d < bestDist then bestDist, bestCd = d, cd end
+					end
+				end
+			end
+			if bestCd and fireclickdetector then lastLarryTick = os.clock(); pcall(fireclickdetector, bestCd) end
+		end
+	end
+end
+local autoN2Power, autoN2PestRadio, autoN2Pressure = false, false, false
+local lastN2Power, lastN2Radio, lastN2Press = 0, 0, 0
+
+local function isTowerFixed(tower)
+	if not tower then return true end
+	for _, d in ipairs(tower:GetDescendants()) do
+		if (d:IsA("ParticleEmitter") or d:IsA("PointLight") or d:IsA("Sparkles") or d:IsA("Highlight")) and d.Enabled == true then
+			return false
+		end
+	end
+	return true
+end
+
+local function runNight2Logic()
+	if PID ~= 16667550979 then return end
+
+	if autoRepelLarryOn and os.clock() - lastLarryTick >= 1.4 then
+		local mVal = ReplicatedStorage:FindFirstChild("MutantVal")
+		local larry = (mVal and mVal.Value and mVal.Value.Parent) and mVal.Value or workspace:FindFirstChild("Mutant")
+		local lPart = larry and (larry:FindFirstChild("HumanoidRootPart") or larry:FindFirstChildWhichIsA("BasePart", true))
+		local fl = workspace:FindFirstChild("Floodlights")
+		if lPart and fl then
+			local bestCd, bestDist = nil, 35
+			for _, lt in ipairs(fl:GetChildren()) do
+				local sw = lt:FindFirstChild("Switch")
+				local cd = sw and sw:FindFirstChildWhichIsA("ClickDetector", true)
+				local p = (sw and sw:FindFirstChildWhichIsA("BasePart", true)) or lt:FindFirstChildWhichIsA("BasePart", true)
+				if cd and cd.MaxActivationDistance > 0 and p then
+					local d = (p.Position - lPart.Position).Magnitude
+					if d < bestDist then bestDist, bestCd = d, cd end
+				end
+			end
+			if bestCd and fireclickdetector then lastLarryTick = os.clock(); pcall(fireclickdetector, bestCd) end
+		end
+	end
+
+	if autoN2PestRadio then
+		local tower = workspace:FindFirstChild("RadioTower")
+		if tower and not isTowerFixed(tower) then
+			safeRepairObject(tower)
+		else
+			local pestAtWires = false
+			local grids = workspace:FindFirstChild("Grids")
+			if grids then
+				for _, g in ipairs(grids:GetChildren()) do
+					local prog = g:FindFirstChild("Progress")
+					local rat = g:FindFirstChild("Rat")
+					local rp = rat and rat:FindFirstChildWhichIsA("BasePart", true)
+					if (prog and prog.Value > 0) or (rp and rp.Transparency < 1) then pestAtWires = true break end
+				end
+			end
+			if pestAtWires and os.clock() - lastN2Radio >= 1.5 then
+				lastN2Radio = os.clock()
+				interactWith(workspace:FindFirstChild("Radio"))
+			end
+		end
+	end
+
+	if autoN2Power and os.clock() - lastN2Power >= 0.7 then
+		local char = LP.Character
+		local hum = char and char:FindFirstChildOfClass("Humanoid")
+		local bp = LP:FindFirstChild("Backpack")
+		if char and hum and bp then
+			local cell = nil
+			for _, cont in ipairs({ char, bp }) do
+				for _, t in ipairs(cont:GetChildren()) do
+					if t:IsA("Tool") and (string.find(t.Name, "Power", 1, true) or string.find(t.Name, "Cell", 1, true)) and not string.find(t.Name, "Empty", 1, true) then
+						cell = t break
+					end
+				end
+				if cell then break end
+			end
+			if not cell then
+				for _, obj in ipairs(workspace:GetChildren()) do
+					if obj.Name == "PowerCell" and interactWith(obj) then lastN2Power = os.clock() return end
+				end
+			else
+				if cell.Parent ~= char then pcall(function() hum:EquipTool(cell) end) end
+				if interactWith(workspace:FindFirstChild("Generator")) then lastN2Power = os.clock() end
+			end
+		end
+	end
+
+	if autoN2Pressure and os.clock() - lastN2Press >= 0.8 then
+		local pp = workspace:FindFirstChild("PressurePanels")
+		if pp then
+			for _, pnl in ipairs(pp:GetChildren()) do
+				local fl = pnl:FindFirstChild("Failing")
+				if fl and fl.Value == true then
+					for _, h in ipairs(pnl:GetChildren()) do
+						if string.find(h.Name, "Handle", 1, true) and interactWith(h) then lastN2Press = os.clock() return end
+					end
+				end
+			end
+		end
+	end
+end
+
+local autoDodgeN3, autoHideN3, autoShootN3 = false, false, false
+local lastDashN3, lastHideN3, lastShotN3 = 0, 0, 0
+
+local function instantSideStep(root, hPart)
+	if os.clock() - lastDashN3 < 1.1 then return end
+	lastDashN3 = os.clock()
+	local flyDir = Vector3.new(root.Position.X - hPart.Position.X, 0, root.Position.Z - hPart.Position.Z).Unit
+	local rightVec = flyDir:Cross(Vector3.yAxis).Unit
+	local prefSide = ((root.Position - hPart.Position):Dot(rightVec) >= 0) and rightVec or -rightVec
+	local params = RaycastParams.new()
+	params.FilterDescendantsInstances = { LP.Character }
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	local hit = workspace:Raycast(root.Position, prefSide * 6, params)
+	local finalSide = hit and (-prefSide) or prefSide
+	if not workspace:Raycast(root.Position, finalSide * 6, params) then
+		root.CFrame = root.CFrame + (finalSide * 5.5)
+	end
+end
+
+if PID == 140260816701736 then
+	local rem = ReplicatedStorage:FindFirstChild("Remotes")
+	local hAtk = rem and rem:FindFirstChild("HeadAttack")
+	if hAtk and hAtk:IsA("RemoteEvent") then
+		bind(hAtk.OnClientEvent, function()
+			if not autoDodgeN3 then return end
+			local root = LP.Character and LP.Character:FindFirstChild("HumanoidRootPart")
+			local whVal = ReplicatedStorage:FindFirstChild("WorkerHeadVal")
+			local hObj = (whVal and whVal.Value and whVal.Value.Parent) and whVal.Value or workspace:FindFirstChild("Head")
+			local hPart = hObj and (hObj:FindFirstChild("HumanoidRootPart") or hObj:FindFirstChildWhichIsA("BasePart", true))
+			if root and hPart and (hPart.Position - root.Position).Magnitude < 22 then instantSideStep(root, hPart) end
+		end)
+	end
+end
+local function runNight3Logic()
+	if PID ~= 140260816701736 then return end
+	local char = LP.Character
+	local root = char and char:FindFirstChild("HumanoidRootPart")
+	local hum = char and char:FindFirstChildOfClass("Humanoid")
+	local bp = LP:FindFirstChild("Backpack")
+	if not root then return end
+
+	local whVal = ReplicatedStorage:FindFirstChild("WorkerHeadVal")
+	local hObj = (whVal and whVal.Value and whVal.Value.Parent) and whVal.Value or workspace:FindFirstChild("Head")
+	local hPart = hObj and (hObj:FindFirstChild("HumanoidRootPart") or hObj:FindFirstChildWhichIsA("BasePart", true))
+
+	if autoDodgeN3 and hPart and hPart.Transparency < 1 and (hPart.Position - root.Position).Magnitude < 20 then
+		local vel = hPart.AssemblyLinearVelocity
+		if Vector3.new(vel.X, 0, vel.Z).Magnitude > 6 then instantSideStep(root, hPart) end
+	end
+
+	if autoShootN3 and hum and bp and hPart and hPart.Transparency < 1 and (hPart.Position - root.Position).Magnitude < 22 and os.clock() - lastShotN3 >= 3.5 then
+		local sg = char:FindFirstChild("Shotgun") or bp:FindFirstChild("Shotgun")
+		local ammo = sg and sg:FindFirstChild("Ammo")
+		if sg and ammo and ammo.Value > 0 then
+			lastShotN3 = os.clock()
+			if sg.Parent ~= char then pcall(function() hum:EquipTool(sg) end) end
+			root.CFrame = CFrame.lookAt(root.Position, Vector3.new(hPart.Position.X, root.Position.Y, hPart.Position.Z))
+			pcall(function() sg:Activate() end)
+		end
+	end
+
+	if autoHideN3 and os.clock() - lastHideN3 >= 1.2 then
+		local cabins = workspace:FindFirstChild("Cabins")
+		local danger = false
+		if cabins then
+			for _, cab in ipairs(cabins:GetChildren()) do
+				local fl = cab:FindFirstChild("Floor") or cab:FindFirstChildWhichIsA("BasePart", true)
+				local un = cab:FindFirstChild("Unsafe")
+				if fl and (fl.Position - root.Position).Magnitude < 25 and un and un.Value == true then danger = true break end
+			end
+		end
+		if danger and cabins then
+			for _, cab in ipairs(cabins:GetChildren()) do
+				for _, ch in ipairs(cab:GetChildren()) do
+					if ch.Name == "Bed" then
+						local p = ch:FindFirstChildWhichIsA("BasePart", true)
+						if p and (p.Position - root.Position).Magnitude < 22 and interactWith(ch) then lastHideN3 = os.clock() return end
+					end
+				end
+			end
+		end
+	end
+end
+
+local autoPaybackRoom, autoPaybackBed = false, false
+local ignorePbClick = { Lamp = true, Radio = true, Bed = true, MomDoor = true, BedroomDoor = true, FrontDoor = true, LockedDoor = true, StorageDoor = true }
+
+local function runPaybackLogic()
+	if PID ~= 14908286297 then return end
+	if autoPaybackRoom then
+		local lamp = workspace:FindFirstChild("Lamp")
+		local heat = lamp and lamp:FindFirstChild("Heat")
+		if heat and heat.Value >= 8.5 then interactWith(lamp) end
+		for _, cd in ipairs(workspace:GetDescendants()) do
+			if cd:IsA("ClickDetector") and cd.MaxActivationDistance > 0 then
+				local pm = cd:FindFirstAncestorOfClass("Model")
+				local nm = pm and pm.Name or cd.Parent.Name
+				if not ignorePbClick[nm] and not string.find(nm, "Teddy", 1, true) then
+					for _, s in ipairs((pm or cd.Parent):GetDescendants()) do
+						if s:IsA("Sound") and s.IsPlaying and fireclickdetector then pcall(fireclickdetector, cd) break end
+					end
+				end
+			end
+		end
+		interactWith(workspace:FindFirstChild("Closet"))
+	end
+
+	if autoPaybackBed then
+		local bed = workspace:FindFirstChild("Bed")
+		local pest = workspace:FindFirstChild("Pest")
+		if not bed then return end
+		local hid = bed:FindFirstChild("Hidden")
+		local isHid = hid and hid.Value == true
+		local bp = bed:FindFirstChildWhichIsA("BasePart", true)
+		local pp = pest and pest:FindFirstChildWhichIsA("BasePart", true)
+		local atk = (bp and pp and (pp.Position - bp.Position).Magnitude < 28 and pp.Transparency < 1)
+		if atk and not isHid then
+			interactWith(bed:FindFirstChild("Detectors") or bed)
+		elseif isHid then
+			local pg = LP:FindFirstChild("PlayerGui")
+			local tKey = nil
+			if pg then
+				for _, g in ipairs(pg:GetDescendants()) do
+					if (g:IsA("TextLabel") or g:IsA("TextButton")) and g.Visible and g.AbsoluteSize.X > 10 then
+						local tx = string.upper(g.Text or "")
+						if #tx == 1 and string.match(tx, "%a") then tKey = Enum.KeyCode[tx] break
+						elseif g:IsA("TextButton") and (string.find(tx, "HOLD", 1, true) or string.find(tx, "BREATH", 1, true)) then
+							local pos = g.AbsolutePosition + g.AbsoluteSize / 2
+							pcall(function() VirtualInputManager:SendMouseButtonEvent(pos.X, pos.Y, 0, true, game, 0) end)
+						end
+					end
+				end
+			end
+			if tKey ~= heldKey then
+				releaseHeldKey()
+				if tKey then heldKey = tKey; pcall(function() VirtualInputManager:SendKeyEvent(true, heldKey, false, game) end) end
+			end
+			if not atk then releaseHeldKey(); interactWith(bed:FindFirstChild("Detectors") or bed) end
+		else
+			releaseHeldKey()
+		end
+	end
+end
+
+local autoBunkerVent, lastUsedBed = false, nil
+local espAnomaly, espObjects, fbOn = false, false, false
+
+addToggle("ESP Аномалий и угроз", function(s) espAnomaly = s; if not s then clearEsp("anomaly") end end)
+addToggle("ESP Предметов, щитков и укрытий", function(s) espObjects = s; if not s then clearEsp("objects") end end)
+addToggle("Яркий свет (Fullbright)", function(s) fbOn = s; if not s then Lighting.GlobalShadows = true end end)
+
+if PID == 14896802601 or PID == 16667550979 or PID == 140260816701736 or PID == 124095328182831 or PID == 100255403764514 then
+	addToggle("Бесконечная стамина и фонарик", function(s) infStaminaLight = s end)
+end
+
+if PID == 14896802601 then
+	addToggle("Авто-отгон Ларри светом в комнате", function(s) autoRepelLarryOn = s end)
+	addToggle("Авто-починка щитка (ключ + искры)", function(s) autoFixFuseN1 = s end)
+	addAction("ТП к Щитку / Генератору", function() tpToModel(workspace:FindFirstChild("FuseBox") or workspace:FindFirstChild("Generator")) end)
+	addAction("ТП в Шкаф (Укрытие)", function() local c = workspace:FindFirstChild("Closets"); tpToModel(c and c:FindFirstChildWhichIsA("Model")) end)
+elseif PID == 16667550979 then
+	addToggle("Авто-отгон Ларри кнопкой у окна", function(s) autoRepelLarryOn = s end)
+	addToggle("Авто-радио от Песта + ремонт вышки", function(s) autoN2PestRadio = s end)
+	addToggle("Авто-запитка энергии (PowerCell)", function(s) autoN2Power = s end)
+	addToggle("Авто-сброс панелей давления", function(s) autoN2Pressure = s end)
+	addAction("ТП к Генератору / Радиовышке", function() tpToModel(workspace:FindFirstChild("Generator") or workspace:FindFirstChild("RadioTower")) end)
+elseif PID == 140260816701736 then
+	addToggle("Авто-уворот от прыжка Головы", function(s) autoDodgeN3 = s end)
+	addToggle("Авто-прятки под кровать при прорыве", function(s) autoHideN3 = s end)
+	addToggle("Экономный авто-выстрел в Голову", function(s) autoShootN3 = s end)
+	addAction("ТП в безопасную кабину", function()
+		local c = workspace:FindFirstChild("Cabins")
+		if c then for _, cab in ipairs(c:GetChildren()) do local u = cab:FindFirstChild("Unsafe"); if not u or u.Value == false then tpToModel(cab:FindFirstChild("Floor") or cab) return end end end
+	end)
+elseif PID == 14908286297 then
+	addToggle("Авто-лампа, будильник и шкаф", function(s) autoPaybackRoom = s end)
+	addToggle("Авто-кровать и мини-игра (QTE)", function(s) autoPaybackBed = s; if not s then releaseHeldKey() end end)
+elseif PID == 124095328182831 then
+	addAction("ТП к Батарейкам / Вазе конфет", function() tpToModel(workspace:FindFirstChild("BatteryCrate") or workspace:FindFirstChild("CandyBowl")) end)
+	addAction("ТП в Шкаф / Кровать", function() tpToModel(workspace:FindFirstChild("Closet") or workspace:FindFirstChild("Bed")) end)
+elseif PID == 100255403764514 then
+	addToggle("Авто-прочистка вентиляции", function(s) autoBunkerVent = s end)
+	addAction("ТП к Генератору / Вентиляции", function() tpToModel(workspace:FindFirstChild("Generator") or workspace:FindFirstChild("Ventilation")) end)
+	addAction("ТП к финальному Радио (6 AM)", function() tpToModel(workspace:FindFirstChild("Radio")) end)
+end
+
+local ignoreNpc = { Worker = true, Worker1 = true, Worker2 = true, Skeleton = true, Mom = true, StarterCharacter = true, Kid = true }
+local scanT = 0
+
+bind(RunService.Heartbeat, function(dt)
+	if fbOn then Lighting.Brightness, Lighting.ClockTime, Lighting.FogEnd, Lighting.GlobalShadows = 2.5, 14, 100000, false end
+	maintainStaminaAndLight()
+	runNight1Logic()
+	runNight2Logic()
+	runNight3Logic()
+	runPaybackLogic()
+
+	if PID == 100255403764514 and autoBunkerVent then
+		local vent = workspace:FindFirstChild("Ventilation")
+		local deb = vent and vent:FindFirstChild("Debris")
+		if deb and #deb:GetChildren() > 0 then interactWith(vent) end
+	end
+
+	local memObj = ReplicatedStorage:FindFirstChild("MemoryObjective")
+	if memObj and memObj.Value ~= "" then objLbl.Text = "Цель: " .. tostring(memObj.Value)
+	elseif PID == 14908286297 then
+		local sc = workspace:FindFirstChild("StarterCharacter")
+		local san = sc and sc:FindFirstChild("Sanity")
+		local lmp = workspace:FindFirstChild("Lamp")
+		local ht = lmp and lmp:FindFirstChild("Heat")
+		objLbl.Text = string.format("Рассудок: %d%% | Нагрев лампы: %.1f/10", math.floor((san and san.Value or 100)), (ht and ht.Value or 0))
+	elseif PID == 124095328182831 then
+		local dm = workspace:FindFirstChild("DoorMonster")
+		local pr = dm and dm:FindFirstChild("Progress")
+		objLbl.Text = (pr and pr.Value > 0) and "ДВЕРЬ: ПЕСТ ЗА ДВЕРЬЮ (НЕ ОТКРЫВАТЬ)" or "Дверь: чисто / ребёнок"
+	end
+
+	local root = LP.Character and LP.Character:FindFirstChild("HumanoidRootPart")
+	if root then
+		for _, it in ipairs(espItems) do
+			if it.txt and it.part and it.part.Parent then
+				it.txt.Text = string.format("%s [%dm]", it.base, math.floor((it.part.Position - root.Position).Magnitude))
+			end
+		end
+	end
+
+	scanT += dt; if scanT < 1.1 then return end; scanT = 0
+
+	if espAnomaly then
+		for _, vName in ipairs({ "MutantVal", "StalkerVal", "WorkerHeadVal" }) do
+			local ov = ReplicatedStorage:FindFirstChild(vName)
+if ov and ov.Value then markTarget(ov.Value, "anomaly", string.upper(ov.Value.Name), Color3.fromRGB(255, 50, 50)) end
+end
+for _, mName in ipairs({ "Mutant", "Pest", "Trench1", "Trench2", "Head", "DoorMonster", "BunkerRat" }) do
+local m = workspace:FindFirstChild(mName)
+if m then markTarget(m, "anomaly", string.upper(mName), Color3.fromRGB(255, 55, 55)) end
+end
+for _, obj in ipairs(workspace:GetChildren()) do
+if obj:IsA("Model") and not Players:GetPlayerFromCharacter(obj) and not ignoreNpc[obj.Name] and not string.find(obj.Name, "ViewModel", 1, true) then
+if obj:FindFirstChildOfClass("Humanoid") then markTarget(obj, "anomaly", string.upper(obj.Name), Color3.fromRGB(255, 65, 65)) end
+end
+end
+end
+if espObjects then
+for _, nm in ipairs({ "Generator", "FuseBox", "PowerCell", "WrenchGiver", "BloxyColaGiver", "RadioTower", "Radio", "BatteryCrate", "CandyBowl", "Ventilation" }) do
+for _, ch in ipairs(workspace:GetChildren()) do if ch.Name == nm then markTarget(ch, "objects", string.upper(nm), Color3.fromRGB(75, 240, 145)) end end
+end
+local fc = workspace:FindFirstChild("FakeCandyBag")
+if fc then markTarget(fc, "objects", "ЛОВУШКА (FAKE CANDY)", Color3.fromRGB(255, 60, 60)) end
+for _, fName in ipairs({ "JerryCans", "JerryCans2" }) do
+local jc = workspace:FindFirstChild(fName)
+if jc then for _, c in ipairs(jc:GetChildren()) do markTarget(c, "objects", "КАНИСТРА", Color3.fromRGB(255, 195, 55)) end end
+end
+local ap = workspace:FindFirstChild("AmmoPiles")
+if ap then for _, p in ipairs(ap:GetChildren()) do if p:FindFirstChild("Shells") then markTarget(p, "objects", "ПАТРОНЫ", Color3.fromRGB(255, 165, 65)) end end end
+local cabs = workspace:FindFirstChild("Cabins")
+if cabs then
+for _, cab in ipairs(cabs:GetChildren()) do
+local u = cab:FindFirstChild("Unsafe")
+local bad = (u and u.Value == true) or cab:FindFirstChild("BrokenFusebox")
+markTarget(cab, "objects", bad and "КАБИНА (ОПАСНО)" or "КАБИНА (БЕЗОПАСНО)", bad and Color3.fromRGB(255, 65, 65) or Color3.fromRGB(70, 255, 130))
+end
+end
+end
+end)
