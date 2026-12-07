@@ -33,7 +33,7 @@ local guiParent = (type(gethui) == "function" and gethui()) or CoreGui
 if not pcall(function() return guiParent.Name end) then guiParent = LP:WaitForChild("PlayerGui") end
 if guiParent:FindFirstChild("CoolHub_Loader") then guiParent.CoolHub_Loader:Destroy() end
 
-local allBtnStrokes = {}
+local allBtnStrokes, innerFrameGrads = {}, {}
 local function mk(cls, props, parent, rad, strokeCol, strokeThick, isBtnStroke)
 	local o = Instance.new(cls)
 	for k, v in pairs(props or {}) do o[k] = v end
@@ -48,6 +48,19 @@ local function mk(cls, props, parent, rad, strokeCol, strokeThick, isBtnStroke)
 	return o
 end
 
+local function addInnerGlow(frame, col)
+	local g = Instance.new("UIGradient")
+	g.Rotation = 45
+	g.Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, col),
+		ColorSequenceKeypoint.new(0.55, Color3.fromRGB(16,16,16)),
+		ColorSequenceKeypoint.new(1, Color3.fromRGB(14,14,14))
+	})
+	g.Parent = frame
+	table.insert(innerFrameGrads, g)
+	return g
+end
+
 local function tw(obj, t, props, style)
 	local a = TweenService:Create(obj, TweenInfo.new(t, style or Enum.EasingStyle.Quint, Enum.EasingDirection.Out), props)
 	a:Play()
@@ -58,10 +71,10 @@ local SG = mk("ScreenGui", { Name = "CoolHub_Loader", ResetOnSpawn = false, Igno
 bind(SG.Destroying, function() clearConns(charConns); clearConns(conns) end)
 
 local Themes = {
-	default = { label = "🖤 Стандарт", title = "COOLHUB // ULTIMATE LAUNCHER", accent = Color3.fromRGB(245,245,245), accentText = Color3.fromRGB(10,10,10), stroke1 = Color3.fromRGB(255,255,255), stroke2 = Color3.fromRGB(255,255,255), btnNeon = Color3.fromRGB(235,235,235), particle = Color3.fromRGB(230,230,230), dir = -1 },
-	christmas = { label = "🎄 Зима", title = "🎄 COOLHUB // WINTER EDITION", accent = Color3.fromRGB(245,245,245), accentText = Color3.fromRGB(10,10,10), stroke1 = Color3.fromRGB(255,45,65), stroke2 = Color3.fromRGB(45,235,105), btnNeon = Color3.fromRGB(55,235,115), particle = Color3.fromRGB(240,248,255), dir = 1 },
-	halloween = { label = "🎃 Хэллоуин", title = "🎃 COOLHUB // SPOOKY EDITION", accent = Color3.fromRGB(255,140,35), accentText = Color3.fromRGB(12,10,8), stroke1 = Color3.fromRGB(165,55,255), stroke2 = Color3.fromRGB(255,125,25), btnNeon = Color3.fromRGB(255,130,30), particle = Color3.fromRGB(255,145,40), dir = -1 },
-	valentine = { label = "💖 Валентин", title = "💖 COOLHUB // LOVE EDITION", accent = Color3.fromRGB(255,115,175), accentText = Color3.fromRGB(15,8,12), stroke1 = Color3.fromRGB(255,95,165), stroke2 = Color3.fromRGB(255,215,235), btnNeon = Color3.fromRGB(255,115,175), particle = Color3.fromRGB(255,165,205), dir = -1 }
+	default = { label = "🖤 Стандарт", title = "COOLHUB // ULTIMATE LAUNCHER", inner = Color3.fromRGB(48,48,52), accent = Color3.fromRGB(245,245,245), accentText = Color3.fromRGB(10,10,10), stroke1 = Color3.fromRGB(255,255,255), stroke2 = Color3.fromRGB(255,255,255), btnNeon = Color3.fromRGB(235,235,235), particle = Color3.fromRGB(230,230,230), dir = -1 },
+	christmas = { label = "🎄 Зима", title = "🎄 COOLHUB // WINTER EDITION", inner = Color3.fromRGB(24,62,92), accent = Color3.fromRGB(125,220,255), accentText = Color3.fromRGB(10,16,24), stroke1 = Color3.fromRGB(255,45,65), stroke2 = Color3.fromRGB(45,235,105), btnNeon = Color3.fromRGB(115,215,255), particle = Color3.fromRGB(240,248,255), dir = 1 },
+	halloween = { label = "🎃 Хэллоуин", title = "🎃 COOLHUB // SPOOKY EDITION", inner = Color3.fromRGB(82,38,14), accent = Color3.fromRGB(255,140,35), accentText = Color3.fromRGB(12,10,8), stroke1 = Color3.fromRGB(165,55,255), stroke2 = Color3.fromRGB(255,125,25), btnNeon = Color3.fromRGB(255,135,35), particle = Color3.fromRGB(255,145,40), dir = -1 },
+	valentine = { label = "💖 Валентин", title = "💖 COOLHUB // LOVE EDITION", inner = Color3.fromRGB(85,26,56), accent = Color3.fromRGB(255,115,175), accentText = Color3.fromRGB(15,8,12), stroke1 = Color3.fromRGB(255,95,165), stroke2 = Color3.fromRGB(255,215,235), btnNeon = Color3.fromRGB(255,115,175), particle = Color3.fromRGB(255,165,205), dir = -1 }
 }
 
 local function detectSeasonTheme()
@@ -159,44 +172,6 @@ mk("UIPadding", { PaddingTop = UDim.new(0,8) }, Sidebar)
 
 local Content = mk("Frame", { Size = UDim2.new(1,-162,1,-58), Position = UDim2.new(0,152,0,52), BackgroundTransparency = 1 }, M)
 local pages, navBtns, primaryButtons, currentTab = {}, {}, {}, 1
-local ModalBg = mk("Frame", { Size = UDim2.new(1,0,1,0), BackgroundColor3 = Color3.new(0,0,0), BackgroundTransparency = 0.45, Visible = false, ZIndex = 20 }, M)
-local Modal = mk("Frame", { Size = UDim2.new(0,315,0,148), Position = UDim2.new(0.5,0,0.5,0), AnchorPoint = Vector2.new(0.5,0.5), BackgroundColor3 = Color3.fromRGB(16,16,16), ZIndex = 21 }, ModalBg, 12, Color3.fromRGB(255,255,255), 1.6)
-local mTitle = mk("TextLabel", { Size = UDim2.new(1,-24,0,30), Position = UDim2.new(0,12,0,10), BackgroundTransparency = 1, Text = "Запуск скрипта", TextColor3 = Color3.new(1,1,1), Font = Enum.Font.GothamBlack, TextSize = 14, ZIndex = 22 }, Modal)
-local mDesc = mk("TextLabel", { Size = UDim2.new(1,-24,0,46), Position = UDim2.new(0,12,0,42), BackgroundTransparency = 1, Text = "", TextColor3 = Color3.fromRGB(190,190,190), Font = Enum.Font.Gotham, TextSize = 11, TextWrapped = true, ZIndex = 22 }, Modal)
-local btnYes = mk("TextButton", { Size = UDim2.new(0.45,0,0,34), Position = UDim2.new(0.04,0,1,-44), Text = "Запустить", Font = Enum.Font.GothamBold, TextSize = 12, BackgroundColor3 = activeTheme.accent, TextColor3 = activeTheme.accentText, ZIndex = 22 }, Modal, 8, activeTheme.btnNeon, 1.3, true)
-local btnNo = mk("TextButton", { Size = UDim2.new(0.45,0,0,34), Position = UDim2.new(0.51,0,1,-44), Text = "Отмена", Font = Enum.Font.GothamBold, TextSize = 12, BackgroundColor3 = Color3.fromRGB(30,30,30), TextColor3 = Color3.new(1,1,1), ZIndex = 22 }, Modal, 8, activeTheme.btnNeon, 1.2, true)
-table.insert(primaryButtons, btnYes)
-
-local pendingScript, isLoading, sessionRan = nil, false, {}
-local function closeModal() ModalBg.Visible, pendingScript = false, nil end
-local function askConfirm(item)
-	pendingScript, mTitle.Text, mDesc.Text = item, "Запуск: " .. item.name, "Вы действительно хотите запустить этот скрипт?"
-	btnYes.BackgroundColor3, btnYes.TextColor3, btnYes.Text, ModalBg.Visible = activeTheme.accent, activeTheme.accentText, "Запустить", true
-end
-bind(btnNo.MouseButton1Click, closeModal)
-
-bind(btnYes.MouseButton1Click, function()
-	if not pendingScript or isLoading then return end
-	local item = pendingScript
-	isLoading, btnYes.Text = true, "ЗАГРУЗКА..."
-	task.spawn(function()
-		local ok, err = pcall(function()
-			local fn, cErr = loadstring(game:HttpGet(BASE .. item.file))
-			if not fn then error(cErr) end
-			fn()
-		end)
-		if ok then
-			Stats.runsTotal += 1; sessionRan[item.id] = true
-			if item.id == "sfoth" then Stats.runsSfoth += 1 elseif item.id == "aftermath" then Stats.runsAftermath += 1 end
-			if sessionRan.sfoth and sessionRan.aftermath then Stats.dualScript = true end
-			saveStats()
-			isLoading = false; closeModal(); collapseToMini()
-		else
-			btnYes.Text = "ОШИБКА (СМ. F9)"; warn("[CoolHub] " .. tostring(err))
-			task.wait(1.4); isLoading = false; closeModal()
-		end
-	end)
-end)
 local function switchTab(idx)
 	currentTab = idx
 	for i, pg in ipairs(pages) do pg.Visible = (i == idx) end
@@ -221,6 +196,15 @@ local function applyTheme(key)
 	T.Text = activeTheme.title
 	CloseBtn.BackgroundColor3, CloseBtn.TextColor3 = activeTheme.accent, activeTheme.accentText
 	StrokeGrad.Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, activeTheme.stroke1), ColorSequenceKeypoint.new(0.5, activeTheme.stroke2), ColorSequenceKeypoint.new(1, activeTheme.stroke1) })
+	for _, g in ipairs(innerFrameGrads) do
+		if g and g.Parent then
+			g.Color = ColorSequence.new({
+				ColorSequenceKeypoint.new(0, activeTheme.inner),
+				ColorSequenceKeypoint.new(0.55, Color3.fromRGB(16,16,16)),
+				ColorSequenceKeypoint.new(1, Color3.fromRGB(14,14,14))
+			})
+		end
+	end
 	for _, st in ipairs(allBtnStrokes) do if st and st.Parent then st.Color = activeTheme.btnNeon end end
 	for _, pt in ipairs(dots) do pt.obj.BackgroundColor3 = activeTheme.particle end
 	for _, pg in ipairs(pages) do pg.ScrollBarImageColor3 = activeTheme.accent end
@@ -265,24 +249,93 @@ table.sort(scripts, function(a, b)
 	if ha ~= hb then return ha end
 	return false
 end)
+local ModalBg = mk("Frame", { Size = UDim2.new(1,0,1,0), BackgroundColor3 = Color3.new(0,0,0), BackgroundTransparency = 0.45, Visible = false, ZIndex = 20 }, M)
+local Modal = mk("Frame", { Size = UDim2.new(0,315,0,148), Position = UDim2.new(0.5,0,0.5,0), AnchorPoint = Vector2.new(0.5,0.5), BackgroundColor3 = Color3.fromRGB(16,16,16), ZIndex = 21 }, ModalBg, 12, Color3.fromRGB(255,255,255), 1.6)
+local mTitle = mk("TextLabel", { Size = UDim2.new(1,-24,0,30), Position = UDim2.new(0,12,0,10), BackgroundTransparency = 1, Text = "Запуск скрипта", TextColor3 = Color3.new(1,1,1), Font = Enum.Font.GothamBlack, TextSize = 14, ZIndex = 22 }, Modal)
+local mDesc = mk("TextLabel", { Size = UDim2.new(1,-24,0,46), Position = UDim2.new(0,12,0,42), BackgroundTransparency = 1, Text = "", TextColor3 = Color3.fromRGB(190,190,190), Font = Enum.Font.Gotham, TextSize = 11, TextWrapped = true, ZIndex = 22 }, Modal)
+local btnYes = mk("TextButton", { Size = UDim2.new(0.45,0,0,34), Position = UDim2.new(0.04,0,1,-44), Text = "Запустить", Font = Enum.Font.GothamBold, TextSize = 12, BackgroundColor3 = activeTheme.accent, TextColor3 = activeTheme.accentText, ZIndex = 22 }, Modal, 8, activeTheme.btnNeon, 1.3, true)
+local btnNo = mk("TextButton", { Size = UDim2.new(0.45,0,0,34), Position = UDim2.new(0.51,0,1,-44), Text = "Отмена", Font = Enum.Font.GothamBold, TextSize = 12, BackgroundColor3 = Color3.fromRGB(30,30,30), TextColor3 = Color3.new(1,1,1), ZIndex = 22 }, Modal, 8, activeTheme.btnNeon, 1.2, true)
+table.insert(primaryButtons, btnYes)
+
+local pendingScript, isLoading, sessionRan = nil, false, {}
+local function closeModal() ModalBg.Visible, pendingScript = false, nil end
+local function askConfirm(item)
+	pendingScript, mTitle.Text, mDesc.Text = item, "Запуск: " .. item.name, "Вы действительно хотите запустить этот скрипт?"
+	btnYes.BackgroundColor3, btnYes.TextColor3, btnYes.Text, ModalBg.Visible = activeTheme.accent, activeTheme.accentText, "Запустить", true
+end
+bind(btnNo.MouseButton1Click, closeModal)
+
+local function getGithubFile(fileName)
+	local stamp = tostring(math.floor(os.time() / 120))
+	local repo = "ilianazarov2011-ui/CoolHub@main/" .. fileName
+	local urls = {
+		"https://jsdelivr.net" .. repo .. "?t=" .. stamp,
+		"https://jsdelivr.net" .. repo .. "?t=" .. stamp,
+		"https://jsdelivr.net" .. repo .. "?t=" .. stamp,
+		"https://jsdelivr.net" .. repo .. "?t=" .. stamp,
+		BASE .. fileName .. "?t=" .. stamp
+	}
+	local rFn = (syn and syn.request) or http_request or request or (http and http.request)
+	local lastErr = "Ошибка сети"
+	for _, u in ipairs(urls) do
+		local ok1, res1 = pcall(function() return game:HttpGet(u) end)
+		if ok1 and type(res1) == "string" and #res1 > 30 and not string.find(res1, "404: Not Found", 1, true) then return res1 end
+		lastErr = tostring(res1)
+		if rFn then
+			local ok2, res2 = pcall(function() return rFn({ Url = u, Method = "GET" }) end)
+			local body = ok2 and res2 and res2.Body
+			if type(body) == "string" and #body > 30 and not string.find(body, "404: Not Found", 1, true) then return body end
+		end
+	end
+	error(lastErr)
+end
+
+bind(btnYes.MouseButton1Click, function()
+	if not pendingScript or isLoading then return end
+	local item = pendingScript
+	isLoading, btnYes.Text = true, "ЗАГРУЗКА..."
+	task.spawn(function()
+		local ok, err = pcall(function()
+			local code = getGithubFile(item.file)
+			local fn, cErr = loadstring(code)
+			if not fn then error(cErr) end
+			fn()
+		end)
+		if ok then
+			Stats.runsTotal += 1; sessionRan[item.id] = true
+			if item.id == "sfoth" then Stats.runsSfoth += 1 elseif item.id == "aftermath" then Stats.runsAftermath += 1 end
+			if sessionRan.sfoth and sessionRan.aftermath then Stats.dualScript = true end
+			saveStats()
+			isLoading = false; closeModal(); collapseToMini()
+		else
+			btnYes.Text = "ОШИБКА (СМ. F9)"; warn("[CoolHub] " .. tostring(err))
+			task.wait(1.4); isLoading = false; closeModal()
+		end
+	end)
+end)
+
 mk("UIGridLayout", { CellSize = UDim2.new(0.485,0,0,78), CellPadding = UDim2.new(0.03,0,0,8) }, pages[1])
 for _, item in ipairs(scripts) do
 	local here = isCurrentGame(item)
-	local card = mk("Frame", { BackgroundColor3 = here and Color3.fromRGB(28,28,32) or Color3.fromRGB(18,18,18) }, pages[1], 10, here and Color3.new(1,1,1) or Color3.fromRGB(50,50,50), here and 2.0 or 1)
-	local icon = mk("ImageLabel", { Size = UDim2.new(0,56,0,56), Position = UDim2.new(0,10,0.5,-28), BackgroundColor3 = Color3.fromRGB(26,26,26), Image = "" }, card, 8, here and Color3.new(1,1,1) or Color3.fromRGB(60,60,60), here and 1.4 or 1)
+	local card = mk("Frame", { BackgroundColor3 = Color3.new(1,1,1) }, pages[1], 10, here and Color3.new(1,1,1) or Color3.fromRGB(55,55,55), here and 2.2 or 1)
+	if here then
+		local hg = Instance.new("UIGradient", card)
+		hg.Rotation = 45
+		hg.Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, Color3.fromRGB(72,72,78)), ColorSequenceKeypoint.new(0.55, Color3.fromRGB(22,22,25)), ColorSequenceKeypoint.new(1, Color3.fromRGB(16,16,18)) })
+	else
+		addInnerGlow(card, activeTheme.inner)
+	end
+	local icon = mk("ImageLabel", { Size = UDim2.new(0,56,0,56), Position = UDim2.new(0,10,0.5,-28), BackgroundColor3 = Color3.fromRGB(26,26,26), Image = "" }, card, 8, here and Color3.new(1,1,1) or Color3.fromRGB(65,65,65), here and 1.5 or 1)
 	task.spawn(function()
 		local pid = item.placeIds and item.placeIds[1]
 		if pid then
 			local ok, info = pcall(function() return MarketplaceService:GetProductInfo(pid) end)
-			if ok and info and info.IconImageAssetId and info.IconImageAssetId > 0 then
-				icon.Image = "rbxassetid://" .. tostring(info.IconImageAssetId)
-			else
-				icon.Image = "rbxthumb://type=GameIcon&id=" .. tostring(pid) .. "&w=150&h=150"
-			end
+			if ok and info and info.IconImageAssetId and info.IconImageAssetId > 0 then icon.Image = "rbxassetid://" .. tostring(info.IconImageAssetId)
+			else icon.Image = "rbxthumb://type=GameIcon&id=" .. tostring(pid) .. "&w=150&h=150" end
 		end
 	end)
 	mk("TextLabel", { Size = UDim2.new(1,-136,0,22), Position = UDim2.new(0,74,0,6), BackgroundTransparency = 1, Text = item.name .. (here and " [ЗДЕСЬ]" or ""), TextColor3 = Color3.new(1,1,1), Font = Enum.Font.GothamBlack, TextSize = 12, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd }, card)
-	mk("TextLabel", { Size = UDim2.new(1,-136,0,42), Position = UDim2.new(0,74,0,28), BackgroundTransparency = 1, Text = item.desc, TextColor3 = here and Color3.fromRGB(215,215,220) or Color3.fromRGB(160,160,160), Font = Enum.Font.Gotham, TextSize = 10, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top }, card)
+	mk("TextLabel", { Size = UDim2.new(1,-136,0,42), Position = UDim2.new(0,74,0,28), BackgroundTransparency = 1, Text = item.desc, TextColor3 = here and Color3.fromRGB(225,225,230) or Color3.fromRGB(165,165,165), Font = Enum.Font.Gotham, TextSize = 10, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top }, card)
 	local b = mk("TextButton", { Size = UDim2.new(0,54,0,30), Position = UDim2.new(1,-62,0.5,-15), Text = "Старт", Font = Enum.Font.GothamBold, TextSize = 11, BackgroundColor3 = activeTheme.accent, TextColor3 = activeTheme.accentText }, card, 7, activeTheme.btnNeon, 1.3, true)
 	table.insert(primaryButtons, b)
 	bind(b.MouseButton1Click, function() askConfirm(item) end)
@@ -305,44 +358,36 @@ end)
 
 local fpsBoostOn = false
 addUtilBtn("⚡ FPS Booster (Без теней и эффектов): ВЫКЛ", function(b)
-	fpsBoostOn = not fpsBoostOn
-	b.Text = "   ⚡ FPS Booster (Без теней и эффектов): " .. (fpsBoostOn and "ВКЛ" or "ВЫКЛ")
+	fpsBoostOn = not fpsBoostOn; b.Text = "   ⚡ FPS Booster (Без теней и эффектов): " .. (fpsBoostOn and "ВКЛ" or "ВЫКЛ")
 	Lighting.GlobalShadows = not fpsBoostOn
 	for _, v in ipairs(Lighting:GetChildren()) do if v:IsA("PostEffect") then v.Enabled = not fpsBoostOn end end
 	for _, d in ipairs(workspace:GetDescendants()) do if d:IsA("ParticleEmitter") or d:IsA("Trail") or d:IsA("Smoke") then d.Enabled = not fpsBoostOn end end
 end)
 
-addUtilBtn("🔓 Разблокировать камеру (Zoom Unlock 400)", function(b)
-	LP.CameraMaxZoomDistance = 400; LP.CameraMinZoomDistance = 0.5; b.Text = "   🔓 Камера разблокирована (Zoom 400)!"
-end)
-
+addUtilBtn("🔓 Разблокировать камеру (Zoom Unlock 400)", function(b) LP.CameraMaxZoomDistance = 400; LP.CameraMinZoomDistance = 0.5; b.Text = "   🔓 Камера разблокирована (Zoom 400)!" end)
 addUtilBtn("🧹 Очистить зависшие окна хаба (Reset UI)", function(b)
 	for _, nm in ipairs({ "CoolHub_SFOTH", "CoolHub_Aftermath", "CoolHub_Residence" }) do if guiParent:FindFirstChild(nm) then guiParent[nm]:Destroy() end end
 	b.Text = "   🧹 Окна скриптов очищены!"
 end)
-
 addUtilBtn("📡 Сигнал CoolHub: " .. (Stats.beacon and "ВКЛ" or "ВЫКЛ"), function(b)
 	Stats.beacon = not Stats.beacon; b.Text = "   📡 Сигнал CoolHub: " .. (Stats.beacon and "ВКЛ" or "ВЫКЛ"); saveStats()
 	if Stats.beacon then local c = LP.Character; local hrp = c and c:FindFirstChild("HumanoidRootPart"); if hrp and not hrp:FindFirstChild("CoolHub_UserTag") then mk("BoolValue", { Name = "CoolHub_UserTag", Value = true }, hrp) end end
 end)
-
 local bReload = addUtilBtn("🔄 Перезагрузить лаунчер (Обновить с GitHub)", function(b)
 	b.Text = "   Обновление..."; saveStats()
 	task.spawn(function()
-		local ok, code = pcall(function() return game:HttpGet(BASE .. "Loader.lua") end)
+		local ok, code = pcall(function() return getGithubFile("Loader.lua") end)
 		local fn = ok and type(code) == "string" and loadstring(code)
 		if fn then SG:Destroy() fn() return end
 		if b.Parent then b.Text = "   Ошибка загрузки!"; task.wait(1.5); if b.Parent then b.Text = "   🔄 Перезагрузить лаунчер (Обновить с GitHub)" end end
 	end)
 end)
-
 addUtilBtn("🔁 Перезайти на сервер (Rejoin)", function() saveStats(); TeleportService:TeleportToPlaceInstance(game.PlaceId, game.JobId, LP) end)
 addUtilBtn("🌐 Сменить сервер (Server Hop)", function()
 	saveStats()
 	local ok, data = pcall(function() return HttpService:JSONDecode(game:HttpGet("https://roblox.com" .. game.PlaceId .. "/servers/Public?sortOrder=Asc&limit=100")) end)
-	if ok and data and data.data then for _, srv in ipairs(data.data) do if srv.id ~= game.JobId and srv.playing < srv.maxPlayers then TeleportService:TeleportToPlaceInstance(game.PlaceId, srv.id, LP) return end end end
-end)
-addUtilBtn("🔍 Умный дамп карты + PlayerGui (В буфер)", function(b)
+if ok and data and data.data then for _, srv in ipairs(data.data) do if srv.id ~= game.JobId and srv.playing < srv.maxPlayers then TeleportService:TeleportToPlaceInstance(game.PlaceId, srv.id, LP) return end end end
+end)addUtilBtn("🔍 Умный дамп карты + PlayerGui (В буфер)", function(b)
 	Stats.dumpsMade += 1; saveStats()
 	local junk = { MeshPart=true, Part=true, WedgePart=true, TrussPart=true, UnionOperation=true, CornerWedgePart=true, Texture=true, Decal=true, Weld=true, WeldConstraint=true, Motor6D=true, Attachment=true, SpecialMesh=true, BlockMesh=true, CylinderMesh=true, Sound=true, PointLight=true, SpotLight=true, SurfaceLight=true, ParticleEmitter=true, Beam=true, Trail=true, Script=true, LocalScript=true, ModuleScript=true, TouchTransmitter=true }
 	local trash = { "tree", "pine", "bush", "grass", "rock", "stone", "leaf", "leaves", "cloud", "fence", "plank", "wall", "roof", "pillar", "terrain", "foliage", "snow", "icicle", "cobweb" }
