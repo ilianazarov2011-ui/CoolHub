@@ -28,14 +28,17 @@ SG.IgnoreGuiInset = false
 
 local M = Instance.new("Frame", SG)
 M.Size = UDim2.new(0, 485, 0, 305)
-M.Position = UDim2.new(0.5, 0, 0.54, 0)
+M.Position = UDim2.new(0.5, 0, 0.5, 0)
 M.AnchorPoint = Vector2.new(0.5, 0.5)
 M.BackgroundColor3 = Color3.fromRGB(11, 11, 11)
 Instance.new("UICorner", M).CornerRadius = UDim.new(0, 12)
 
 local scObj = Instance.new("UIScale", M)
-local cam = workspace.CurrentCamera
-if cam and cam.ViewportSize.Y < 420 then scObj.Scale = math.clamp(cam.ViewportSize.Y / 360, 0.75, 1) end
+local function fitScale()
+	local vp = workspace.CurrentCamera.ViewportSize
+	scObj.Scale = math.clamp(math.min((vp.Y - 60) / 305, (vp.X - 40) / 485), 0.6, 1)
+end
+fitScale()
 
 local S = Instance.new("UIStroke", M) S.Color = Color3.fromRGB(245, 245, 245) S.Thickness = 1.5
 local H = Instance.new("Frame", M) H.Size = UDim2.new(1, 0, 0, 40) H.BackgroundColor3 = Color3.fromRGB(20, 20, 20) H.BorderSizePixel = 0
@@ -51,16 +54,18 @@ bind(H.InputChanged, function(i) if i.UserInputType == Enum.UserInputType.MouseM
 bind(UIS.InputChanged, function(i)
 	if not drag or i ~= dIn then return end
 	local vp, sz = workspace.CurrentCamera.ViewportSize, M.AbsoluteSize
+	local sc = scObj.Scale
+	if sc <= 0.01 then sc = 0.01 end
 	local d = i.Position - dStart
 	local nx = math.clamp(dragAbs.X + d.X, 0, math.max(0, vp.X - sz.X))
 	local ny = math.clamp(dragAbs.Y + d.Y, 0, math.max(0, vp.Y - sz.Y))
-	M.Position = UDim2.fromOffset(nx + sz.X / 2, ny + sz.Y / 2)
+	M.Position = UDim2.fromOffset((nx + sz.X / 2) / sc, (ny + sz.Y / 2) / sc)
 end)
 bind(UIS.InputEnded, function(i)
 	if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then drag = false end
 end)
 
-local T = Instance.new("TextLabel", H) T.Size = UDim2.new(1, -90, 1, 0) T.Position = UDim2.new(0, 14, 0, 0) T.Text = "COOLHUB // DARK SFOTH v3"
+local T = Instance.new("TextLabel", H) T.Size = UDim2.new(1, -90, 1, 0) T.Position = UDim2.new(0, 14, 0, 0) T.Text = "COOLHUB // DARK SFOTH"
 T.TextColor3 = Color3.new(1, 1, 1) T.BackgroundTransparency = 1 T.TextXAlignment = Enum.TextXAlignment.Left T.Font = Enum.Font.GothamBlack T.TextSize = 14
 
 local MB = Instance.new("TextButton", H) MB.Size = UDim2.new(0, 28, 0, 28) MB.Position = UDim2.new(1, -68, 0, 6) MB.Text = "—"
@@ -115,7 +120,6 @@ local function tog(b, s, t) b.Text = t .. (s and ": ON" or ": OFF") b.Background
 local st = { invis = false, slip = false, parry = false, antiDP = false, antiWall = false, antiVoid = false, autoHeal = false, reach = false, reachSize = 18, reachVis = true, autoSwing = false, autoAbility = false, aimLock = false, grabPlr = false, sitHead = false, orbit = false, spin = false, spd = false, noclip = false, fly = false }
 local lastSafeCF = CFrame.new(0, 35, 0)
 
--- === ВКЛАДКА 1: БОЙ И ЗАЩИТА ===
 local bInvis = btn(pgs[1], "Серверная невидимость: OFF", true)
 local bParry = btn(pgs[1], "Авто-Парирование (Parry): OFF", false)
 local bHeal = btn(pgs[1], "Мгновенный хил (HealPad)", false)
@@ -178,7 +182,6 @@ bind(bVoid.MouseButton1Click, function()
 	if st.antiVoid then pcall(function() workspace.FallenPartsDestroyHeight = -500 end) end
 end)
 
--- === ВКЛАДКА 2: ТРОЛЛИНГ ===
 local nb = Instance.new("TextBox", pgs[2])
 nb.Size = UDim2.new(1, 0, 0, 28) nb.PlaceholderText = "Ник игрока (пусто = ближайший)" nb.Text = ""
 nb.BackgroundColor3 = Color3.fromRGB(24, 24, 24) nb.TextColor3 = Color3.new(1, 1, 1) nb.TextSize = 11
@@ -229,7 +232,6 @@ bind(bOrbit.MouseButton1Click, function() st.orbit = not st.orbit tog(bOrbit, st
 bind(bSpin.MouseButton1Click, function() st.spin = not st.spin tog(bSpin, st.spin, "Бешеная юла") end)
 bind(bTp.MouseButton1Click, function() local t = getT() if t and t.Character and LP.Character then LP.Character.HumanoidRootPart.CFrame = t.Character.HumanoidRootPart.CFrame * CFrame.new(0, 0, 3) end end)
 
--- === ВКЛАДКА 3: МЕЧИ И ХИТБОКС ===
 local bReach = btn(pgs[3], "Хитбокс меча (Reach): OFF", true)
 local bReachVis = btn(pgs[3], "Подсветка хитбокса: ON", false)
 
@@ -328,7 +330,6 @@ bind(bDropAll.MouseButton1Click, function()
 	for _, tl in ipairs(c:GetChildren()) do if tl:IsA("Tool") then tl.Parent = workspace end end
 end)
 
--- === АРСЕНАЛ ===
 local rareItems = {
 	{ name = "VoidWanderer", stand = "VOIDWANDERER", icon = "🌌", col = Color3.fromRGB(120, 75, 240), elite = true },
 	{ name = "Eerie Pumpkin", stand = "Earie Pumpkin Stand", icon = "🎃", col = Color3.fromRGB(255, 140, 35), elite = true },
@@ -491,7 +492,6 @@ task.spawn(function()
 	end
 end)
 
--- === ВКЛАДКА 4: МОРФЫ И ДВИЖЕНИЕ ===
 local snd = Instance.new("Sound", workspace) snd.Name = "BM75" snd.SoundId = "rbxassetid://1845554017" snd.Looped = true snd.Volume = 1.2
 local bMe = btn(pgs[4], "Стать BigJoinRU (Стулья + Искры): OFF", true)
 local bBoss = btn(pgs[4], "Стать 75x75x75x2: OFF", false)
@@ -531,7 +531,11 @@ local function clearFx(c, r)
 	floweyMode = false
 	for _, p in ipairs(pellets) do if p and p.seat then p.seat:Destroy() end end
 	pellets = {} if workspace:FindFirstChild("FloweyRing") then workspace.FloweyRing:Destroy() end
-	for _, v in ipairs(c:GetChildren()) do if v:IsA("Accessory") or v:IsA("Shirt") or v:IsA("Pants") or v:IsA("BodyColors") or v.Name == "HL" or v.Name == "KS" or v.Name == "GOJO_HAIR" then v:Destroy() end end
+	for _, v in ipairs(c:GetChildren()) do
+		if v:IsA("Accessory") or v:IsA("Shirt") or v:IsA("Pants") or v:IsA("BodyColors") or v.Name == "HL" or v.Name == "KS" or v.Name == "GOJO_HAIR" then
+			v:Destroy()
+		end
+	end
 	for _, v in ipairs(r:GetChildren()) do if v.Name == "KS" then v:Destroy() end end
 end
 
@@ -549,38 +553,27 @@ local function loadSkin(userId, c)
 	end
 end
 
-local GOJO_NAMES = { "GojoSatoru", "SatoruGojo", "Gojo_Satoru", "Satoru_Gojo", "TheStrongestGojo" }
-local gojoId
-
-task.spawn(function()
-	for _, nm in ipairs(GOJO_NAMES) do
-		local ok, uid = pcall(function() return P:GetUserIdFromNameAsync(nm) end)
-		if ok and uid then gojoId = uid return end
-	end
-end)
-
 local function applyGojoLook(c)
-	if gojoId then loadSkin(gojoId, c) return end
 	for _, v in ipairs(c:GetChildren()) do
 		if v:IsA("BasePart") then
 			if v.Name == "Head" or string.find(v.Name, "Arm") then
-				v.Color = Color3.fromRGB(245, 230, 220)
+				v.Color = Color3.fromRGB(245, 232, 222)
 			elseif v.Name == "Torso" then
-				v.Color = Color3.fromRGB(28, 32, 48)
+				v.Color = Color3.fromRGB(26, 30, 46)
 			else
-				v.Color = Color3.fromRGB(22, 24, 34)
+				v.Color = Color3.fromRGB(20, 22, 32)
 			end
 		end
 	end
 	local head = c:FindFirstChild("Head")
-	if head and not head:FindFirstChild("GOJO_HAIR") then
+	if head and not c:FindFirstChild("GOJO_HAIR") then
 		local hair = Instance.new("Part", c)
 		hair.Name = "GOJO_HAIR"
-		hair.Size = Vector3.new(1.3, 0.55, 1.3)
-		hair.Color = Color3.fromRGB(250, 250, 255)
+		hair.Size = Vector3.new(1.35, 0.5, 1.35)
+		hair.Color = Color3.fromRGB(252, 252, 255)
 		hair.Material = Enum.Material.SmoothPlastic
 		hair.CanCollide = false
-		hair.CFrame = head.CFrame * CFrame.new(0, 0.55, 0)
+		hair.CFrame = head.CFrame * CFrame.new(0, 0.52, 0)
 		local w = Instance.new("WeldConstraint", hair)
 		w.Part0 = hair w.Part1 = head
 	end
@@ -647,7 +640,7 @@ bind(bGojo.MouseButton1Click, function()
 	tog(bBoss, false, "Стать 75x75x75x2")
 	clearFx(c, r)
 	addHubStat("usedGojo", 1)
-	task.spawn(applyGojoLook, c)
+	applyGojoLook(c)
 	local hl = Instance.new("Highlight", c) hl.Name = "HL" hl.FillColor = Color3.fromRGB(90, 170, 255) hl.OutlineColor = Color3.fromRGB(180, 240, 255) hl.FillTransparency = 0.62
 	local pe = Instance.new("ParticleEmitter", r) pe.Name = "KS" pe.Texture = "rbxasset://textures/particles/sparkles_main.dds" pe.Color = ColorSequence.new(Color3.fromRGB(130, 235, 255), Color3.fromRGB(40, 85, 255)) pe.Size = NumberSequence.new(0.5, 0) pe.Rate = 30 pe.Lifetime = NumberRange.new(0.7, 1.1) pe.Speed = NumberRange.new(3, 6) pe.SpreadAngle = Vector2.new(180, 180)
 	local ring = Instance.new("Folder", workspace) ring.Name = "FloweyRing"
@@ -659,7 +652,6 @@ bind(bGojo.MouseButton1Click, function()
 	floweyMode = true
 end)
 
--- === ТРЕКЕРЫ ===
 local killStreak, recentHits, lastHpMap = 0, {}, {}
 local lifeTools, lifeToolCount = {}, 0
 
@@ -835,4 +827,4 @@ bind(CB.MouseButton1Click, function()
 	if workspace:FindFirstChild("FloweyRing") then workspace.FloweyRing:Destroy() end
 	SG:Destroy()
 end)
-print("[CoolHub] Dark SFOTH v3 загружен!")
+print("[CoolHub] Dark SFOTH загружен!")
