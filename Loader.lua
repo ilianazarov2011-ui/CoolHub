@@ -93,6 +93,8 @@ if not pcall(function() return guiParent.Name end) then guiParent = LP:WaitForCh
 if guiParent:FindFirstChild("CoolHub_Loader") then guiParent.CoolHub_Loader:Destroy() end
 
 local allBtnStrokes, innerFrameGrads = {}, {}
+local utilStrokes = {}
+
 local function mk(cls, props, parent, rad, strokeCol, strokeThick, isBtnStroke)
 	local o = Instance.new(cls)
 	for k, v in pairs(props or {}) do o[k] = v end
@@ -133,10 +135,10 @@ bind(SG.Destroying, function() clearConns(charConns); clearConns(conns) end)
 -- Темы
 --=============================================================
 local Themes = {
-	default = { label = "🖤 Стандарт", title = "COOLHUB // ULTIMATE LAUNCHER", inner = Color3.fromRGB(48,48,52), accent = Color3.fromRGB(245,245,245), accentText = Color3.fromRGB(10,10,10), stroke1 = Color3.fromRGB(255,255,255), stroke2 = Color3.fromRGB(255,255,255), btnNeon = Color3.fromRGB(235,235,235), particle = Color3.fromRGB(230,230,230), dir = -1 },
-	christmas = { label = "🎄 Зима", title = "🎄 COOLHUB // WINTER EDITION", inner = Color3.fromRGB(24,62,92), accent = Color3.fromRGB(125,220,255), accentText = Color3.fromRGB(10,16,24), stroke1 = Color3.fromRGB(255,45,65), stroke2 = Color3.fromRGB(45,235,105), btnNeon = Color3.fromRGB(115,215,255), particle = Color3.fromRGB(240,248,255), dir = 1 },
-	halloween = { label = "🎃 Хэллоуин", title = "🎃 COOLHUB // SPOOKY EDITION", inner = Color3.fromRGB(82,38,14), accent = Color3.fromRGB(255,140,35), accentText = Color3.fromRGB(12,10,8), stroke1 = Color3.fromRGB(165,55,255), stroke2 = Color3.fromRGB(255,125,25), btnNeon = Color3.fromRGB(255,135,35), particle = Color3.fromRGB(255,145,40), dir = -1 },
-	valentine = { label = "💖 Валентин", title = "💖 COOLHUB // LOVE EDITION", inner = Color3.fromRGB(85,26,56), accent = Color3.fromRGB(255,115,175), accentText = Color3.fromRGB(15,8,12), stroke1 = Color3.fromRGB(255,95,165), stroke2 = Color3.fromRGB(255,215,235), btnNeon = Color3.fromRGB(255,115,175), particle = Color3.fromRGB(255,165,205), dir = -1 }
+	default = { label = "🖤 Стандарт", title = "COOLHUB // ULTIMATE LAUNCHER", inner = Color3.fromRGB(48,48,52), accent = Color3.fromRGB(245,245,245), accentText = Color3.fromRGB(10,10,10), stroke1 = Color3.fromRGB(255,255,255), stroke2 = Color3.fromRGB(255,255,255), btnNeon = Color3.fromRGB(235,235,235), particle = Color3.fromRGB(230,230,230), dir = -1, outline = Color3.fromRGB(150,150,150) },
+	christmas = { label = "🎄 Зима", title = "🎄 COOLHUB // WINTER EDITION", inner = Color3.fromRGB(24,62,92), accent = Color3.fromRGB(125,220,255), accentText = Color3.fromRGB(10,16,24), stroke1 = Color3.fromRGB(255,45,65), stroke2 = Color3.fromRGB(45,235,105), btnNeon = Color3.fromRGB(115,215,255), particle = Color3.fromRGB(240,248,255), dir = 1, outline = Color3.fromRGB(130,225,255) },
+	halloween = { label = "🎃 Хэллоуин", title = "🎃 COOLHUB // SPOOKY EDITION", inner = Color3.fromRGB(82,38,14), accent = Color3.fromRGB(255,140,35), accentText = Color3.fromRGB(12,10,8), stroke1 = Color3.fromRGB(165,55,255), stroke2 = Color3.fromRGB(255,125,25), btnNeon = Color3.fromRGB(255,135,35), particle = Color3.fromRGB(255,145,40), dir = -1, outline = Color3.fromRGB(255,140,35) },
+	valentine = { label = "💖 Валентин", title = "💖 COOLHUB // LOVE EDITION", inner = Color3.fromRGB(85,26,56), accent = Color3.fromRGB(255,115,175), accentText = Color3.fromRGB(15,8,12), stroke1 = Color3.fromRGB(255,95,165), stroke2 = Color3.fromRGB(255,215,235), btnNeon = Color3.fromRGB(255,115,175), particle = Color3.fromRGB(255,165,205), dir = -1, outline = Color3.fromRGB(255,120,185) }
 }
 
 local function detectSeasonTheme()
@@ -356,6 +358,7 @@ local function applyTheme(key)
 		end
 	end
 	for _, st in ipairs(allBtnStrokes) do if st and st.Parent then st.Color = activeTheme.btnNeon end end
+	for _, st in ipairs(utilStrokes) do if st and st.Parent then st.Color = activeTheme.outline end end
 	for _, pt in ipairs(dots) do pt.obj.BackgroundColor3 = activeTheme.particle end
 	for _, pg in ipairs(pages) do pg.ScrollBarImageColor3 = activeTheme.accent end
 	for _, btn in ipairs(primaryButtons) do
@@ -460,7 +463,7 @@ end)
 --=============================================================
 -- Карточки скриптов
 --=============================================================
-mk("UIGridLayout", { CellSize = UDim2.new(0.485,0,0,78), CellPadding = UDim2.new(0.03,0,0,8) }, pages[1])
+mk("UIGridLayout", { CellSize = UDim2.new(0.485,0,0,118), CellPadding = UDim2.new(0.03,0,0,8) }, pages[1])
 for _, item in ipairs(scripts) do
 	local here = isCurrentGame(item)
 	local card = mk("Frame", { BackgroundColor3 = Color3.new(1,1,1) }, pages[1], 10, here and Color3.new(1,1,1) or Color3.fromRGB(55,55,55), here and 2.2 or 1)
@@ -475,7 +478,7 @@ for _, item in ipairs(scripts) do
 	else
 		addInnerGlow(card, activeTheme.inner)
 	end
-	local icon = mk("ImageLabel", { Size = UDim2.new(0,56,0,56), Position = UDim2.new(0,10,0.5,-28), BackgroundColor3 = Color3.fromRGB(26,26,26), Image = "" }, card, 8, here and Color3.new(1,1,1) or Color3.fromRGB(65,65,65), here and 1.5 or 1)
+	local icon = mk("ImageLabel", { Size = UDim2.new(0,36,0,36), Position = UDim2.new(0,10,0,10), BackgroundColor3 = Color3.fromRGB(26,26,26), Image = "" }, card, 6, here and Color3.new(1,1,1) or Color3.fromRGB(65,65,65), here and 1.5 or 1)
 	task.spawn(function()
 		local pid = item.placeIds and item.placeIds[1]
 		if not pid then return end
@@ -486,9 +489,9 @@ for _, item in ipairs(scripts) do
 			icon.Image = "rbxthumb://type=GameIcon&id=" .. tostring(pid) .. "&w=150&h=150"
 		end
 	end)
-	mk("TextLabel", { Size = UDim2.new(1,-136,0,22), Position = UDim2.new(0,74,0,6), BackgroundTransparency = 1, Text = item.name .. (here and " [ЗДЕСЬ]" or ""), TextColor3 = Color3.new(1,1,1), Font = Enum.Font.GothamBlack, TextSize = 12, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd }, card)
-	mk("TextLabel", { Size = UDim2.new(1,-136,0,42), Position = UDim2.new(0,74,0,28), BackgroundTransparency = 1, Text = item.desc, TextColor3 = here and Color3.fromRGB(225,225,230) or Color3.fromRGB(165,165,165), Font = Enum.Font.Gotham, TextSize = 10, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top }, card)
-	local b = mk("TextButton", { Size = UDim2.new(0,54,0,30), Position = UDim2.new(1,-62,0.5,-15), Text = "Старт", Font = Enum.Font.GothamBold, TextSize = 11, BackgroundColor3 = activeTheme.accent, TextColor3 = activeTheme.accentText }, card, 7, activeTheme.btnNeon, 1.3, true)
+	mk("TextLabel", { Size = UDim2.new(1,-62,0,16), Position = UDim2.new(0,52,0,12), BackgroundTransparency = 1, Text = item.name .. (here and " [ЗДЕСЬ]" or ""), TextColor3 = Color3.new(1,1,1), Font = Enum.Font.GothamBlack, TextSize = 11, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd }, card)
+	mk("TextLabel", { Size = UDim2.new(1,-20,0,28), Position = UDim2.new(0,10,0,52), BackgroundTransparency = 1, Text = item.desc, TextColor3 = here and Color3.fromRGB(225,225,230) or Color3.fromRGB(165,165,165), Font = Enum.Font.Gotham, TextSize = 9, TextWrapped = true, TextTruncate = Enum.TextTruncate.AtEnd, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top }, card)
+	local b = mk("TextButton", { Size = UDim2.new(1,-20,0,26), Position = UDim2.new(0,10,1,-34), Text = "Старт", Font = Enum.Font.GothamBold, TextSize = 10, BackgroundColor3 = activeTheme.accent, TextColor3 = activeTheme.accentText }, card, 7, activeTheme.btnNeon, 1.3, true)
 	table.insert(primaryButtons, b)
 	bind(b.MouseButton1Click, function()
 		showConfirm("Запуск: " .. item.name, "Вы действительно хотите запустить этот скрипт?", "Запустить", function() launchScript(item) end)
@@ -500,7 +503,10 @@ end
 --=============================================================
 mk("UIListLayout", { Padding = UDim.new(0,7) }, pages[2])
 local function addUtilBtn(text, cb)
-	local b = mk("TextButton", { Size = UDim2.new(1,-6,0,34), BackgroundColor3 = Color3.fromRGB(18,18,18), TextColor3 = Color3.new(1,1,1), Font = Enum.Font.GothamSemibold, TextSize = 11, TextXAlignment = Enum.TextXAlignment.Left, Text = "   " .. text }, pages[2], 8, activeTheme.btnNeon, 1.2, true)
+	local b = mk("TextButton", { Size = UDim2.new(1,-6,0,36), BackgroundColor3 = Color3.fromRGB(18,18,18), TextColor3 = Color3.new(1,1,1), Font = Enum.Font.GothamSemibold, TextSize = 10.5, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Text = text }, pages[2], 8, activeTheme.outline, 1.6)
+	mk("UIPadding", { PaddingLeft = UDim.new(0,12), PaddingRight = UDim.new(0,12) }, b)
+	local st = b:FindFirstChildOfClass("UIStroke")
+	if st then table.insert(utilStrokes, st) end
 	bind(b.MouseButton1Click, function()
 		Stats.utilClicks += 1
 		saveStats()
@@ -511,7 +517,7 @@ end
 
 addUtilBtn("Anti-AFK: " .. (Stats.antiAfk and "ВКЛ" or "ВЫКЛ"), function(b)
 	Stats.antiAfk = not Stats.antiAfk
-	b.Text = "   Anti-AFK: " .. (Stats.antiAfk and "ВКЛ" or "ВЫКЛ")
+	b.Text = "Anti-AFK: " .. (Stats.antiAfk and "ВКЛ" or "ВЫКЛ")
 	saveStats()
 end)
 
@@ -526,14 +532,14 @@ addUtilBtn("🎨 Тема оформления: " .. themeLabelText(), function(
 	Stats.themeIdx = themeModeIdx
 	Stats.themeChanges += 1
 	applyTheme(themeKeys[themeModeIdx])
-	b.Text = "   🎨 Тема оформления: " .. themeLabelText()
+	b.Text = "🎨 Тема оформления: " .. themeLabelText()
 	saveStats()
 end)
 
 local fpsBoostOn = false
-addUtilBtn("⚡ FPS Booster (Без теней и эффектов): ВЫКЛ", function(b)
+addUtilBtn("⚡ FPS Booster: ВЫКЛ", function(b)
 	fpsBoostOn = not fpsBoostOn
-	b.Text = "   ⚡ FPS Booster (Без теней и эффектов): " .. (fpsBoostOn and "ВКЛ" or "ВЫКЛ")
+	b.Text = "⚡ FPS Booster: " .. (fpsBoostOn and "ВКЛ" or "ВЫКЛ")
 	Lighting.GlobalShadows = not fpsBoostOn
 	for _, v in ipairs(Lighting:GetChildren()) do
 		if v:IsA("PostEffect") then v.Enabled = not fpsBoostOn end
@@ -546,19 +552,19 @@ end)
 addUtilBtn("🔓 Разблокировать камеру (Zoom 400)", function(b)
 	LP.CameraMaxZoomDistance = 400
 	LP.CameraMinZoomDistance = 0.5
-	b.Text = "   🔓 Камера разблокирована (Zoom 400)!"
+	b.Text = "🔓 Камера разблокирована (Zoom 400)!"
 end)
 
-addUtilBtn("🧹 Очистить зависшие окна хаба (Reset UI)", function(b)
+addUtilBtn("🧹 Очистить зависшие окна хаба", function(b)
 	for _, nm in ipairs({ "CoolHub_SFOTH", "CoolHub_Aftermath", "CoolHub_Residence" }) do
 		if guiParent:FindFirstChild(nm) then guiParent[nm]:Destroy() end
 	end
-	b.Text = "   🧹 Окна скриптов очищены!"
+	b.Text = "🧹 Окна скриптов очищены!"
 end)
 
 addUtilBtn("📡 Сигнал CoolHub: " .. (Stats.beacon and "ВКЛ" or "ВЫКЛ"), function(b)
 	Stats.beacon = not Stats.beacon
-	b.Text = "   📡 Сигнал CoolHub: " .. (Stats.beacon and "ВКЛ" or "ВЫКЛ")
+	b.Text = "📡 Сигнал CoolHub: " .. (Stats.beacon and "ВКЛ" or "ВЫКЛ")
 	saveStats()
 	if Stats.beacon then
 		local c = LP.Character
@@ -569,8 +575,8 @@ addUtilBtn("📡 Сигнал CoolHub: " .. (Stats.beacon and "ВКЛ" or "ВЫ�
 	end
 end)
 
-addUtilBtn("🔄 Перезагрузить лаунчер (Обновить с GitHub)", function(b)
-	b.Text = "   Обновление..."
+addUtilBtn("🔄 Перезагрузить лаунчер (GitHub)", function(b)
+	b.Text = "Обновление..."
 	saveStats()
 	task.spawn(function()
 		local ok, code = pcall(function() return getRepoFile("Loader.lua") end)
@@ -581,9 +587,9 @@ addUtilBtn("🔄 Перезагрузить лаунчер (Обновить с 
 			return
 		end
 		if b.Parent then
-			b.Text = "   Ошибка загрузки!"
+			b.Text = "Ошибка загрузки!"
 			task.wait(1.5)
-			if b.Parent then b.Text = "   🔄 Перезагрузить лаунчер (Обновить с GitHub)" end
+			if b.Parent then b.Text = "🔄 Перезагрузить лаунчер (GitHub)" end
 		end
 	end)
 end)
@@ -606,7 +612,7 @@ addUtilBtn("🌐 Сменить сервер (Server Hop)", function()
 	end
 end)
 
-addUtilBtn("🔍 Умный дамп карты + PlayerGui (В буфер)", function(b)
+addUtilBtn("🔍 Умный дамп карты в буфер", function(b)
 	Stats.dumpsMade += 1
 	saveStats()
 	local junk = { MeshPart = true, Part = true, WedgePart = true, TrussPart = true, UnionOperation = true, CornerWedgePart = true, Texture = true, Decal = true, Weld = true, WeldConstraint = true, Motor6D = true, Attachment = true, SpecialMesh = true, BlockMesh = true, CylinderMesh = true, Sound = true, PointLight = true, SpotLight = true, SurfaceLight = true, ParticleEmitter = true, Beam = true, Trail = true, Script = true, LocalScript = true, ModuleScript = true, TouchTransmitter = true }
@@ -640,10 +646,10 @@ addUtilBtn("🔍 Умный дамп карты + PlayerGui (В буфер)", fu
 	local res = table.concat(out, "\n")
 	if setclipboard then
 		setclipboard(res)
-		b.Text = "   ✅ Умный дамп скопирован (" .. #out .. " строк)!"
+		b.Text = "✅ Умный дамп скопирован (" .. #out .. " строк)!"
 	else
 		print(res)
-		b.Text = "   ✅ Дамп выведен в консоль F9!"
+		b.Text = "✅ Дамп выведен в консоль F9!"
 	end
 end)
 
@@ -857,13 +863,13 @@ local ProfileFrames = {
 	{ id = "hitbox", name = "🌀 Мастер Хитбокса", tag = "[🌀 ХИТБОКС]", c1 = Color3.fromRGB(55,245,215), c2 = Color3.fromRGB(125,65,255), thick = 3.0, sparks = true, check = function() return Stats.unlocked.hb5 == true end },
 	{ id = "gen", name = "⚡ Генераторин (10 рем.)", tag = "[⚡ ТОК]", c1 = Color3.fromRGB(255,235,65), c2 = Color3.fromRGB(45,165,255), thick = 2.8, check = function() return Stats.unlocked.gen10 == true end },
 	{ id = "eng", name = "🏭 Главный Энергетик", tag = "[🏭 ЭНЕРГИЯ]", c1 = Color3.fromRGB(70,255,165), c2 = Color3.fromRGB(20,145,95), thick = 3.0, sparks = true, check = function() return Stats.unlocked.gen100 == true end },
-	{ id = "gojo", name = "🤞 Nah, I'd win (Годжо)", tag = "[🤞 БЕСКОНЕЧНОСТЬ]", c1 = Color3.fromRGB(125,240,255), c2 = Color3.fromRGB(40,85,255), thick = 3.2, sparks = true, check = function() return Stats.unlocked.nahwin == true or Stats.unlocked.gojo == true end },
+	{ id = "gojo", name = "🤞 Nah, I'd win (Годжо)", tag = "[🤞 БЕСКОНЕЧНОСТЬ]", c1 = Color3.fromRGB(125,240,255), c2 = Color3.fromRGB(40,85,255), thick = 3.2, sparks = true, fx = "gojo", check = function() return Stats.unlocked.nahwin == true or Stats.unlocked.gojo == true end },
 	{ id = "bigjoin", name = "👑 BigJoinRU (Легенда)", tag = "[👑 BIGJOINRU]", c1 = Color3.fromRGB(255,225,85), c2 = Color3.fromRGB(255,50,75), thick = 3.4, sparks = true, check = function() return Stats.unlocked.bigjoin == true or LP.Name == "BigJoinRU" end },
-	{ id = "hakari", name = "🎰 Джекпот Хакари", tag = "[🎰 777 JACKPOT]", c1 = Color3.fromRGB(45,255,125), c2 = Color3.fromRGB(255,215,50), thick = 3.2, sparks = true, check = function() return Stats.unlocked.ludoman == true end },
+	{ id = "hakari", name = "🎰 Джекпот Хакари", tag = "[🎰 777 JACKPOT]", c1 = Color3.fromRGB(45,255,125), c2 = Color3.fromRGB(255,215,50), thick = 3.2, sparks = true, fx = "hakari", check = function() return Stats.unlocked.ludoman == true end },
 	{ id = "top3", name = "🥉 Подиум Лидерборда", tag = "[🥉 ТОП-3]", c1 = Color3.fromRGB(255,195,90), c2 = Color3.fromRGB(195,115,45), thick = 3.0, check = function() return Stats.unlocked.top3 == true end },
-	{ id = "top1", name = "🥇 Король Лидерборда", tag = "[🥇 ТОП-1]", c1 = Color3.fromRGB(255,235,85), c2 = Color3.fromRGB(255,155,20), thick = 3.4, sparks = true, check = function() return Stats.unlocked.top1 == true end },
+	{ id = "top1", name = "🥇 Король Лидерборда", tag = "[🥇 ТОП-1]", c1 = Color3.fromRGB(255,235,85), c2 = Color3.fromRGB(255,155,20), thick = 3.4, sparks = true, fx = "top1", check = function() return Stats.unlocked.top1 == true end },
 	{ id = "chair", name = "👑 Абсолютный Стул", tag = "[👑 АБСОЛЮТНЫЙ СТУЛ]", c1 = Color3.fromRGB(255,230,75), c2 = Color3.fromRGB(255,120,25), thick = 3.4, sparks = true, check = function() return Stats.unlocked.chair == true end },
-	{ id = "platinum", name = "💎 АБСОЛЮТНАЯ ПЛАТИНА", tag = "[💎 ПЛАТИНА]", c1 = Color3.fromRGB(220,250,255), c2 = Color3.fromRGB(255,210,115), thick = 3.5, sparks = true, check = function() return Stats.unlocked.plat == true end }
+	{ id = "platinum", name = "💎 АБСОЛЮТНАЯ ПЛАТИНА", tag = "[💎 ПЛАТИНА]", c1 = Color3.fromRGB(220,250,255), c2 = Color3.fromRGB(255,210,115), thick = 3.5, sparks = true, fx = "platinum", check = function() return Stats.unlocked.plat == true end }
 }
 
 local function getFrameById(id)
@@ -879,7 +885,66 @@ local AvHolder = mk("Frame", { Size = UDim2.new(0,66,0,66), Position = UDim2.new
 local avStroke = AvHolder:FindFirstChildOfClass("UIStroke")
 local avGrad = mk("UIGradient", { Color = ColorSequence.new(Color3.fromRGB(240,240,240), Color3.fromRGB(130,130,130)) }, avStroke)
 local SparkBox = mk("Frame", { Size = UDim2.new(1,22,1,22), Position = UDim2.new(0,-11,0,-11), BackgroundTransparency = 1, ZIndex = 4 }, AvHolder)
+local AuraBox = mk("Frame", { Size = UDim2.new(1,26,1,26), Position = UDim2.new(0,-13,0,-13), BackgroundTransparency = 1, Visible = false, ZIndex = 1 }, AvHolder, 99)
+local AuraStroke = mk("UIStroke", { Thickness = 2, Transparency = 0.15 }, AuraBox)
+local AuraGrad = mk("UIGradient", { Rotation = 0, Color = ColorSequence.new(Color3.fromRGB(125,240,255), Color3.fromRGB(40,85,255)) }, AuraStroke)
 mk("ImageLabel", { Size = UDim2.new(1,0,1,0), BackgroundTransparency = 1, Image = "rbxthumb://type=AvatarHeadShot&id=" .. LP.UserId .. "&w=150&h=150", ZIndex = 2 }, AvHolder, 99)
+
+local FX = {
+	gojo = {
+		seq = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, Color3.fromRGB(125,240,255)),
+			ColorSequenceKeypoint.new(0.5, Color3.fromRGB(40,85,255)),
+			ColorSequenceKeypoint.new(1, Color3.fromRGB(125,240,255))
+		}),
+		spin = 260, ripple = 2.2, sparkRate = 0.3
+	},
+	hakari = {
+		seq = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, Color3.fromRGB(45,255,125)),
+			ColorSequenceKeypoint.new(0.33, Color3.fromRGB(255,215,50)),
+			ColorSequenceKeypoint.new(0.66, Color3.fromRGB(255,255,255)),
+			ColorSequenceKeypoint.new(1, Color3.fromRGB(45,255,125))
+		}),
+		spin = 720, labelEvery = 3, sparkRate = 0.24
+	},
+	top1 = {
+		seq = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, Color3.fromRGB(255,235,85)),
+			ColorSequenceKeypoint.new(1, Color3.fromRGB(255,155,20))
+		}),
+		spin = 40, pulse = true, sparkRate = 0.14
+	},
+	platinum = {
+		seq = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, Color3.fromRGB(255,90,90)),
+			ColorSequenceKeypoint.new(0.2, Color3.fromRGB(255,215,120)),
+			ColorSequenceKeypoint.new(0.4, Color3.fromRGB(140,255,160)),
+			ColorSequenceKeypoint.new(0.6, Color3.fromRGB(140,220,255)),
+			ColorSequenceKeypoint.new(0.8, Color3.fromRGB(220,160,255)),
+			ColorSequenceKeypoint.new(1, Color3.fromRGB(255,90,90))
+		}),
+		spin = 200, sparkRate = 0.12
+	}
+}
+
+local fxSpawned = {}
+
+local function spawnRipple()
+	local r = mk("Frame", { Size = UDim2.new(1,0,1,0), Position = UDim2.new(0.5,0,0.5,0), AnchorPoint = Vector2.new(0.5,0.5), BackgroundTransparency = 1, ZIndex = 3 }, AvHolder, 99)
+	table.insert(fxSpawned, r)
+	local st = mk("UIStroke", { Thickness = 2, Color = Color3.fromRGB(150,240,255), Transparency = 0.1 }, r)
+	tw(r, 0.9, { Size = UDim2.new(1.9,0,1.9,0) })
+	tw(st, 0.9, { Transparency = 1 })
+	Debris:AddItem(r, 1)
+end
+
+local function spawnJackpot()
+	local l = mk("TextLabel", { Size = UDim2.new(1,0,0,14), Position = UDim2.new(0,0,1,2), BackgroundTransparency = 1, Text = "777", TextColor3 = Color3.fromRGB(255,215,70), Font = Enum.Font.GothamBlack, TextSize = 11, TextStrokeTransparency = 0.4, ZIndex = 6 }, AvHolder)
+	table.insert(fxSpawned, l)
+	tw(l, 0.7, { Position = UDim2.new(0,0,1,14), TextTransparency = 1 })
+	Debris:AddItem(l, 0.8)
+end
 
 local nameLbl = mk("TextLabel", { Size = UDim2.new(1,-92,0,22), Position = UDim2.new(0,88,0,10), BackgroundTransparency = 1, Text = LP.DisplayName, TextColor3 = Color3.new(1,1,1), Font = Enum.Font.GothamBlack, TextSize = 13, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd }, PCard)
 local rankLbl = mk("TextLabel", { Size = UDim2.new(1,-92,0,18), Position = UDim2.new(0,88,0,34), BackgroundTransparency = 1, Text = "🌱 Новичок | Ур. 1", TextColor3 = Color3.fromRGB(165,165,165), Font = Enum.Font.GothamBold, TextSize = 11, TextXAlignment = Enum.TextXAlignment.Left }, PCard)
@@ -894,6 +959,18 @@ local function applyAvatarFrameUI()
 	avGrad.Color = ColorSequence.new(curFrameObj.c1, curFrameObj.c2)
 	nameLbl.Text = (curFrameObj.tag ~= "" and (curFrameObj.tag .. " ") or "") .. LP.DisplayName
 	SparkBox.Visible = (curFrameObj.sparks == true)
+	local cfg = curFrameObj.fx and FX[curFrameObj.fx]
+	AuraBox.Visible = cfg ~= nil
+	if cfg then
+		AuraGrad.Color = cfg.seq
+		AuraGrad.Rotation = 0
+		AuraStroke.Transparency = 0.15
+		AuraStroke.Thickness = 2
+		fxAcc = 0
+	else
+		for _, o in ipairs(fxSpawned) do if o.Parent then o:Destroy() end end
+		table.clear(fxSpawned)
+	end
 end
 applyAvatarFrameUI()
 
@@ -1105,6 +1182,7 @@ end)
 
 local lastPos, airTime, idleTime, sfothAlive = nil, 0, 0, 0
 local uiAcc, saveAcc, fbAcc, sparkAcc = 0, 0, 0, 0
+local fxAcc = 0
 
 task.spawn(function()
 	restoreFromFirebase()
@@ -1118,7 +1196,26 @@ bind(RunService.Heartbeat, function(dt)
 		StrokeGrad.Rotation = (StrokeGrad.Rotation + dt * 65) % 360
 		avGrad.Rotation = (avGrad.Rotation + dt * 110) % 360
 
-		if SparkBox.Visible and sparkAcc >= 0.25 then
+		local pulse = 0.35 + 0.28 * math.sin(Stats.seconds * 2.2)
+		for _, st in ipairs(utilStrokes) do st.Transparency = pulse end
+
+		local fx = curFrameObj.fx
+		if fx then
+			local cfg = FX[fx]
+			AuraGrad.Rotation = (AuraGrad.Rotation + dt * cfg.spin) % 360
+			if cfg.pulse then
+				local p = 0.5 + 0.5 * math.sin(Stats.seconds * 4)
+				AuraStroke.Transparency = 0.05 + 0.35 * (1 - p)
+				AuraStroke.Thickness = 2 + 1.6 * p
+			else
+				AuraStroke.Transparency = 0.15 + 0.25 * (0.5 + 0.5 * math.sin(Stats.seconds * 2.4))
+			end
+			fxAcc += dt
+			if cfg.ripple and fxAcc >= cfg.ripple then fxAcc = 0; spawnRipple() end
+			if cfg.labelEvery and fxAcc >= cfg.labelEvery then fxAcc = 0; spawnJackpot() end
+		end
+
+		if SparkBox.Visible and fx and sparkAcc >= FX[fx].sparkRate then
 			sparkAcc = 0
 			local sp = mk("Frame", { Size = UDim2.new(0,4,0,4), Position = UDim2.new(math.random(),0,math.random(),0), BackgroundColor3 = (math.random(1,2) == 1) and curFrameObj.c1 or curFrameObj.c2, BorderSizePixel = 0, ZIndex = 5 }, SparkBox, 99)
 			tw(sp, 0.55, { Position = UDim2.new(sp.Position.X.Scale, 0, sp.Position.Y.Scale - 0.28, 0), BackgroundTransparency = 1 })
