@@ -1,6 +1,4 @@
---[[ CoolHub | AFTERMATH
-     Ремонт: RepairGenerator / RepairPipe / RepairPowergrid.
-     Сервер сверяет дистанцию, поэтому перед вызовом обязательный подход. ]]
+--[[ CoolHub | AFTERMATH ]]
 
 local P, RS, Run, UIS = game:GetService("Players"), game:GetService("ReplicatedStorage"), game:GetService("RunService"), game:GetService("UserInputService")
 local CG, RF = game:GetService("CoreGui"), game:GetService("ReplicatedFirst")
@@ -286,13 +284,11 @@ end
 
 local function ensureNear(part)
     if dist(part) <= CFG.range then return true end
-
     for _ = 1, 2 do
         travelTo(part)
         settleDown(0.6)
         if dist(part) <= CFG.range then return true end
     end
-
     local body = hrp()
     if body then
         local spot = spotNear(part, math.min(CFG.range, 6))
@@ -362,7 +358,6 @@ local function job(rem, part, tag)
         if not (part and part.Parent) then return end
         local body = hrp()
         if not body then return end
-
         local prev = body.CFrame
         local moved = false
 
@@ -378,7 +373,7 @@ local function job(rem, part, tag)
             task.wait(0.15)
         end
 
-        print("[AF] вызов ремоута, дистанция " .. math.floor(dist(part)))
+        print("[AF] вызов, дистанция " .. math.floor(dist(part)))
         fire(rem, part)
         if tag then stat(tag, 1) end
 
@@ -549,119 +544,147 @@ local okBuild, errBuild = pcall(function()
     SG.ResetOnSpawn = false
     SG.IgnoreGuiInset = false
     SG.DisplayOrder = 999999
-    SG.Enabled = true
     SG.Parent = LP:WaitForChild("PlayerGui")
 
-    local W, H = 320, 340
-    local vp = workspace.CurrentCamera and workspace.CurrentCamera.ViewportSize or Vector2.new(1280, 720)
+    local TOP_INSET, BOTTOM_GAP = 34, 96
 
     M = Instance.new("Frame", SG)
-    M.Size = UDim2.fromOffset(W, H)
-    M.Position = UDim2.fromOffset(math.max(8, (vp.X - W) / 2), math.max(40, (vp.Y - H) / 2))
+    M.Size = UDim2.new(0, 485, 0, 305)
+    M.Position = UDim2.new(0.5, 0, 0.5, 0)
     M.BackgroundColor3 = Color3.fromRGB(11, 11, 11)
     M.Active = true
     Instance.new("UICorner", M).CornerRadius = UDim.new(0, 12)
+
+    local scObj = Instance.new("UIScale", M)
+
+    local function vpSize()
+        local cam = workspace.CurrentCamera
+        if cam then return cam.ViewportSize end
+        return Vector2.new(1280, 720)
+    end
+
+    local function clampPos(x, y)
+        local vp, sz = vpSize(), M.AbsoluteSize
+        local minX, maxX = 8, math.max(8, vp.X - sz.X - 8)
+        local minY, maxY = TOP_INSET, math.max(TOP_INSET, vp.Y - sz.Y - 8)
+        return math.clamp(x, minX, maxX), math.clamp(y, minY, maxY)
+    end
+
+    local function reclamp()
+        local p = M.AbsolutePosition
+        local x, y = clampPos(p.X, p.Y)
+        M.Position = UDim2.fromOffset(x, y)
+    end
+
+    local function computeScale()
+        local vp = vpSize()
+        local sx = (vp.X - 16) / 485
+        local sy = (vp.Y - TOP_INSET - BOTTOM_GAP) / 305
+        scObj.Scale = math.clamp(math.min(sx, sy), 0.55, 1)
+        task.defer(function() if M.Parent then reclamp() end end)
+    end
+    computeScale()
+    if workspace.CurrentCamera then
+        bind(workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"), computeScale)
+    end
+
     local S = Instance.new("UIStroke", M)
     S.Color = WHITE
     S.Thickness = 1.5
 
-    local function clampPos()
-        local v = workspace.CurrentCamera and workspace.CurrentCamera.ViewportSize or vp
-        local sz = M.AbsoluteSize
-        local x = math.clamp(M.Position.X.Offset, 4, math.max(4, v.X - sz.X - 4))
-        local y = math.clamp(M.Position.Y.Offset, 36, math.max(36, v.Y - sz.Y - 4))
-        M.Position = UDim2.fromOffset(x, y)
-    end
+    local H = Instance.new("Frame", M)
+    H.Size = UDim2.new(1, 0, 0, 40)
+    H.BackgroundColor3 = Color3.fromRGB(20, 20, 20)
+    H.BorderSizePixel = 0
+    Instance.new("UICorner", H).CornerRadius = UDim.new(0, 12)
 
-    local H2 = Instance.new("Frame", M)
-    H2.Size = UDim2.new(1, 0, 0, 36)
-    H2.BackgroundColor3 = Color3.fromRGB(20, 20, 20)
-    H2.BorderSizePixel = 0
-    Instance.new("UICorner", H2).CornerRadius = UDim.new(0, 12)
-
-    local drag, dStart, dBase
-    bind(H2.InputBegan, function(i)
+    local drag, dIn, dStart, dragAbs
+    bind(H.InputBegan, function(i)
         if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then
-            drag = true
-            dStart = i.Position
-            dBase = M.AbsolutePosition
+            drag = true dStart = i.Position dragAbs = M.AbsolutePosition
         end
+    end)
+    bind(H.InputChanged, function(i)
+        if i.UserInputType == Enum.UserInputType.MouseMovement or i.UserInputType == Enum.UserInputType.Touch then dIn = i end
     end)
     bind(UIS.InputChanged, function(i)
-        if not drag then return end
-        if i.UserInputType == Enum.UserInputType.MouseMovement or i.UserInputType == Enum.UserInputType.Touch then
-            local d = i.Position - dStart
-            M.Position = UDim2.fromOffset(dBase.X + d.X, dBase.Y + d.Y)
-        end
+        if not drag or i ~= dIn then return end
+        local d = i.Position - dStart
+        local x, y = clampPos(dragAbs.X + d.X, dragAbs.Y + d.Y)
+        M.Position = UDim2.fromOffset(x, y)
     end)
     bind(UIS.InputEnded, function(i)
-        if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then
-            drag = false
-            clampPos()
-        end
+        if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then drag = false end
     end)
 
-    local T = Instance.new("TextLabel", H2)
-    T.Size = UDim2.new(1, -76, 1, 0)
-    T.Position = UDim2.new(0, 10, 0, 0)
-    T.BackgroundTransparency = 1
+    task.spawn(function()
+        task.wait(0.15)
+        if not M.Parent then return end
+        local vp, sz = vpSize(), M.AbsoluteSize
+        M.Position = UDim2.fromOffset(math.max(8, (vp.X - sz.X) / 2), math.max(TOP_INSET, (vp.Y - sz.Y) / 2))
+    end)
+
+    local T = Instance.new("TextLabel", H)
+    T.Size = UDim2.new(1, -90, 1, 0)
+    T.Position = UDim2.new(0, 14, 0, 0)
+    T.Text = "COOLHUB // AFTERMATH"
     T.TextColor3 = Color3.new(1, 1, 1)
+    T.BackgroundTransparency = 1
     T.TextXAlignment = Enum.TextXAlignment.Left
     T.Font = Enum.Font.GothamBlack
-    T.TextSize = 12
-    T.Text = "COOLHUB // AFTERMATH"
-    T.TextTruncate = Enum.TextTruncate.AtEnd
+    T.TextSize = 14
+    local tPad = Instance.new("UIPadding", T)
+    tPad.PaddingLeft = UDim.new(0, 4)
 
-    local MB = Instance.new("TextButton", H2)
-    MB.Size = UDim2.new(0, 26, 0, 26)
-    MB.Position = UDim2.new(1, -58, 0, 5)
+    local MB = Instance.new("TextButton", H)
+    MB.Size = UDim2.new(0, 28, 0, 28)
+    MB.Position = UDim2.new(1, -68, 0, 6)
     MB.Text = "—"
     MB.Font = Enum.Font.GothamBold
-    MB.TextSize = 12
+    MB.TextSize = 13
     MB.BackgroundColor3 = WHITE
     MB.TextColor3 = INK
-    Instance.new("UICorner", MB).CornerRadius = UDim.new(0, 6)
+    Instance.new("UICorner", MB).CornerRadius = UDim.new(0, 7)
 
-    local CB = Instance.new("TextButton", H2)
-    CB.Size = UDim2.new(0, 26, 0, 26)
-    CB.Position = UDim2.new(1, -30, 0, 5)
+    local CB = Instance.new("TextButton", H)
+    CB.Size = UDim2.new(0, 28, 0, 28)
+    CB.Position = UDim2.new(1, -34, 0, 6)
     CB.Text = "X"
     CB.Font = Enum.Font.GothamBold
-    CB.TextSize = 12
+    CB.TextSize = 13
     CB.BackgroundColor3 = WHITE
     CB.TextColor3 = INK
-    Instance.new("UICorner", CB).CornerRadius = UDim.new(0, 6)
+    Instance.new("UICorner", CB).CornerRadius = UDim.new(0, 7)
 
     local Body = Instance.new("Frame", M)
-    Body.Size = UDim2.new(1, 0, 1, -36)
-    Body.Position = UDim2.fromOffset(0, 36)
+    Body.Size = UDim2.new(1, 0, 1, -40)
+    Body.Position = UDim2.new(0, 0, 0, 40)
     Body.BackgroundTransparency = 1
 
     local min = false
     click(MB, function()
         min = not min
         Body.Visible = not min
-        M.Size = min and UDim2.fromOffset(W, 36) or UDim2.fromOffset(W, H)
+        M.Size = min and UDim2.new(0, 485, 0, 40) or UDim2.new(0, 485, 0, 305)
         MB.Text = min and "+" or "—"
-        clampPos()
+        task.defer(reclamp)
     end)
 
     local Side = Instance.new("Frame", Body)
-    Side.Size = UDim2.new(0, 104, 1, -12)
-    Side.Position = UDim2.fromOffset(6, 6)
+    Side.Size = UDim2.new(0, 128, 1, -14)
+    Side.Position = UDim2.new(0, 8, 0, 7)
     Side.BackgroundColor3 = Color3.fromRGB(16, 16, 16)
-    Instance.new("UICorner", Side).CornerRadius = UDim.new(0, 9)
-    Instance.new("UIListLayout", Side).Padding = UDim.new(0, 4)
-    local sp = Instance.new("UIPadding", Side)
-    sp.PaddingTop = UDim.new(0, 6)
-    sp.PaddingLeft = UDim.new(0, 5)
-    sp.PaddingRight = UDim.new(0, 5)
+    Instance.new("UICorner", Side).CornerRadius = UDim.new(0, 10)
+    Instance.new("UIListLayout", Side).Padding = UDim.new(0, 5)
+    local sPad = Instance.new("UIPadding", Side)
+    sPad.PaddingTop = UDim.new(0, 7)
+    sPad.PaddingLeft = UDim.new(0, 6)
+    sPad.PaddingRight = UDim.new(0, 6)
 
     local Cont = Instance.new("Frame", Body)
-    Cont.Size = UDim2.new(1, -118, 1, -12)
-    Cont.Position = UDim2.fromOffset(118, 6)
+    Cont.Size = UDim2.new(1, -150, 1, -14)
+    Cont.Position = UDim2.new(0, 142, 0, 7)
     Cont.BackgroundTransparency = 1
-    Cont.ClipsDescendants = true
 
     local tabs, pgs = {}, {}
     local function switch(idx)
@@ -674,26 +697,28 @@ local okBuild, errBuild = pcall(function()
 
     for i, n in ipairs({ "ESP", "РЕМОНТ", "БАЙПАС", "ТП", "ИНФО" }) do
         local tb = Instance.new("TextButton", Side)
-        tb.Size = UDim2.new(1, 0, 0, 28)
+        tb.Size = UDim2.new(1, 0, 0, 32)
         tb.Text = n
         tb.Font = Enum.Font.GothamBold
-        tb.TextSize = 10
+        tb.TextSize = 11
         tb.BackgroundColor3 = PANEL
         tb.TextColor3 = Color3.fromRGB(215, 215, 215)
         tb.AutoButtonColor = false
-        Instance.new("UICorner", tb).CornerRadius = UDim.new(0, 6)
+        Instance.new("UICorner", tb).CornerRadius = UDim.new(0, 7)
         tabs[i] = tb
 
-        local pg = Instance.new("Frame", Cont)
-        pg.Size = UDim2.new(1, 0, 1, 0)
-        pg.BackgroundTransparency = 1
-        pg.Visible = false
-        Instance.new("UIListLayout", pg).Padding = UDim.new(0, 4)
-        local pp = Instance.new("UIPadding", pg)
-        pp.PaddingLeft = UDim.new(0, 2)
-        pp.PaddingRight = UDim.new(0, 6)
-        pp.PaddingTop = UDim.new(0, 2)
-        pgs[i] = pg
+        local sc = Instance.new("ScrollingFrame", Cont)
+        sc.Size = UDim2.new(1, 0, 1, 0)
+        sc.BackgroundTransparency = 1
+        sc.BorderSizePixel = 0
+        sc.ScrollBarThickness = 3
+        sc.ScrollBarImageColor3 = WHITE
+        sc.AutomaticCanvasSize = Enum.AutomaticSize.Y
+        sc.CanvasSize = UDim2.new(0, 0, 0, 0)
+        sc.Visible = false
+        Instance.new("UIListLayout", sc).Padding = UDim.new(0, 5)
+        Instance.new("UIPadding", sc).PaddingRight = UDim.new(0, 6)
+        pgs[i] = sc
 
         click(tb, function() switch(i) end)
     end
@@ -701,15 +726,14 @@ local okBuild, errBuild = pcall(function()
 
     local function btn(p, t, w)
         local b = Instance.new("TextButton", p)
-        b.Size = UDim2.new(1, 0, 0, 26)
+        b.Size = UDim2.new(1, 0, 0, 30)
         b.Text = t
         b.Font = Enum.Font.GothamSemibold
-        b.TextSize = 10
+        b.TextSize = 11
         b.BackgroundColor3 = w and WHITE or PANEL
         b.TextColor3 = w and INK or Color3.fromRGB(240, 240, 240)
         b.AutoButtonColor = false
-        b.TextTruncate = Enum.TextTruncate.AtEnd
-        Instance.new("UICorner", b).CornerRadius = UDim.new(0, 6)
+        Instance.new("UICorner", b).CornerRadius = UDim.new(0, 7)
         local st = Instance.new("UIStroke", b)
         st.Color = w and Color3.new(1, 1, 1) or EDGE
         st.Thickness = 1
@@ -779,20 +803,20 @@ local okBuild, errBuild = pcall(function()
     end)
 
     local modeHead = Instance.new("TextLabel", pgs[3])
-    modeHead.Size = UDim2.new(1, 0, 0, 14)
+    modeHead.Size = UDim2.new(1, 0, 0, 18)
     modeHead.BackgroundTransparency = 1
     modeHead.Text = "РЕЖИМ ПЕРЕМЕЩЕНИЯ"
     modeHead.TextColor3 = Color3.fromRGB(200, 200, 200)
     modeHead.Font = Enum.Font.GothamBlack
-    modeHead.TextSize = 9
+    modeHead.TextSize = 10
     modeHead.TextXAlignment = Enum.TextXAlignment.Left
 
     local modeRow = Instance.new("Frame", pgs[3])
-    modeRow.Size = UDim2.new(1, 0, 0, 26)
+    modeRow.Size = UDim2.new(1, 0, 0, 30)
     modeRow.BackgroundTransparency = 1
     local ml = Instance.new("UIListLayout", modeRow)
     ml.FillDirection = Enum.FillDirection.Horizontal
-    ml.Padding = UDim.new(0, 3)
+    ml.Padding = UDim.new(0, 4)
 
     local modeBtns = {}
     local function paintModes()
@@ -804,14 +828,14 @@ local okBuild, errBuild = pcall(function()
 
     for _, m in ipairs({ { "walk", "ПЕШКОМ" }, { "glide", "СКОЛЬЖЕНИЕ" }, { "instant", "РЫВОК" } }) do
         local b = Instance.new("TextButton", modeRow)
-        b.Size = UDim2.new(1 / 3, -2, 1, 0)
+        b.Size = UDim2.new(1 / 3, -3, 1, 0)
         b.Text = m[2]
         b.Font = Enum.Font.GothamBold
-        b.TextSize = 8
+        b.TextSize = 9
         b.BackgroundColor3 = PANEL
         b.TextColor3 = Color3.fromRGB(240, 240, 240)
         b.AutoButtonColor = false
-        Instance.new("UICorner", b).CornerRadius = UDim.new(0, 6)
+        Instance.new("UICorner", b).CornerRadius = UDim.new(0, 7)
         local st = Instance.new("UIStroke", b)
         st.Color = EDGE
         st.Thickness = 1
@@ -825,53 +849,53 @@ local okBuild, errBuild = pcall(function()
 
     local function numRow(text, get, set, minV, maxV, step)
         local row = Instance.new("Frame", pgs[3])
-        row.Size = UDim2.new(1, 0, 0, 26)
+        row.Size = UDim2.new(1, 0, 0, 32)
         row.BackgroundColor3 = PANEL
-        Instance.new("UICorner", row).CornerRadius = UDim.new(0, 6)
+        Instance.new("UICorner", row).CornerRadius = UDim.new(0, 7)
         local st = Instance.new("UIStroke", row)
         st.Color = EDGE
         st.Thickness = 1
 
         local lab = Instance.new("TextLabel", row)
-        lab.Size = UDim2.new(1, -86, 1, 0)
-        lab.Position = UDim2.fromOffset(8, 0)
+        lab.Size = UDim2.new(1, -104, 1, 0)
+        lab.Position = UDim2.new(0, 10, 0, 0)
         lab.BackgroundTransparency = 1
         lab.TextColor3 = Color3.fromRGB(235, 235, 235)
         lab.Font = Enum.Font.GothamSemibold
-        lab.TextSize = 9
+        lab.TextSize = 10
         lab.TextXAlignment = Enum.TextXAlignment.Left
         lab.TextTruncate = Enum.TextTruncate.AtEnd
 
         local minus = Instance.new("TextButton", row)
-        minus.Size = UDim2.new(0, 24, 1, -6)
-        minus.Position = UDim2.new(1, -80, 0, 3)
+        minus.Size = UDim2.new(0, 30, 1, -8)
+        minus.Position = UDim2.new(1, -98, 0, 4)
         minus.Text = "-"
         minus.Font = Enum.Font.GothamBlack
-        minus.TextSize = 11
+        minus.TextSize = 12
         minus.BackgroundColor3 = Color3.fromRGB(36, 36, 36)
         minus.TextColor3 = Color3.new(1, 1, 1)
         minus.AutoButtonColor = false
-        Instance.new("UICorner", minus).CornerRadius = UDim.new(0, 6)
+        Instance.new("UICorner", minus).CornerRadius = UDim.new(0, 7)
 
         local val = Instance.new("TextBox", row)
-        val.Size = UDim2.new(0, 34, 1, -6)
-        val.Position = UDim2.new(1, -54, 0, 3)
+        val.Size = UDim2.new(0, 40, 1, -8)
+        val.Position = UDim2.new(1, -66, 0, 4)
         val.BackgroundTransparency = 1
         val.TextColor3 = WHITE
         val.Font = Enum.Font.GothamBold
-        val.TextSize = 10
+        val.TextSize = 11
         val.Text = tostring(get())
 
         local plus = Instance.new("TextButton", row)
-        plus.Size = UDim2.new(0, 24, 1, -6)
-        plus.Position = UDim2.new(1, -26, 0, 3)
+        plus.Size = UDim2.new(0, 30, 1, -8)
+        plus.Position = UDim2.new(1, -32, 0, 4)
         plus.Text = "+"
         plus.Font = Enum.Font.GothamBlack
-        plus.TextSize = 11
+        plus.TextSize = 12
         plus.BackgroundColor3 = WHITE
         plus.TextColor3 = INK
         plus.AutoButtonColor = false
-        Instance.new("UICorner", plus).CornerRadius = UDim.new(0, 6)
+        Instance.new("UICorner", plus).CornerRadius = UDim.new(0, 7)
 
         local function paint()
             local v = get()
@@ -988,10 +1012,10 @@ local okBuild, errBuild = pcall(function()
 
     for i, row in ipairs(ROWS) do
         local line = Instance.new("TextLabel", pgs[5])
-        line.Size = UDim2.new(1, 0, 0, 16)
+        line.Size = UDim2.new(1, 0, 0, 18)
         line.BackgroundTransparency = 1
         line.Font = Enum.Font.Code
-        line.TextSize = 10
+        line.TextSize = 11
         line.TextColor3 = WHITE
         line.TextXAlignment = Enum.TextXAlignment.Left
         line.Text = row[1] .. ": -"
@@ -1017,7 +1041,7 @@ local okBuild, errBuild = pcall(function()
         if SG then SG:Destroy() end
     end)
 
-    clampPos()
+    task.defer(reclamp)
     print("[AF] интерфейс собран")
 end)
 
