@@ -152,6 +152,7 @@ end
 --==================== Анимации ====================
 local pressBase = setmetatable({}, { __mode = "k" })
 local pressBusy = setmetatable({}, { __mode = "k" })
+local strokeBase = setmetatable({}, { __mode = "k" })
 
 local function pressScale(o, amount)
 	amount = amount or 0.965
@@ -177,10 +178,11 @@ end
 local function flashStroke(o, col)
 	local st = o:FindFirstChildOfClass("UIStroke")
 	if not st then return end
-	local oc, ot = st.Color, st.Thickness
+	if not strokeBase[st] then strokeBase[st] = { c = st.Color, t = st.Thickness } end
+	local base = strokeBase[st]
 	st.Color = col or Color3.fromRGB(255,255,255)
-	st.Thickness = ot + 1.2
-	tw(st, 0.4, { Color = oc, Thickness = ot }, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+	st.Thickness = base.t + 1.2
+	tw(st, 0.4, { Color = base.c, Thickness = base.t }, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 end
 
 local function shake(o)
@@ -439,10 +441,10 @@ local function getAchCur(a)
 end
 
 --==================== Тосты ====================
-local Toast = mk("Frame", { Size = UDim2.new(0, 320, 0, 50), Position = UDim2.new(0.5, 0, 1, 70), AnchorPoint = Vector2.new(0.5, 1), BackgroundColor3 = Color3.fromRGB(12,12,13), Visible = false, ZIndex = 400 }, SG, 10, Color3.fromRGB(255,215,70), 1.6)
+local Toast = mk("Frame", { Size = UDim2.new(0, 360, 0, 58), Position = UDim2.new(0.5, 0, 1, 84), AnchorPoint = Vector2.new(0.5, 1), BackgroundColor3 = Color3.fromRGB(12,12,13), Visible = false, ZIndex = 400 }, SG, 10, Color3.fromRGB(255,215,70), 1.6)
 mk("Frame", { Size = UDim2.new(0, 3, 1, -12), Position = UDim2.new(0, 8, 0, 6), BackgroundColor3 = Color3.fromRGB(255,215,70), BorderSizePixel = 0, ZIndex = 401 }, Toast, 2)
-local toastHead = mk("TextLabel", { Size = UDim2.new(1, -26, 0, 15), Position = UDim2.new(0, 18, 0, 7), BackgroundTransparency = 1, Text = "ДОСТИЖЕНИЕ", TextColor3 = Color3.fromRGB(150,150,150), Font = Enum.Font.GothamBold, TextSize = 9, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 401 }, Toast)
-local toastBody = mk("TextLabel", { Size = UDim2.new(1, -26, 0, 24), Position = UDim2.new(0, 18, 0, 22), BackgroundTransparency = 1, TextColor3 = Color3.fromRGB(255,215,70), Font = Enum.Font.GothamBlack, TextSize = 12, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 401 }, Toast)
+local toastHead = mk("TextLabel", { Size = UDim2.new(1, -26, 0, 14), Position = UDim2.new(0, 18, 0, 8), BackgroundTransparency = 1, Text = "ДОСТИЖЕНИЕ", TextColor3 = Color3.fromRGB(150,150,150), Font = Enum.Font.GothamBold, TextSize = 9, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 401 }, Toast)
+local toastBody = mk("TextLabel", { Size = UDim2.new(1, -26, 0, 30), Position = UDim2.new(0, 18, 0, 22), BackgroundTransparency = 1, TextColor3 = Color3.fromRGB(255,215,70), Font = Enum.Font.GothamBlack, TextSize = 12, TextXAlignment = Enum.TextXAlignment.Left, TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top, ZIndex = 401 }, Toast)
 
 local toastQueue, toastBusy = {}, false
 local function toast(title, kind)
@@ -455,9 +457,9 @@ local function toast(title, kind)
 			toastHead.Text = item.k
 			toastBody.Text = item.t
 			Toast.Visible = true
-			tw(Toast, 0.3, { Position = UDim2.new(0.5, 0, 1, -18) }, Enum.EasingStyle.Back)
-			task.wait(2.6)
-			tw(Toast, 0.25, { Position = UDim2.new(0.5, 0, 1, 70) })
+			tw(Toast, 0.3, { Position = UDim2.new(0.5, 0, 1, -14) }, Enum.EasingStyle.Back)
+			task.wait(2.8)
+			tw(Toast, 0.25, { Position = UDim2.new(0.5, 0, 1, 84) })
 			task.wait(0.3)
 			Toast.Visible = false
 		end
@@ -1131,7 +1133,9 @@ local function buildProfile()
 		local equipped = Stats.equipped == f.id
 		entry.swStroke.Transparency = locked and 0.72 or 0
 		entry.nm.TextColor3 = locked and Color3.fromRGB(150,154,162) or Color3.new(1,1,1)
-		entry.row:FindFirstChildOfClass("UIStroke").Color = locked and Color3.fromRGB(50,52,58) or f.c1
+		local rowStroke = entry.row:FindFirstChildOfClass("UIStroke")
+		rowStroke.Color = locked and Color3.fromRGB(50,52,58) or f.c1
+		strokeBase[rowStroke] = { c = rowStroke.Color, t = 1 }
 		if equipped then
 			entry.st.Text = "НАДЕТА"
 			entry.st.TextColor3 = Color3.fromRGB(120,255,160)
@@ -1164,6 +1168,7 @@ local function buildProfile()
 			if not isFrameOpen(f) then
 				flashStroke(row, Color3.fromRGB(255,110,120))
 				shake(row)
+				task.delay(0.45, function() paint(entry) end)
 				toast("Нужно достижение: " .. achName(f.achKey), "РАМКА ЗАКРЫТА")
 				return
 			end
@@ -1186,28 +1191,33 @@ local function buildProfile()
 
 	refreshFrames = function() for _, r in ipairs(frameRows) do paint(r) end end
 
-	-- Лидерборд топ-3
+	-- Лидерборд топ-10
 	local LBBg = mk("Frame", { Size = UDim2.new(1, 0, 1, 0), BackgroundColor3 = Color3.new(0,0,0), BackgroundTransparency = 0.6, Visible = false, ZIndex = 310 }, Main)
-	local LB = mk("Frame", { Size = UDim2.fromOffset(300, 262), Position = UDim2.new(0.5, 0, 0.5, 0), AnchorPoint = Vector2.new(0.5, 0.5), BackgroundColor3 = Color3.fromRGB(7,7,8), ZIndex = 311 }, LBBg, 16, Color3.fromRGB(232,50,58), 1.6)
-	mk("TextLabel", { Size = UDim2.new(1, -50, 0, 20), Position = UDim2.new(0, 12, 0, 12), BackgroundTransparency = 1, Text = "ЛИДЕРБОРД", Font = Enum.Font.GothamBlack, TextSize = 13, TextColor3 = Color3.new(1,1,1), TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 312 }, LB)
+	local LB = mk("Frame", { Size = UDim2.fromOffset(340, 310), Position = UDim2.new(0.5, 0, 0.5, 0), AnchorPoint = Vector2.new(0.5, 0.5), BackgroundColor3 = Color3.fromRGB(7,7,8), ZIndex = 311 }, LBBg, 16, Color3.fromRGB(232,50,58), 1.6)
+	mk("TextLabel", { Size = UDim2.new(1, -50, 0, 18), Position = UDim2.new(0, 14, 0, 12), BackgroundTransparency = 1, Text = "ЛИДЕРБОРД", Font = Enum.Font.GothamBlack, TextSize = 13, TextColor3 = Color3.new(1,1,1), TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 312 }, LB)
+	mk("TextLabel", { Size = UDim2.new(1, -50, 0, 12), Position = UDim2.new(0, 14, 0, 28), BackgroundTransparency = 1, Text = "ТОП-10 ПО ОЧКАМ", Font = Enum.Font.GothamBold, TextSize = 8, TextColor3 = Color3.fromRGB(130,134,142), TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 312 }, LB)
 	local lbClose = mk("TextButton", { Size = UDim2.fromOffset(24, 24), Position = UDim2.new(1, -34, 0, 10), Text = "X", Font = Enum.Font.GothamBlack, TextSize = 11, BackgroundColor3 = Color3.fromRGB(30,16,18), TextColor3 = Color3.fromRGB(255,120,130), AutoButtonColor = false, ZIndex = 312 }, LB, 6, Color3.fromRGB(232,80,90), 1.2)
 
-	local medals = {
-		{ col = Color3.fromRGB(255,199,0), txt = Color3.new(1,1,1), label = "ТОП 1" },
-		{ col = Color3.fromRGB(158,158,158), txt = Color3.new(1,1,1), label = "ТОП 2" },
-		{ col = Color3.fromRGB(148,88,54), txt = Color3.fromRGB(18,10,6), label = "ТОП 3" },
-	}
+	local lbScroll = mk("ScrollingFrame", { Size = UDim2.new(1, -24, 1, -86), Position = UDim2.fromOffset(12, 46), BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 3, ScrollBarImageColor3 = Color3.fromRGB(90,94,102), CanvasSize = UDim2.new(0,0,0,0), ZIndex = 312 }, LB)
+	local lbLay = Instance.new("UIListLayout", lbScroll)
+	lbLay.Padding = UDim.new(0, 4)
+	lbLay.SortOrder = Enum.SortOrder.LayoutOrder
+
 	local lbRows = {}
-	for i, m in ipairs(medals) do
-		local row = mk("Frame", { Size = UDim2.new(1, -24, 0, 48), Position = UDim2.new(0, 12, 0, 40 + (i - 1) * 56), BackgroundColor3 = m.col, BorderSizePixel = 0, ZIndex = 312 }, LB, 6)
-		mk("TextLabel", { Size = UDim2.new(0, 52, 1, 0), Position = UDim2.new(0, 8, 0, 0), BackgroundTransparency = 1, Text = m.label, Font = Enum.Font.GothamBlack, TextSize = 11, TextColor3 = m.txt, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 313 }, row)
-		local nm = mk("TextLabel", { Size = UDim2.new(1, -134, 1, 0), Position = UDim2.new(0, 62, 0, 0), BackgroundTransparency = 1, Text = "—", Font = Enum.Font.GothamBold, TextSize = 11, TextColor3 = m.txt, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 313 }, row)
-		local pts = mk("TextLabel", { Size = UDim2.new(0, 58, 1, 0), Position = UDim2.new(1, -66, 0, 0), BackgroundTransparency = 1, Text = "", Font = Enum.Font.GothamBlack, TextSize = 11, TextColor3 = m.txt, TextXAlignment = Enum.TextXAlignment.Right, ZIndex = 313 }, row)
-		table.insert(lbRows, { name = nm, pts = pts })
+	for i = 1, 10 do
+		local bg = (i == 1 and Color3.fromRGB(255,199,0)) or (i == 2 and Color3.fromRGB(178,178,178)) or (i == 3 and Color3.fromRGB(168,102,62)) or Color3.fromRGB(18,19,22)
+		local dark = (i > 3)
+		local txtCol = dark and Color3.fromRGB(225,228,235) or Color3.fromRGB(16,12,6)
+		local row = mk("Frame", { Size = UDim2.new(1, 0, 0, 24), LayoutOrder = i, BackgroundColor3 = bg, BorderSizePixel = 0, ZIndex = 312 }, lbScroll, 5, Color3.fromRGB(40,42,48), 1)
+		mk("TextLabel", { Size = UDim2.fromOffset(22, 24), BackgroundTransparency = 1, Text = (i == 1 and "👑") or tostring(i), Font = Enum.Font.GothamBlack, TextSize = 9, TextColor3 = txtCol, ZIndex = 313 }, row)
+		local av = mk("ImageLabel", { Size = UDim2.fromOffset(18, 18), Position = UDim2.fromOffset(24, 3), BackgroundColor3 = Color3.fromRGB(30,32,36), Image = "", ZIndex = 313 }, row, 9)
+		local nm = mk("TextLabel", { Size = UDim2.new(1, -110, 0, 24), Position = UDim2.fromOffset(48, 0), BackgroundTransparency = 1, Text = "—", Font = Enum.Font.GothamBold, TextSize = 9, TextColor3 = txtCol, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 313 }, row)
+		local pts = mk("TextLabel", { Size = UDim2.new(0, 54, 0, 24), Position = UDim2.new(1, -60, 0, 0), BackgroundTransparency = 1, Text = "", Font = Enum.Font.GothamBlack, TextSize = 9, TextColor3 = txtCol, TextXAlignment = Enum.TextXAlignment.Right, ZIndex = 313 }, row)
+		table.insert(lbRows, { row = row, nm = nm, pts = pts, av = av })
 	end
 
-	local lbNote = mk("TextLabel", { Size = UDim2.new(1, -24, 0, 16), Position = UDim2.new(0, 12, 0, 216), BackgroundTransparency = 1, Text = "", Font = Enum.Font.Gotham, TextSize = 9, TextColor3 = Color3.fromRGB(140,144,152), TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 312 }, LB)
-	local lbRefresh = mk("TextButton", { Size = UDim2.new(1, -24, 0, 24), Position = UDim2.new(0, 12, 0, 232), Text = "Обновить", Font = Enum.Font.GothamBold, TextSize = 10, BackgroundColor3 = Color3.fromRGB(24,25,29), TextColor3 = Color3.fromRGB(220,224,232), AutoButtonColor = false, ZIndex = 312 }, LB, 6, Color3.fromRGB(70,74,82), 1)
+	local lbNote = mk("TextLabel", { Size = UDim2.new(1, -24, 0, 14), Position = UDim2.new(0, 12, 1, -34), BackgroundTransparency = 1, Text = "", Font = Enum.Font.Gotham, TextSize = 8, TextColor3 = Color3.fromRGB(140,144,152), TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 312 }, LB)
+	local lbRefresh = mk("TextButton", { Size = UDim2.new(1, -24, 0, 20), Position = UDim2.new(0, 12, 1, -18), Text = "Обновить", Font = Enum.Font.GothamBold, TextSize = 9, BackgroundColor3 = Color3.fromRGB(24,25,29), TextColor3 = Color3.fromRGB(220,224,232), AutoButtonColor = false, ZIndex = 312 }, LB, 6, Color3.fromRGB(70,74,82), 1)
 
 	local function loadLB()
 		lbNote.Text = "Загрузка..."
@@ -1219,27 +1229,39 @@ local function buildProfile()
 			end
 			local ok2, data = pcall(function() return HttpService:JSONDecode(body) end)
 			if not ok2 or type(data) ~= "table" then
-				lbNote.Text = "Пусто."
+				lbNote.Text = "Пока пусто."
 				return
 			end
 			local list = {}
-			for _, rec in pairs(data) do
+			for uid, rec in pairs(data) do
 				if type(rec) == "table" then
-					table.insert(list, { name = tostring(rec.name or "?"), points = tonumber(rec.points) or 0 })
+					table.insert(list, { id = tonumber(uid) or 0, name = tostring(rec.name or "?"), points = tonumber(rec.points) or 0 })
 				end
 			end
 			table.sort(list, function(a, b) return a.points > b.points end)
 
 			for i, r in ipairs(lbRows) do
 				local rec = list[i]
-				r.name.Text = rec and rec.name or "—"
-				r.pts.Text = rec and tostring(rec.points) or ""
+				local st = r.row:FindFirstChildOfClass("UIStroke")
 				if rec then
-					r.name.TextTransparency = 1
-					tw(r.name, 0.25, { TextTransparency = 0 })
+					r.nm.Text = rec.name .. (rec.id == LP.UserId and "  (ты)" or "")
+					r.pts.Text = tostring(rec.points)
+					r.av.Image = rec.id > 0 and ("rbxthumb://type=AvatarHeadShot&id=" .. rec.id .. "&w=48&h=48") or ""
+					if rec.id == LP.UserId then
+						st.Color = Color3.fromRGB(120,255,160)
+						st.Transparency = 0
+					else
+						st.Color = Color3.fromRGB(40,42,48)
+						st.Transparency = 1
+					end
+				else
+					r.nm.Text = "—"
+					r.pts.Text = ""
+					r.av.Image = ""
+					st.Transparency = 1
 				end
 			end
-			lbNote.Text = #list == 0 and "Пока никого нет." or ("Всего участников: " .. #list)
+			lbNote.Text = #list == 0 and "Ещё никто не запускал." or ("Всего участников: " .. #list)
 		end)
 	end
 
@@ -1247,11 +1269,12 @@ local function buildProfile()
 		LBBg.Visible = true
 		LBBg.BackgroundTransparency = 1
 		tw(LBBg, 0.2, { BackgroundTransparency = 0.6 })
-		LB.Size = UDim2.fromOffset(264, 262)
-		tw(LB, 0.3, { Size = UDim2.fromOffset(300, 262) }, Enum.EasingStyle.Back)
+		LB.Size = UDim2.fromOffset(300, 310)
+		tw(LB, 0.3, { Size = UDim2.fromOffset(340, 310) }, Enum.EasingStyle.Back)
 		for _, r in ipairs(lbRows) do
-			r.name.Text = "—"
+			r.nm.Text = "—"
 			r.pts.Text = ""
+			r.av.Image = ""
 		end
 		loadLB()
 	end
@@ -1260,7 +1283,7 @@ local function buildProfile()
 	bind(lbRefresh.MouseButton1Click, function() pressScale(lbRefresh, 0.96); loadLB() end)
 	bind(lbClose.MouseButton1Click, function()
 		pressScale(lbClose, 0.9)
-		tw(LB, 0.16, { Size = UDim2.fromOffset(282, 250) }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+		tw(LB, 0.16, { Size = UDim2.fromOffset(320, 296) }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
 		tw(LBBg, 0.18, { BackgroundTransparency = 1 })
 		task.delay(0.2, function() LBBg.Visible = false end)
 	end)
@@ -1417,6 +1440,7 @@ if not okS then warn("[CoolHub] настройки: " .. tostring(errS)) end
 function syncFirebase()
 	if not LP.UserId or LP.UserId == 0 then return false end
 	return httpJson(CONFIG.firebase .. "/users/" .. LP.UserId .. ".json", "PUT", {
+		userId = LP.UserId,
 		name = LP.DisplayName,
 		points = countUnlocked() * 10 + Stats.runsTotal + math.floor(Stats.minutesTotal / 5),
 		rank = getRankInfo(),
