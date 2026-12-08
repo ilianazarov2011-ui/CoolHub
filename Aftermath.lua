@@ -38,6 +38,8 @@ local STATE = {
     esp = { gen = false, pipes = false, grid = false, valve = false, door = false, hammer = false, exit = false },
 }
 
+local presses = 0
+
 local Events = RS:FindFirstChild("Events")
 if not Events then Events = RS:WaitForChild("Events", 5) end
 local GameConfig = RS:FindFirstChild("GameConfig")
@@ -92,10 +94,15 @@ local function click(b, fn)
     local function run()
         if busy then return end
         busy = true
-        pcall(fn)
-        task.delay(0.15, function() busy = false end)
+        presses += 1
+        task.spawn(function() pcall(fn) end)
+        task.delay(0.18, function() busy = false end)
     end
-    b.Activated:Connect(run)
+    b.InputBegan:Connect(function(i)
+        if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then
+            run()
+        end
+    end)
     b.MouseButton1Click:Connect(run)
 end
 
@@ -544,13 +551,24 @@ end
 
 local guiParent = (type(gethui) == "function" and gethui()) or CG
 if not pcall(function() return guiParent.Name end) then guiParent = LP:WaitForChild("PlayerGui") end
-if guiParent:FindFirstChild("CoolHub_AFTERMATH_FE") then guiParent.CoolHub_AFTERMATH_FE:Destroy() end
+
+-- зачистка старых окон AFTERMATH из всех контейнеров
+for _, root in ipairs({ guiParent, CG, LP:FindFirstChild("PlayerGui") }) do
+    if root then
+        for _, g in ipairs(root:GetChildren()) do
+            if g:IsA("ScreenGui") and string.find(g.Name:lower(), "aftermath") then
+                pcall(function() g:Destroy() end)
+            end
+        end
+    end
+end
 
 local SG = Instance.new("ScreenGui", guiParent)
-SG.Name = "CoolHub_AFTERMATH_FE"
+SG.Name = "CoolHub_AFTERMATH_" .. tostring(math.random(1000, 9999))
 SG.ResetOnSpawn = false
 SG.IgnoreGuiInset = false
-SG.DisplayOrder = 9998
+SG.DisplayOrder = 999999
+SG.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 
 local TOP_INSET, BOTTOM_GAP = 34, 96
 
@@ -997,6 +1015,7 @@ local function boolMark(name)
 end
 
 local INFO_ROWS = {
+    { "Нажатий", function() return tostring(presses) end },
     { "Время", function() return cfgValue("GameTime") end },
     { "Вода", function() return cfgValue("WaterLevel") end },
     { "Блэкаут", function() return boolMark("BlackoutActive") end },
