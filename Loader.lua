@@ -78,12 +78,8 @@ end
 
 local compile = loadstring or load
 
-local function fbUrl(path)
-	return CONFIG.firebase .. path .. ".json"
-end
-
 local function fbRequest(path, method, payload)
-	local url = fbUrl(path)
+	local url = CONFIG.firebase .. path .. ".json"
 	local body = payload and Http:JSONEncode(payload) or nil
 	if REQ then
 		local ok, res = pcall(function()
@@ -92,7 +88,8 @@ local function fbRequest(path, method, payload)
 		if ok and res then return res.Body or res.body end
 	end
 	local ok2, res2 = pcall(function()
-		if method == "PUT" then return Http:RequestAsync({ Url = url, Method = method, Headers = { ["Content-Type"] = "application/json" }, Body = body })
+		if method == "PUT" then
+			return Http:RequestAsync({ Url = url, Method = method, Headers = { ["Content-Type"] = "application/json" }, Body = body })
 		end
 		return Http:GetAsync(url)
 	end)
@@ -109,12 +106,11 @@ local function defaults()
 		resets = 0, framesUsed = 0, copied = 0,
 		themesUsed = 0, playDays = 0, maxStreak = 0, dualScript = false,
 		usedGojo = false, usedBigJoin = false, bestLbRank = 9999,
-		unlocked = {}, equipped = "default", theme = "auto",
+		antiAfk = true, unlocked = {}, equipped = "default", theme = "auto",
 	}
 end
 
 local Stats = defaults()
-local achCountUnlocked = 0
 
 local function saveStats()
 	if not writefile then return end
@@ -289,12 +285,13 @@ end
 
 --==================== Темы ====================
 local Themes = {
-	standard = { label = "🖤 Стандарт", header = "COOLHUB // CLASSIC", accent = rgb(232,232,236), accentText = rgb(12,12,14), cardA = rgb(22,23,26), cardB = rgb(30,31,35), cardStroke = rgb(74,76,82), btnBg = rgb(30,31,35), btnText = rgb(232,232,236), border = rgb(228,230,236), panel = rgb(12,13,15), side = rgb(15,16,18), glowT = 0.9 },
-	winter = { label = "🎄 Зима", header = "🎄 COOLHUB // WINTER", accent = rgb(125,220,255), accentText = rgb(10,16,24), cardA = rgb(18,26,36), cardB = rgb(26,40,54), cardStroke = rgb(70,140,180), btnBg = rgb(22,40,54), btnText = rgb(160,235,255), border = rgb(255,60,80), panel = rgb(10,14,20), side = rgb(12,18,26), glowT = 0.86 },
-	halloween = { label = "🎃 Хэллоуин", header = "🎃 COOLHUB // SPOOKY", accent = rgb(255,140,35), accentText = rgb(14,10,6), cardA = rgb(28,18,10), cardB = rgb(42,26,12), cardStroke = rgb(190,90,30), btnBg = rgb(40,26,12), btnText = rgb(255,180,90), border = rgb(165,55,255), panel = rgb(14,10,8), side = rgb(20,12,8), glowT = 0.86 },
-	valentine = { label = "💖 Валентин", header = "💖 COOLHUB // LOVE", accent = rgb(255,115,175), accentText = rgb(18,8,12), cardA = rgb(30,14,22), cardB = rgb(44,20,32), cardStroke = rgb(200,70,130), btnBg = rgb(42,20,30), btnText = rgb(255,170,205), border = rgb(255,120,180), panel = rgb(16,9,13), side = rgb(22,11,17), glowT = 0.86 },
+	standard = { label = "🖤 Стандарт", header = "COOLHUB // CLASSIC", accent = rgb(232,232,236), accentText = rgb(12,12,14), cardA = rgb(28,29,32), cardStroke = rgb(96,98,104), border = rgb(228,230,236), panel = rgb(13,13,14), content = rgb(22,22,24), side = rgb(17,17,19) },
+	winter = { label = "🎄 Зима", header = "COOLHUB // WINTER", accent = rgb(125,220,255), accentText = rgb(10,16,24), cardA = rgb(18,32,40), cardStroke = rgb(92,190,225), border = rgb(232,50,58), panel = rgb(13,10,11), content = rgb(34,16,19), side = rgb(16,13,14) },
+	halloween = { label = "🎃 Хэллоуин", header = "COOLHUB // SPOOKY", accent = rgb(255,140,35), accentText = rgb(14,10,6), cardA = rgb(30,20,12), cardStroke = rgb(200,110,40), border = rgb(165,55,255), panel = rgb(14,11,9), content = rgb(38,22,12), side = rgb(18,13,9) },
+	valentine = { label = "💖 Валентин", header = "COOLHUB // LOVE", accent = rgb(255,115,175), accentText = rgb(18,8,12), cardA = rgb(32,16,24), cardStroke = rgb(210,90,150), border = rgb(255,120,180), panel = rgb(16,9,13), content = rgb(40,18,28), side = rgb(20,11,16) },
 }
 local themeKeys = { "standard", "winter", "halloween", "valentine" }
+
 local function seasonTheme()
 	local m, d = tonumber(os.date("%m")) or 1, tonumber(os.date("%d")) or 1
 	if (m == 10 and d >= 20) or (m == 11 and d <= 5) then return "halloween" end
@@ -302,10 +299,9 @@ local function seasonTheme()
 	if m == 2 and d >= 10 and d <= 18 then return "valentine" end
 	return "standard"
 end
+
 local function activeTheme()
-	local t = Themes[Stats.theme]
-	if t then return t end
-	return Themes[seasonTheme()]
+	return Themes[Stats.theme] or Themes[seasonTheme()]
 end
 
 --==================== База ====================
@@ -330,7 +326,6 @@ local function checkAchievements()
 	for _, a in ipairs(achList) do
 		if not Stats.unlocked[a.key] and getAchCur(a) >= a.goal then
 			Stats.unlocked[a.key] = true
-			achCountUnlocked = countUnlocked()
 			toast(a.name .. " — открыто!", "ДОСТИЖЕНИЕ")
 			saveStats()
 			pcall(syncFirebase)
@@ -339,13 +334,11 @@ local function checkAchievements()
 	end
 end
 
---==================== Firebase ====================
 function syncFirebase()
 	if not CONFIG.firebase or CONFIG.firebase:find("YOUR-PROJECT") then return end
-	local rank = getRankInfo()
 	fbRequest("/users/" .. UID, "PUT", {
 		name = LP.DisplayName,
-		rank = rank,
+		rank = getRankInfo(),
 		ach = countUnlocked(),
 		total = #achList,
 		minutes = Stats.minutesTotal,
@@ -357,11 +350,21 @@ function syncFirebase()
 	})
 end
 
---==================== UI ====================
-local guiParent = (type(gethui) == "function" and gethui()) or CoreGui
+--==================== Очистка старых окон ====================
+local containers = {}
+if type(gethui) == "function" then
+	local ok, h = pcall(gethui)
+	if ok and h then table.insert(containers, h) end
+end
+table.insert(containers, CoreGui)
+if LP:FindFirstChild("PlayerGui") then table.insert(containers, LP.PlayerGui) end
+for _, c in ipairs(containers) do
+	for _, g in ipairs(c:GetChildren()) do
+		if g:IsA("ScreenGui") and g.Name:find("CoolHub") then pcall(function() g:Destroy() end) end
+	end
+end
+local guiParent = containers[1]
 if not pcall(function() return guiParent.Name end) then guiParent = LP:WaitForChild("PlayerGui") end
-local old = guiParent:FindFirstChild("CoolHub_Loader")
-if old then old:Destroy() end
 
 local conns = {}
 local function bind(sig, fn)
@@ -376,7 +379,7 @@ SG.ZIndexBehavior = E.ZIndexBehavior.Sibling
 SG.Parent = guiParent
 bind(SG.Destroying, function() for _, c in ipairs(conns) do pcall(function() c:Disconnect() end) end end)
 
-local paintStroke, paintFill, paintGlow, cardParts, achRows = {}, {}, {}, {}, {}
+local paintStroke, paintGlow, cardParts, achRows, garlandDots = {}, {}, {}, {}, {}
 
 local function mk(cls, props, parent, rad, sc, th, kind)
 	local o = new(cls)
@@ -388,9 +391,7 @@ local function mk(cls, props, parent, rad, sc, th, kind)
 		st.ApplyStrokeMode, st.LineJoinMode = E.ApplyStrokeMode.Border, E.LineJoinMode.Round
 	end
 	if parent then o.Parent = parent end
-	if kind == "stroke" then table.insert(paintStroke, o)
-	elseif kind == "fill" then table.insert(paintFill, o)
-	elseif kind == "glow" then table.insert(paintGlow, o) end
+	if kind == "stroke" then table.insert(paintStroke, o) end
 	return o
 end
 
@@ -431,7 +432,10 @@ local function flashStroke(o, col, thick)
 	local st = o:FindFirstChildOfClass("UIStroke")
 	if not st then return end
 	local baseCol, baseThick = strokeBase[o], strokeBase[o .. "t"]
-	if not baseCol then baseCol = st.Color; baseThick = st.Thickness; strokeBase[o] = baseCol; strokeBase[o .. "t"] = baseThick end
+	if not baseCol then
+		baseCol, baseThick = st.Color, st.Thickness
+		strokeBase[o], strokeBase[o .. "t"] = baseCol, baseThick
+	end
 	st.Color, st.Thickness = col, thick or (baseThick + 1)
 	task.delay(0.22, function()
 		if st.Parent then tw(st, 0.25, { Color = baseCol, Thickness = baseThick }) end
@@ -443,9 +447,9 @@ local function insideRect(gui, pos)
 	return pos.X >= a.X and pos.X <= a.X + s.X and pos.Y >= a.Y and pos.Y <= a.Y + s.Y
 end
 
-local W, H, TOAST_LANE = 356, 486, 100
-local Main = FR(SG, { Size = off(W,H), Position = off(0,0), BackgroundColor3 = rgb(12,13,15), ClipsDescendants = true, ZIndex = 10 }, 14, rgb(228,230,236), 1.2, "stroke")
-table.insert(paintStroke, Main)
+--==================== Окно ====================
+local W, H, TOAST_LANE = 460, 300, 100
+local Main = FR(SG, { Size = off(W,H), Position = off(0,0), BackgroundColor3 = rgb(13,10,11), ClipsDescendants = true, ZIndex = 10 }, 12, rgb(232,50,58), 1.6, "stroke")
 local mScale = new("UIScale", Main)
 
 local function viewport()
@@ -461,7 +465,7 @@ local function clampWindow()
 end
 local function computeScale()
 	local vp = viewport()
-	mScale.Scale = math.clamp(math.min((vp.Y - TOAST_LANE - 16) / H, (vp.X - 16) / W, 1), 0.5, 1)
+	mScale.Scale = math.clamp(math.min((vp.Y - TOAST_LANE - 16) / H, (vp.X - 16) / W, 1.9), 0.5, 1.9)
 end
 local function placeWindow()
 	local vp, sc = viewport(), mScale.Scale
@@ -475,21 +479,33 @@ if workspace.CurrentCamera then
 end
 
 -- шапка
-local Head = FR(Main, { Size = ud(1,0,0,38), BackgroundColor3 = rgb(15,16,18), BorderSizePixel = 0, ZIndex = 12 }, 0)
-local HeadTitle = L(Head, { Size = ud(1,-92,0,16), Position = off(12,5), BackgroundTransparency = 1, Text = "COOLHUB // CLASSIC", TextColor3 = W1, Font = E.Font.GothamBlack, TextSize = 11, TextXAlignment = E.TextXAlignment.Left, TextTruncate = E.TextTruncate.AtEnd, ZIndex = 13 })
-local HeadSub = L(Head, { Size = ud(1,-92,0,10), Position = off(12,22), BackgroundTransparency = 1, Text = "ЗАГРУЗЧИК СКРИПТОВ", TextColor3 = rgb(120,124,132), Font = E.Font.GothamBold, TextSize = 8, TextXAlignment = E.TextXAlignment.Left, ZIndex = 13 })
-local closeBtn = B(Head, { Size = off(26,26), Position = ud(1,-34,0,6), BackgroundColor3 = rgb(24,25,29), Text = "✕", TextColor3 = W1, Font = E.Font.GothamBold, TextSize = 12, ZIndex = 13, AutoButtonColor = false }, 7, rgb(70,72,80), 1)
-local minBtn = B(Head, { Size = off(26,26), Position = ud(1,-64,0,6), BackgroundColor3 = rgb(24,25,29), Text = "—", TextColor3 = W1, Font = E.Font.GothamBold, TextSize = 12, ZIndex = 13, AutoButtonColor = false }, 7, rgb(70,72,80), 1)
+local Head = FR(Main, { Size = ud(1,0,0,44), BackgroundColor3 = rgb(13,10,11), BorderSizePixel = 0, ZIndex = 12 })
+local HeadTitle = L(Head, { Size = ud(1,-124,0,16), Position = off(12,7), BackgroundTransparency = 1, Text = "COOLHUB // CLASSIC", TextColor3 = W1, Font = E.Font.GothamBlack, TextSize = 13, TextXAlignment = E.TextXAlignment.Left, TextTruncate = E.TextTruncate.AtEnd, ZIndex = 13 })
+local HeadSub = L(Head, { Size = ud(1,-124,0,10), Position = off(12,26), BackgroundTransparency = 1, Text = "ЗАГРУЗЧИК СКРИПТОВ", TextColor3 = rgb(130,132,138), Font = E.Font.GothamBold, TextSize = 8, TextXAlignment = E.TextXAlignment.Left, ZIndex = 13 })
+local verLbl = L(Head, { Size = off(34,14), Position = ud(1,-136,0,16), BackgroundTransparency = 1, Text = "v1.0", TextColor3 = rgb(120,122,128), Font = E.Font.GothamBold, TextSize = 9, TextXAlignment = E.TextXAlignment.Right, ZIndex = 13 })
+local minBtn = B(Head, { Size = off(30,26), Position = ud(1,-68,0,9), BackgroundColor3 = rgb(18,16,17), Text = "—", TextColor3 = rgb(125,220,255), Font = E.Font.GothamBlack, TextSize = 14, ZIndex = 13, AutoButtonColor = false }, 7, rgb(125,220,255), 1.4, "stroke")
+local closeBtn = B(Head, { Size = off(30,26), Position = ud(1,-34,0,9), BackgroundColor3 = rgb(18,16,17), Text = "✕", TextColor3 = rgb(232,50,58), Font = E.Font.GothamBlack, TextSize = 12, ZIndex = 13, AutoButtonColor = false }, 7, rgb(125,220,255), 1.4, "stroke")
+
+-- гирлянда и бейдж
+local Garland = FR(Main, { Size = ud(1,0,0,14), Position = off(0,43), BackgroundTransparency = 1, ZIndex = 13 })
+FR(Garland, { Size = ud(1,0,0,1), Position = off(0,7), BackgroundColor3 = rgb(60,62,70), BorderSizePixel = 0, ZIndex = 13 }, 0)
+for i = 1, 28 do
+	local d = FR(Garland, { Size = off(4,4), Position = ud((i - 0.5) / 28, 0, 0, 5), BackgroundColor3 = rgb(125,220,255), BorderSizePixel = 0, ZIndex = 14 }, 99)
+	table.insert(garlandDots, d)
+end
+local Badge = FR(Main, { Size = off(46,46), Position = ud(0.5,0,0,20), AnchorPoint = Vector2.new(0.5,0), BackgroundColor3 = rgb(13,10,11), ZIndex = 15 }, 99, rgb(125,220,255), 1.6, "stroke")
+local badgeTxt = L(Badge, { Size = ud(1,0,1,0), BackgroundTransparency = 1, Text = "👺", TextSize = 22, TextColor3 = W1, TextXAlignment = E.TextXAlignment.Center, TextYAlignment = E.TextYAlignment.Center, ZIndex = 16 })
 
 -- сайдбар
-local Side = FR(Main, { Size = off(112,1), Position = off(0,38), BackgroundColor3 = rgb(15,16,18), BorderSizePixel = 0, ZIndex = 12 })
-local tabs = { { "🎮", "СКРИПТЫ" }, { "🧰", "УТИЛИТЫ" }, { "👤", "ПРОФИЛЬ" }, { "🏆", "АЧИВКИ" }, { "⚙️", "ТЕМЫ" } }
+local Side = FR(Main, { Size = ud(0,104,1,-70), Position = off(8,62), BackgroundColor3 = rgb(16,13,14), ZIndex = 12 }, 12, rgb(125,220,255), 1.2, "stroke")
+local tabs = { { "🎮", "Скрипты" }, { "🧰", "Утилиты" }, { "👤", "Профиль" }, { "🏆", "Достижения" }, { "⚙️", "Настройки" } }
 local tabBtns, pages = {}, {}
 
-local Content = FR(Main, { Size = ud(1,-112,1,-38), Position = off(112,38), BackgroundTransparency = 1, ZIndex = 11 })
+local Content = FR(Main, { Size = ud(1,-128,1,-70), Position = off(120,62), BackgroundColor3 = rgb(34,16,19), ZIndex = 11 }, 12)
 
 for i, t in ipairs(tabs) do
-	local b = B(Side, { Size = ud(1,-14,0,44), Position = off(7, 8 + (i-1) * 50), BackgroundColor3 = rgb(20,21,24), Text = t[1] .. "\n" .. t[2], TextColor3 = rgb(180,182,188), Font = E.Font.GothamBold, TextSize = 9, ZIndex = 13, AutoButtonColor = false }, 9, rgb(60,62,70), 1)
+	local b = B(Side, { Size = ud(1,-12,0,36), Position = off(6, 6 + (i - 1) * 41), BackgroundColor3 = rgb(20,17,18), Text = t[1] .. "  " .. t[2], TextColor3 = rgb(190,192,198), Font = E.Font.GothamBold, TextSize = 10, TextXAlignment = E.TextXAlignment.Left, ZIndex = 13, AutoButtonColor = false }, 9, rgb(125,220,255), 1.2, "stroke")
+	mk("UIPadding", { PaddingLeft = UDim.new(0,9) }, b)
 	table.insert(tabBtns, b)
 	local pg = new("ScrollingFrame")
 	pg.Size, pg.BackgroundTransparency, pg.BorderSizePixel = ud(1,0,1,0), 1, 0
@@ -502,11 +518,15 @@ end
 local curTab = 1
 local function setTab(i)
 	curTab = i
+	local t = activeTheme()
 	for idx, b in ipairs(tabBtns) do
-		b.TextColor3 = (idx == i) and activeTheme().accent or rgb(180,182,188)
-		b:FindFirstChildOfClass("UIStroke").Color = (idx == i) and activeTheme().accent or rgb(60,62,70)
+		local st = b:FindFirstChildOfClass("UIStroke")
+		local on = idx == i
+		b.TextColor3 = on and t.accent or rgb(190,192,198)
+		b.BackgroundColor3 = on and rgb(26,22,23) or rgb(20,17,18)
+		if st then st.Color, st.Thickness = t.accent, on and 2 or 1.2 end
 	end
-	for idx, pg in ipairs(pages) do pg.Visible = (idx == i) end
+	for idx, pg in ipairs(pages) do pg.Visible = idx == i end
 end
 
 --==================== Тосты ====================
@@ -518,9 +538,8 @@ local toastBody = L(Toast, { Size = ud(1,-26,0,28), Position = off(18,22), Backg
 --==================== Модалка ====================
 local ModalBg = FR(SG, { Size = ud(1,0,1,0), BackgroundColor3 = Color3.new(0,0,0), BackgroundTransparency = 0.55, Visible = false, ZIndex = 330 }, 0)
 local Modal = FR(ModalBg, { Size = ud(0,300,0,0), AutomaticSize = E.AutomaticSize.Y, Position = ud(0.5,0,0.5,40), AnchorPoint = Vector2.new(0.5,0.5), BackgroundColor3 = rgb(16,17,20), ZIndex = 331 }, 14, rgb(228,230,236), 1.4)
-new("UIPadding", Modal).PaddingTop = UDim.new(0,12)
-local mp = Modal:FindFirstChildOfClass("UIPadding")
-mp.PaddingBottom, mp.PaddingLeft, mp.PaddingRight = UDim.new(0,12), UDim.new(0,12), UDim.new(0,12)
+local mp = new("UIPadding", Modal)
+mp.PaddingTop, mp.PaddingBottom, mp.PaddingLeft, mp.PaddingRight = UDim.new(0,12), UDim.new(0,12), UDim.new(0,12), UDim.new(0,12)
 local mList = new("UIListLayout", Modal)
 mList.Padding, mList.SortOrder = UDim.new(0,8), E.SortOrder.LayoutOrder
 
@@ -550,7 +569,7 @@ local function openModal(title, body, iconUrl, placeId, action)
 	btnYes.Text = "Запустить"
 	btnYes.BackgroundColor3 = rgb(232,232,236)
 	btnYes.TextColor3 = rgb(12,12,14)
-	mIcon.Visible = (placeId ~= nil)
+	mIcon.Visible = placeId ~= nil
 	mIcon.Image = iconUrl or ""
 	if placeId == nil then
 		mCap.Text = "ПОДТВЕРЖДЕНИЕ"
@@ -603,8 +622,8 @@ end)
 
 --==================== Скрипты ====================
 local scripts = {
-	{ id = "sfoth", name = "Dark SFOTH", desc = "360° хитбокс, пресеты образов, авто-сбор мечей", file = "DarkSFOTH.lua", placeIds = { 114899836055363 } },
-	{ id = "aftermath", name = "Aftermath", desc = "ESP игроков и генераторов, авто-починка, анти-инфекция", file = "Aftermath.lua", placeIds = { 100915453230971 } },
+	{ id = "sfoth", name = "Dark SFOTH", desc = "360° хитбокс, пресеты образов и авто-сбор мечей", file = "DarkSFOTH.lua", placeIds = { 114899836055363 } },
+	{ id = "aftermath", name = "Aftermath", desc = "ESP игроков и генераторов, авто-починка и анти-инфекция", file = "Aftermath.lua", placeIds = { 100915453230971 } },
 	{ id = "residence", name = "Residence Massacre", desc = "ESP аномалий и генераторов, авто-ремонт", file = "Residence.lua", placeIds = { 14437001043 } },
 }
 
@@ -652,39 +671,45 @@ local function askConfirm(item)
 	end
 end
 
--- сетка 2 в ряд, как в прежней версии
-mk("UIGridLayout", { CellSize = ud(0.485,0,0,78), CellPadding = ud(0.03,0,0,8) }, pages[1], nil, nil, nil)
-pages[1].CanvasSize = ud(0,0,0,180)
+local GAP, CH = 10, 108
+local CW = (460 - 128 - GAP) / 2 - 4
+pages[1].CanvasSize = ud(0,0,0,CH * 2 + GAP * 3)
 
-for _, item in ipairs(scripts) do
-	local okCard, errCard = pcall(function()
-		local here = isCurrentGame(item)
-		local card = FR(pages[1], { BackgroundColor3 = rgb(22,23,26), ClipsDescendants = true, ZIndex = 2 }, 10, here and W1 or rgb(74,76,82), here and 2 or 1)
+local slots = {
+	{ x = 8, y = 8 },
+	{ x = 8 + CW + GAP, y = 8 },
+	{ x = 8, y = 8 + CH + GAP },
+}
 
-		-- кнопка создаётся ПЕРВОЙ, чтобы не терялась под текстом
-		local start = B(card, { Size = off(54,30), Position = ud(1,-62,0.5,-15), Text = "Старт", Font = E.Font.GothamBold, TextSize = 11, BackgroundColor3 = rgb(232,232,236), TextColor3 = rgb(12,12,14), ZIndex = 5, AutoButtonColor = false }, 7, W1, 1.2)
-		bind(start.MouseButton1Click, function()
-			pressScale(card, 0.97); ripple(start, W1); flashStroke(start, W1, 2)
-			askConfirm(item)
+for i, item in ipairs(scripts) do
+	local slot = slots[i]
+	if slot then
+		local okCard, errCard = pcall(function()
+			local here = isCurrentGame(item)
+			local card = FR(pages[1], { Size = off(CW, CH), Position = off(slot.x, slot.y), BackgroundColor3 = rgb(18,32,40), ClipsDescendants = true, ZIndex = 2 }, 12, rgb(92,190,225), 2)
+
+			local start = B(card, { Size = ud(1,-18,0,24), Position = ud(0,9,1,-32), Text = "Старт", Font = E.Font.GothamBlack, TextSize = 10, BackgroundColor3 = rgb(18,32,40), TextColor3 = rgb(125,220,255), ZIndex = 5, AutoButtonColor = false }, 7, rgb(92,190,225), 1.4)
+			bind(start.MouseButton1Click, function()
+				pressScale(card, 0.97); ripple(start, rgb(125,220,255)); flashStroke(start, W1, 2.2)
+				askConfirm(item)
+			end)
+
+			local icon = mk("ImageLabel", { Size = off(40,40), Position = off(9,9), BackgroundColor3 = rgb(24,26,29), Image = "", ZIndex = 3 }, card, 6, rgb(92,190,225), 1.2)
+			task.spawn(function() pcall(placeIcon, item.placeIds[1], icon) end)
+
+			L(card, { Size = ud(1,-64,0,34), Position = off(56,11), BackgroundTransparency = 1, Text = item.name .. (here and " [ЗДЕСЬ]" or ""), TextColor3 = W1, Font = E.Font.GothamBlack, TextSize = 11, TextXAlignment = E.TextXAlignment.Left, TextYAlignment = E.TextYAlignment.Top, TextWrapped = true, TextTruncate = E.TextTruncate.AtEnd, ZIndex = 4 })
+			L(card, { Size = ud(1,-18,0,26), Position = off(9,52), BackgroundTransparency = 1, Text = item.desc, TextColor3 = rgb(150,152,158), Font = E.Font.Gotham, TextSize = 9, TextWrapped = true, TextXAlignment = E.TextXAlignment.Center, TextYAlignment = E.TextYAlignment.Top, TextTruncate = E.TextTruncate.AtEnd, ZIndex = 4 })
+
+			table.insert(cardParts, { card = card, icon = icon, btn = start })
 		end)
-
-		local icon = mk("ImageLabel", { Size = off(56,56), Position = ud(0,10,0.5,-28), BackgroundColor3 = rgb(28,29,33), Image = "", ZIndex = 3 }, card, 8, here and W1 or rgb(70,72,80), 1.2)
-		task.spawn(function() pcall(placeIcon, item.placeIds[1], icon) end)
-
-		L(card, { Size = ud(1,-136,0,20), Position = off(74,6), BackgroundTransparency = 1, Text = item.name .. (here and " [ЗДЕСЬ]" or ""), TextColor3 = W1, Font = E.Font.GothamBlack, TextSize = 11, TextXAlignment = E.TextXAlignment.Left, TextTruncate = E.TextTruncate.AtEnd, ZIndex = 4 })
-		L(card, { Size = ud(1,-136,0,40), Position = off(74,26), BackgroundTransparency = 1, Text = item.desc, TextColor3 = rgb(168,170,176), Font = E.Font.Gotham, TextSize = 9, TextWrapped = true, TextXAlignment = E.TextXAlignment.Left, TextYAlignment = E.TextYAlignment.Top, TextTruncate = E.TextTruncate.AtEnd, ZIndex = 4 })
-
-		local glow = FR(card, { Size = ud(1,8,1,8), Position = ud(0,-4,0,-4), BackgroundColor3 = activeTheme().accent, BackgroundTransparency = 0.9, BorderSizePixel = 0, ZIndex = 1 }, 14)
-		table.insert(paintGlow, glow)
-		table.insert(cardParts, { card = card, icon = icon, btn = start, glow = glow })
-	end)
-	if not okCard then warn("[CoolHub] карточка: " .. tostring(errCard)) end
+		if not okCard then warn("[CoolHub] карточка: " .. tostring(errCard)) end
+	end
 end
 
 --==================== Утилиты ====================
 mk("UIListLayout", { Padding = UDim.new(0,7) }, pages[2])
 local function addUtilBtn(text, cb)
-	local b = B(pages[2], { Size = ud(1,-14,0,36), BackgroundColor3 = rgb(22,23,26), Text = "   " .. text, TextColor3 = rgb(215,217,222), Font = E.Font.GothamSemibold, TextSize = 10, TextXAlignment = E.TextXAlignment.Left, TextTruncate = E.TextTruncate.AtEnd, AutoButtonColor = false }, 8, rgb(70,72,80), 1)
+	local b = B(pages[2], { Size = ud(1,-18,0,36), BackgroundColor3 = rgb(20,18,19), Text = "   " .. text, TextColor3 = rgb(215,217,222), Font = E.Font.GothamSemibold, TextSize = 10, TextXAlignment = E.TextXAlignment.Left, TextTruncate = E.TextTruncate.AtEnd, AutoButtonColor = false }, 8, rgb(92,190,225), 1.2, "stroke")
 	mk("UIPadding", { PaddingLeft = UDim.new(0,10), PaddingRight = UDim.new(0,10) }, b)
 	bind(b.MouseButton1Click, function()
 		pressScale(b); ripple(b)
@@ -707,8 +732,7 @@ local function applyAntiAfk()
 	end
 end
 
-local btnAfk
-btnAfk = addUtilBtn("Anti-AFK: ВЫКЛ", function(b)
+addUtilBtn("Anti-AFK: " .. (Stats.antiAfk and "ВКЛ" or "ВЫКЛ"), function(b)
 	Stats.antiAfk = not Stats.antiAfk
 	b.Text = "   Anti-AFK: " .. (Stats.antiAfk and "ВКЛ" or "ВЫКЛ")
 	saveStats(); applyAntiAfk()
@@ -733,7 +757,9 @@ end)
 addUtilBtn("📋 Скопировать ссылку на игру", function(b)
 	local link = "https://www.roblox.com/games/" .. tostring(game.PlaceId)
 	if setclipboard then
-		setclipboard(link); b.Text = "   ✅ Ссылка скопирована"; Stats.copied += 1; saveStats(); checkAchievements()
+		setclipboard(link)
+		Stats.copied += 1; saveStats(); checkAchievements()
+		b.Text = "   ✅ Ссылка скопирована"
 		task.delay(2, function() if b.Parent then b.Text = "   📋 Скопировать ссылку на игру" end end)
 	else
 		toast("Буфер недоступен", "ОШИБКА")
@@ -742,14 +768,15 @@ end)
 
 addUtilBtn("🧹 Очистить зависшие окна хаба", function()
 	for _, g in ipairs(guiParent:GetChildren()) do
-		if g:IsA("ScreenGui") and g ~= SG and g.Name:find("CoolHub") then g:Destroy() end
+		if g:IsA("ScreenGui") and g ~= SG and g.Name:find("CoolHub") then pcall(function() g:Destroy() end) end
 	end
 	toast("Очищено", "ГОТОВО")
 end)
 
 addUtilBtn("🔄 Перезагрузить лаунчер (GitHub)", function()
-	saveStats(); SG:Destroy()
-	task.wait(0.2)
+	saveStats()
+	SG:Destroy()
+	task.wait(0.25)
 	local code = getRepoFile("Loader.lua")
 	local fn = compile(code)
 	if fn then fn() end
@@ -766,8 +793,13 @@ addUtilBtn("🔍 Умный дамп карты в буфер", function(b)
 	end
 	scan(workspace, 0, 2)
 	local res = table.concat(out, "\n")
-	if setclipboard then setclipboard(res); b.Text = "   ✅ Дамп в буфере (" .. #out .. ")" else print(res) end
-	task.delay(2, function() if b.Parent then b.Text = "   🔍 Умный дамп карты в буфер" end end)
+	if setclipboard then
+		setclipboard(res)
+		b.Text = "   ✅ Дамп в буфере (" .. #out .. ")"
+		task.delay(2, function() if b.Parent then b.Text = "   🔍 Умный дамп карты в буфер" end end)
+	else
+		print(res)
+	end
 end)
 
 addUtilBtn("🗑️ Сбросить всю статистику", function()
@@ -784,19 +816,19 @@ end)
 addUtilBtn("❌ Выйти из хаба", function() saveStats(); SG:Destroy() end)
 
 --==================== Профиль ====================
-local avBox = FR(pages[3], { Size = off(72,72), Position = off(7,6), BackgroundColor3 = rgb(22,23,26), ZIndex = 2 }, 36, W1, 2)
+local avBox = FR(pages[3], { Size = off(72,72), Position = off(9,8), BackgroundColor3 = rgb(22,23,26), ZIndex = 2 }, 36, W1, 2)
 local avImg = mk("ImageLabel", { Size = ud(1,-6,1,-6), Position = off(3,3), BackgroundColor3 = rgb(28,29,33), Image = "rbxthumb://type=AvatarHeadShot&id=" .. UID .. "&w=150&h=150", ZIndex = 3 }, avBox, 34)
 local avStroke = avBox:FindFirstChildOfClass("UIStroke")
 local avGrad = new("UIGradient", avStroke)
 avGrad.Color = ColorSequence.new(rgb(240,240,240), rgb(130,130,130))
 
-local nameLbl = L(pages[3], { Size = ud(1,-96,0,20), Position = off(88,14), BackgroundTransparency = 1, Text = LP.DisplayName, TextColor3 = W1, Font = E.Font.GothamBlack, TextSize = 13, TextXAlignment = E.TextXAlignment.Left, TextTruncate = E.TextTruncate.AtEnd, ZIndex = 2 })
-local rankLbl = L(pages[3], { Size = ud(1,-96,0,14), Position = off(88,36), BackgroundTransparency = 1, Text = "ГОСТЬ", TextColor3 = rgb(160,160,160), Font = E.Font.GothamBold, TextSize = 9, TextXAlignment = E.TextXAlignment.Left, ZIndex = 2 })
-local progLbl = L(pages[3], { Size = ud(1,-96,0,14), Position = off(88,52), BackgroundTransparency = 1, Text = "0/0", TextColor3 = rgb(150,152,158), Font = E.Font.Gotham, TextSize = 9, TextXAlignment = E.TextXAlignment.Left, ZIndex = 2 })
-local barBg = FR(pages[3], { Size = ud(1,-96,0,6), Position = off(88,70), BackgroundColor3 = rgb(38,40,45), BorderSizePixel = 0, ZIndex = 2 }, 99)
+local nameLbl = L(pages[3], { Size = ud(1,-96,0,20), Position = off(90,16), BackgroundTransparency = 1, Text = LP.DisplayName, TextColor3 = W1, Font = E.Font.GothamBlack, TextSize = 13, TextXAlignment = E.TextXAlignment.Left, TextTruncate = E.TextTruncate.AtEnd, ZIndex = 2 })
+local rankLbl = L(pages[3], { Size = ud(1,-96,0,14), Position = off(90,38), BackgroundTransparency = 1, Text = "ГОСТЬ", TextColor3 = rgb(160,160,160), Font = E.Font.GothamBold, TextSize = 9, TextXAlignment = E.TextXAlignment.Left, ZIndex = 2 })
+local progLbl = L(pages[3], { Size = ud(1,-96,0,14), Position = off(90,54), BackgroundTransparency = 1, Text = "0/0", TextColor3 = rgb(150,152,158), Font = E.Font.Gotham, TextSize = 9, TextXAlignment = E.TextXAlignment.Left, ZIndex = 2 })
+local barBg = FR(pages[3], { Size = ud(1,-96,0,6), Position = off(90,72), BackgroundColor3 = rgb(38,40,45), BorderSizePixel = 0, ZIndex = 2 }, 99)
 local barFill = FR(barBg, { Size = ud(0,0,1,0), BackgroundColor3 = W1, BorderSizePixel = 0, ZIndex = 3 }, 99)
 
-local statRow = FR(pages[3], { Size = ud(1,-14,0,26), Position = off(7,88), BackgroundTransparency = 1, ZIndex = 2 })
+local statRow = FR(pages[3], { Size = ud(1,-18,0,26), Position = off(9,90), BackgroundTransparency = 1, ZIndex = 2 })
 local function statCell(i, cap)
 	local c = FR(statRow, { Size = ud(0.25,-4,1,0), Position = ud(i * 0.25,0,0,0), BackgroundColor3 = rgb(20,21,24), ZIndex = 2 }, 7, rgb(60,62,70), 1)
 	L(c, { Size = ud(1,0,0,10), Position = off(0,4), BackgroundTransparency = 1, Text = cap, TextColor3 = rgb(130,132,138), Font = E.Font.GothamBold, TextSize = 7, TextXAlignment = E.TextXAlignment.Center, ZIndex = 3 })
@@ -804,13 +836,13 @@ local function statCell(i, cap)
 end
 local cellRuns, cellMin, cellAch, cellPeers = statCell(0, "ЗАПУСКИ"), statCell(1, "МИНУТЫ"), statCell(2, "АЧИВКИ"), statCell(3, "ПИРЫ")
 
-local btnRow = FR(pages[3], { Size = ud(1,-14,0,32), Position = off(7,122), BackgroundTransparency = 1, ZIndex = 2 })
-local bFramePick = B(btnRow, { Size = ud(0.485,0,1,0), BackgroundColor3 = rgb(22,23,26), Text = "🖼️ Рамки", TextColor3 = W1, Font = E.Font.GothamBold, TextSize = 10, AutoButtonColor = false }, 8, rgb(70,72,80), 1)
-local bLeaderboard = B(btnRow, { Size = ud(0.485,0,1,0), Position = ud(0.515,0,0,0), BackgroundColor3 = rgb(232,232,236), Text = "🏆 Лидерборд", TextColor3 = rgb(12,12,14), Font = E.Font.GothamBold, TextSize = 10, AutoButtonColor = false }, 8, W1, 1)
+local btnRow = FR(pages[3], { Size = ud(1,-18,0,32), Position = off(9,124), BackgroundTransparency = 1, ZIndex = 2 })
+local bFramePick = B(btnRow, { Size = ud(0.485,0,1,0), BackgroundColor3 = rgb(20,18,19), Text = "🖼️ Рамки", TextColor3 = W1, Font = E.Font.GothamBold, TextSize = 10, AutoButtonColor = false }, 8, rgb(92,190,225), 1.2, "stroke")
+local bLeaderboard = B(btnRow, { Size = ud(0.485,0,1,0), Position = ud(0.515,0,0,0), BackgroundColor3 = rgb(125,220,255), Text = "🏆 Лидерборд", TextColor3 = rgb(10,16,24), Font = E.Font.GothamBold, TextSize = 10, AutoButtonColor = false }, 8, W1, 1.2)
 
-L(pages[3], { Size = ud(1,-14,0,14), Position = off(7,162), BackgroundTransparency = 1, Text = "ВАШИ РАМКИ", TextColor3 = rgb(130,132,138), Font = E.Font.GothamBold, TextSize = 8, TextXAlignment = E.TextXAlignment.Left, ZIndex = 2 })
+L(pages[3], { Size = ud(1,-18,0,14), Position = off(9,164), BackgroundTransparency = 1, Text = "ВАШИ РАМКИ", TextColor3 = rgb(130,132,138), Font = E.Font.GothamBold, TextSize = 8, TextXAlignment = E.TextXAlignment.Left, ZIndex = 2 })
 
-local frameList = FR(pages[3], { Size = ud(1,-14,0,0), Position = off(7,178), BackgroundTransparency = 1, ZIndex = 2 })
+local frameList = FR(pages[3], { Size = ud(1,-18,0,0), Position = off(9,180), BackgroundTransparency = 1, ZIndex = 2 })
 mk("UIListLayout", { Padding = UDim.new(0,5) }, frameList)
 
 local function refreshProfile()
@@ -851,8 +883,8 @@ function refreshFrames()
 			saveStats(); checkAchievements(); refreshProfile(); refreshFrames(); syncFirebase()
 		end)
 	end
-	frameList.Size = ud(1,-14,0,#frames * 37)
-	pages[3].CanvasSize = ud(0,0,0,190 + #frames * 37)
+	frameList.Size = ud(1,-18,0,#frames * 37)
+	pages[3].CanvasSize = ud(0,0,0,192 + #frames * 37)
 end
 
 bind(bFramePick.MouseButton1Click, function() setTab(3) end)
@@ -883,17 +915,9 @@ local function buildLeaderboard()
 		for _, r in ipairs(list:GetChildren()) do if r:IsA("Frame") then r:Destroy() end end
 		note.Text = "Загрузка..."
 		local ok, res = pcall(function() return fbRequest("/users", "GET") end)
-		if not ok or not res then
-			note.Text = "Нет ответа от Firebase"
-			return
-		end
-		local data
-		local ok2, dec = pcall(function() return Http:JSONDecode(res) end)
-		if ok2 then data = dec end
-		if type(data) ~= "table" then
-			note.Text = "Пусто — займите первое место"
-			return
-		end
+		if not ok or not res then note.Text = "Нет ответа от Firebase" return end
+		local ok2, data = pcall(function() return Http:JSONDecode(res) end)
+		if not ok2 or type(data) ~= "table" then note.Text = "Пусто — займите первое место" return end
 		local arr = {}
 		for uid, u in pairs(data) do
 			if type(u) == "table" then table.insert(arr, { uid = uid, name = u.name or "?", ach = tonumber(u.ach) or 0 }) end
@@ -904,13 +928,11 @@ local function buildLeaderboard()
 			local u = arr[i]
 			local col = i == 1 and rgb(255,215,70) or (i == 2 and rgb(200,205,215) or (i == 3 and rgb(205,140,80) or rgb(60,62,70)))
 			local row = FR(list, { Size = ud(1,0,0,30), BackgroundColor3 = (u.uid == UID) and rgb(30,32,38) or rgb(20,21,24), ZIndex = 342 }, 7, col, i <= 3 and 1.6 or 1)
-			L(row, { Size = off(24,30), Position = off(0,0), BackgroundTransparency = 1, Text = tostring(i), TextColor3 = col, Font = E.Font.GothamBlack, TextSize = 11, TextXAlignment = E.TextXAlignment.Center, ZIndex = 343 })
+			L(row, { Size = off(24,30), BackgroundTransparency = 1, Text = tostring(i), TextColor3 = col, Font = E.Font.GothamBlack, TextSize = 11, TextXAlignment = E.TextXAlignment.Center, ZIndex = 343 })
 			L(row, { Size = ud(1,-84,0,30), Position = off(28,0), BackgroundTransparency = 1, Text = u.name, TextColor3 = W1, Font = E.Font.GothamBold, TextSize = 10, TextXAlignment = E.TextXAlignment.Left, TextTruncate = E.TextTruncate.AtEnd, ZIndex = 343 })
 			L(row, { Size = off(52,30), Position = ud(1,-56,0,0), BackgroundTransparency = 1, Text = u.ach .. " ач.", TextColor3 = col, Font = E.Font.GothamBold, TextSize = 9, TextXAlignment = E.TextXAlignment.Right, ZIndex = 343 })
 		end
 		list.CanvasSize = ud(0,0,0,#arr * 34)
-		local rk = arr[1] and 1 or 9999
-		if rk < Stats.bestLbRank then Stats.bestLbRank = rk; saveStats() end
 	end
 
 	bind(refresh.MouseButton1Click, fill)
@@ -944,7 +966,7 @@ end
 --==================== Ачивки ====================
 mk("UIListLayout", { Padding = UDim.new(0,6) }, pages[4])
 for _, a in ipairs(achList) do
-	local row = FR(pages[4], { Size = ud(1,-14,0,42), BackgroundColor3 = rgb(20,21,24), ZIndex = 2 }, 8, rgb(58,60,66), 1)
+	local row = FR(pages[4], { Size = ud(1,-18,0,42), BackgroundColor3 = rgb(20,21,24), ZIndex = 2 }, 8, rgb(58,60,66), 1)
 	local nm = L(row, { Size = ud(1,-14,0,14), Position = off(8,5), BackgroundTransparency = 1, Text = a.name, TextColor3 = rgb(140,142,148), Font = E.Font.GothamBold, TextSize = 10, TextXAlignment = E.TextXAlignment.Left, TextTruncate = E.TextTruncate.AtEnd, ZIndex = 3 })
 	local ds = L(row, { Size = ud(1,-14,0,12), Position = off(8,20), BackgroundTransparency = 1, Text = a.desc, TextColor3 = rgb(115,117,123), Font = E.Font.Gotham, TextSize = 8, TextXAlignment = E.TextXAlignment.Left, TextTruncate = E.TextTruncate.AtEnd, ZIndex = 3 })
 	local pr = L(row, { Size = ud(1,-14,0,10), Position = off(8,31), BackgroundTransparency = 1, Text = "", TextColor3 = rgb(110,112,118), Font = E.Font.Gotham, TextSize = 8, TextXAlignment = E.TextXAlignment.Left, ZIndex = 3 })
@@ -967,7 +989,7 @@ mk("UIListLayout", { Padding = UDim.new(0,7) }, pages[5])
 local themeBtns = {}
 for _, key in ipairs(themeKeys) do
 	local t = Themes[key]
-	local b = B(pages[5], { Size = ud(1,-14,0,36), BackgroundColor3 = rgb(22,23,26), Text = "   " .. t.label, TextColor3 = W1, Font = E.Font.GothamBold, TextSize = 10, TextXAlignment = E.TextXAlignment.Left, AutoButtonColor = false }, 8, rgb(70,72,80), 1)
+	local b = B(pages[5], { Size = ud(1,-18,0,36), BackgroundColor3 = rgb(20,18,19), Text = "   " .. t.label, TextColor3 = W1, Font = E.Font.GothamBold, TextSize = 10, TextXAlignment = E.TextXAlignment.Left, AutoButtonColor = false }, 8, rgb(92,190,225), 1.2, "stroke")
 	bind(b.MouseButton1Click, function()
 		Stats.theme = key
 		Stats.themesUsed += 1
@@ -975,54 +997,59 @@ for _, key in ipairs(themeKeys) do
 	end)
 	themeBtns[key] = b
 end
-local bAuto = B(pages[5], { Size = ud(1,-14,0,36), BackgroundColor3 = rgb(22,23,26), Text = "   🕓 По сезону", TextColor3 = W1, Font = E.Font.GothamBold, TextSize = 10, TextXAlignment = E.TextXAlignment.Left, AutoButtonColor = false }, 8, rgb(70,72,80), 1)
+local bAuto = B(pages[5], { Size = ud(1,-18,0,36), BackgroundColor3 = rgb(20,18,19), Text = "   🕓 По сезону", TextColor3 = W1, Font = E.Font.GothamBold, TextSize = 10, TextXAlignment = E.TextXAlignment.Left, AutoButtonColor = false }, 8, rgb(92,190,225), 1.2, "stroke")
 bind(bAuto.MouseButton1Click, function()
 	Stats.theme = "auto"; saveStats(); applyTheme(); setTab(curTab)
 end)
 
---==================== Тема ======================
-local bStroke = Main:FindFirstChildOfClass("UIStroke")
-local bGlow = FR(Main, { Size = ud(1,10,1,10), Position = ud(0,-5,0,-5), BackgroundColor3 = rgb(232,232,236), BackgroundTransparency = 0.92, BorderSizePixel = 0, ZIndex = 9 }, 18)
-table.insert(paintGlow, bGlow)
+--==================== Применение темы ======================
+local mainStroke = Main:FindFirstChildOfClass("UIStroke")
 
 function applyTheme()
 	local t = activeTheme()
 	for _, o in ipairs(paintStroke) do
 		local st = o:FindFirstChildOfClass("UIStroke")
-		if st and o ~= Main then st.Color = t.cardStroke end
+		if st and o ~= Main then st.Color = t.accent end
 	end
-	bStroke.Color = t.border
-	for _, o in ipairs(paintGlow) do o.BackgroundColor3 = t.accent end
-	for _, o in ipairs(paintFill) do o.BackgroundColor3 = t.border end
+	mainStroke.Color = t.border
+	Main.BackgroundColor3 = t.panel
+	Head.BackgroundColor3 = t.panel
+	Side.BackgroundColor3 = t.side
+	Content.BackgroundColor3 = t.content
+	HeadTitle.Text = t.header
+	HeadSub.TextColor3 = rgb(130,132,138)
+	badgeTxt.TextColor3 = W1
+	Badge.BackgroundColor3 = t.panel
 	for _, c in ipairs(cardParts) do
 		c.card.BackgroundColor3 = t.cardA
 		c.card:FindFirstChildOfClass("UIStroke").Color = t.cardStroke
 		c.icon:FindFirstChildOfClass("UIStroke").Color = t.cardStroke
-		c.btn.BackgroundColor3 = t.accent
-		c.btn.TextColor3 = t.accentText
-		c.glow.BackgroundColor3 = t.accent
-		c.glow.BackgroundTransparency = t.glowT
+		c.btn.BackgroundColor3 = t.cardA
+		c.btn.TextColor3 = t.accent
+		c.btn:FindFirstChildOfClass("UIStroke").Color = t.cardStroke
 	end
-	Main.BackgroundColor3 = t.panel
-	Side.BackgroundColor3 = t.side
-	Head.BackgroundColor3 = t.panel
-	HeadTitle.Text = t.header
+	for i, d in ipairs(garlandDots) do
+		local m = i % 3
+		d.BackgroundColor3 = (m == 0) and t.border or t.accent
+		d.BackgroundTransparency = (m == 2) and 0.25 or 0
+	end
 	bLeaderboard.BackgroundColor3 = t.accent
 	bLeaderboard.TextColor3 = t.accentText
 	barFill.BackgroundColor3 = getRankInfo()
+	closeBtn.TextColor3 = t.border
 	if miniStroke then
 		miniStroke.Color = t.border
 		Mini.BackgroundColor3, Mini.TextColor3, Mini.Text = rgb(12,14,16), t.accent, "CH"
 	end
 	for key, b in pairs(themeBtns) do
-		b:FindFirstChildOfClass("UIStroke").Color = (Stats.theme == key) and t.accent or rgb(70,72,80)
+		b:FindFirstChildOfClass("UIStroke").Color = (Stats.theme == key) and t.accent or t.cardStroke
 	end
 	setTab(curTab)
 end
 
 --==================== Сворачивание ======================
 local collapsed = false
-local Mini = B(SG, { Size = off(38,38), Position = ud(1,-46,0,120), BackgroundColor3 = rgb(12,14,16), Text = "CH", TextColor3 = W1, Font = E.Font.GothamBlack, TextSize = 11, Visible = false, ZIndex = 500, AutoButtonColor = false }, 9, rgb(232,232,236), 1.4, "stroke")
+local Mini = B(SG, { Size = off(38,38), Position = ud(1,-46,0,120), BackgroundColor3 = rgb(12,14,16), Text = "CH", TextColor3 = W1, Font = E.Font.GothamBlack, TextSize = 11, Visible = false, ZIndex = 500, AutoButtonColor = false }, 9, rgb(232,50,58), 1.4, "stroke")
 local miniStroke = Mini:FindFirstChildOfClass("UIStroke")
 
 local function collapseToMini()
@@ -1073,7 +1100,6 @@ bind(closeBtn.MouseButton1Click, function() saveStats(); SG:Destroy() end)
 local acc, minuteAcc, airTime = 0, 0, 0
 bind(RS.Heartbeat, function(dt)
 	pcall(function()
-		Stats.seconds = (Stats.seconds or 0) + dt
 		local ch = LP.Character
 		if ch and ch:FindFirstChild("Humanoid") then
 			local h = ch.Humanoid
@@ -1089,7 +1115,8 @@ bind(RS.Heartbeat, function(dt)
 		if acc >= 0.4 then
 			acc = 0
 			local rank, col = getRankInfo()
-			HeadSub.Text = rank .. " • " .. countUnlocked() .. "/" .. #achList
+			HeadTitle.Text = activeTheme().header .. "  •  " .. countUnlocked() .. "/" .. #achList
+			HeadSub.Text = rank
 			HeadSub.TextColor3 = col
 			refreshAch()
 		end
@@ -1110,7 +1137,6 @@ task.spawn(function()
 	while SG.Parent do pcall(syncFirebase); task.wait(CONFIG.syncInterval) end
 end)
 
--- восстановление из Firebase, если локально пусто
 task.spawn(function()
 	if Stats.runsTotal > 0 or countUnlocked() > 0 then return end
 	local ok, res = pcall(function() return fbRequest("/users/" .. UID, "GET") end)
