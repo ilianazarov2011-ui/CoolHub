@@ -504,6 +504,7 @@ local CW = math.floor((W - SIDE - GAP * 3) / 2)
 local CH = 118
 
 local Mini = mk("TextButton", { Size = UDim2.new(0, 46, 0, 46), Position = UDim2.new(0, 12, 0.5, -23), Text = "CH", Font = Enum.Font.GothamBlack, TextSize = 15, BackgroundColor3 = Color3.fromRGB(10,10,11), TextColor3 = Color3.new(1,1,1), Visible = false, ZIndex = 200, AutoButtonColor = false }, SG, 10, Color3.fromRGB(232,50,58), 1.6)
+local miniStroke = Mini:FindFirstChildOfClass("UIStroke")
 
 local Main = mk("Frame", { Size = UDim2.fromOffset(W, H), BackgroundColor3 = Color3.fromRGB(13,14,16), ZIndex = 100, ClipsDescendants = true }, SG, 14)
 local mScale = Instance.new("UIScale", Main)
@@ -718,7 +719,7 @@ local mTitle = mk("TextLabel", { Size = UDim2.new(1, -42, 0, 18), Position = UDi
 local mBody = mk("TextLabel", { Size = UDim2.new(1, 0, 0, 0), LayoutOrder = 2, AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, Text = "", Font = Enum.Font.Gotham, TextSize = 11, TextColor3 = Color3.fromRGB(165,169,177), TextXAlignment = Enum.TextXAlignment.Left, TextWrapped = true, ZIndex = 302 }, Modal)
 local mFile = mk("TextLabel", { Size = UDim2.new(1, 0, 0, 12), LayoutOrder = 3, BackgroundTransparency = 1, Text = "", Font = Enum.Font.Code, TextSize = 9, TextColor3 = Color3.fromRGB(110,114,122), TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 302 }, Modal)
 
-local mBtns = mk("Frame", { Size = UDim2.new(1, 0, 0, 30), LayoutOrder = 4, BackgroundTransparency = 1, ZIndex = 302, ClipsDescendants = false }, Modal)
+local mBtns = mk("Frame", { Size = UDim2.new(1, 0, 0, 30), LayoutOrder = 4, BackgroundTransparency = 1, ZIndex = 302 }, Modal)
 local btnYes, btnYesGlow = neon(mBtns, UDim2.new(0.5, -4, 1, 0), UDim2.new(0, 0, 0, 0), 7, Color3.fromRGB(228,230,236), 303)
 btnYes.Text, btnYes.Font, btnYes.TextSize, btnYes.TextColor3 = "Запустить", Enum.Font.GothamBold, 12, Color3.fromRGB(228,230,236)
 btnYes.BackgroundColor3 = Color3.fromRGB(26,27,31)
@@ -783,8 +784,7 @@ end)
 
 bind(btnYes.MouseButton1Click, function()
 	ripple(btnYes)
-	if loading then return end
-	if not pending then return end
+	if loading or not pending then return end
 	pressScale(btnYes, 0.94)
 	local fn = pending
 	loading = true
@@ -922,6 +922,12 @@ local function applyTheme()
 	Side.BackgroundColor3 = t.side
 	HeadTitle.Text = t.header
 
+	if miniStroke then
+		miniStroke.Color = t.border
+		Mini.BackgroundColor3 = t.panel
+		Mini.TextColor3 = t.accent
+	end
+
 	local isWinter = (Stats.theme == "winter") or (Stats.theme == "auto" and seasonTheme() == "winter")
 	SnowLayer.Visible = isWinter
 	Garland.Visible = isWinter
@@ -958,14 +964,20 @@ local function launch(item)
 	local code = getRepoFile(item.file)
 	local fn, err = compile(code)
 	if not fn then error(err) end
-	fn()
-	Stats.runsTotal += 1
-	if item.id == "sfoth" then Stats.runsSfoth += 1 elseif item.id == "aftermath" then Stats.runsAftermath += 1 elseif item.id == "residence" then Stats.runsResidence += 1 end
-	if Stats.runsSfoth > 0 and Stats.runsAftermath > 0 then Stats.dualScript = true end
-	saveStats()
-	checkAchievements()
-	syncFirebase()
-	if CONFIG.collapseOnLaunch then collapse() end
+	local ok, runErr = pcall(fn)
+	pcall(function()
+		Stats.runsTotal += 1
+		if item.id == "sfoth" then Stats.runsSfoth += 1 elseif item.id == "aftermath" then Stats.runsAftermath += 1 elseif item.id == "residence" then Stats.runsResidence += 1 end
+		if Stats.runsSfoth > 0 and Stats.runsAftermath > 0 then Stats.dualScript = true end
+		saveStats()
+		checkAchievements()
+		syncFirebase()
+	end)
+	if CONFIG.collapseOnLaunch then pcall(collapse) end
+	if not ok then
+		warn("[CoolHub] скрипт " .. item.id .. ": " .. tostring(runErr))
+		error(runErr)
+	end
 end
 
 local slots = {
@@ -1325,16 +1337,50 @@ local function buildSettings()
 		return b
 	end
 
-	local themeBtn = row("Тема оформления", Themes[Stats.theme] and Themes[Stats.theme].label or "Стандарт", function()
-		local cur = table.find(themeKeys, Stats.theme)
-		local nxt = themeKeys[(cur or 0) % #themeKeys + 1]
-		Stats.theme = nxt
-		Stats.themesUsed += 1
-		applyTheme()
-		themeBtn.Text = Themes[nxt].label
-		saveStats()
-		checkAchievements()
-	end)
+	n += 1
+	local themeHead = mk("Frame", { Size = UDim2.new(1, 0, 0, 22), LayoutOrder = n, BackgroundTransparency = 1 }, pages[5])
+	mk("TextLabel", { Size = UDim2.new(1, 0, 1, 0), BackgroundTransparency = 1, Text = "Тема оформления", Font = Enum.Font.GothamBold, TextSize = 10, TextColor3 = Color3.new(1,1,1), TextXAlignment = Enum.TextXAlignment.Left }, themeHead)
+
+	n += 1
+	local themeBar = mk("Frame", { Size = UDim2.new(1, 0, 0, 30), LayoutOrder = n, BackgroundTransparency = 1 }, pages[5])
+	local tLay = Instance.new("UIListLayout", themeBar)
+	tLay.FillDirection = Enum.FillDirection.Horizontal
+	tLay.Padding = UDim.new(0, 5)
+
+	local themeOpts = {
+		{ key = "auto", label = "Авто" },
+		{ key = "standard", label = "Стандарт" },
+		{ key = "winter", label = "Зима" },
+		{ key = "halloween", label = "Хэллоуин" },
+		{ key = "valentine", label = "Валентин" },
+	}
+	local themeBtns = {}
+
+	local function paintThemes()
+		for _, e in ipairs(themeBtns) do
+			local on = (Stats.theme == e.key)
+			e.btn.BackgroundColor3 = on and Color3.fromRGB(240,240,240) or Color3.fromRGB(24,25,29)
+			e.btn.TextColor3 = on and Color3.fromRGB(12,12,12) or Color3.fromRGB(200,204,212)
+			local st = e.btn:FindFirstChildOfClass("UIStroke")
+			if st then st.Color = on and Color3.new(1,1,1) or Color3.fromRGB(60,64,72) end
+		end
+	end
+
+	for _, e in ipairs(themeOpts) do
+		local b = mk("TextButton", { Size = UDim2.new(0, 88, 1, 0), Text = e.label, Font = Enum.Font.GothamBold, TextSize = 9, BackgroundColor3 = Color3.fromRGB(24,25,29), TextColor3 = Color3.fromRGB(200,204,212), AutoButtonColor = false, TextTruncate = Enum.TextTruncate.AtEnd }, themeBar, 6, Color3.fromRGB(60,64,72), 1)
+		bind(b.MouseButton1Click, function()
+			pressScale(b, 0.94)
+			Stats.theme = e.key
+			Stats.themesUsed += 1
+			saveStats()
+			applyTheme()
+			paintThemes()
+			toast("Тема: " .. e.label, "ОФОРМЛЕНИЕ")
+			checkAchievements()
+		end)
+		table.insert(themeBtns, { key = e.key, btn = b })
+	end
+	paintThemes()
 
 	row("Сворачивать после запуска", CONFIG.collapseOnLaunch and "Вкл" or "Выкл", function()
 		CONFIG.collapseOnLaunch = not CONFIG.collapseOnLaunch
