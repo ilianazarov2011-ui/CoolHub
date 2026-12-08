@@ -65,15 +65,17 @@ end
 
 local function click(b, fn)
     b.Active = true
-    b.Selectable = true
     local busy = false
     local function run()
         if busy then return end
         busy = true
         presses += 1
-        print("[AF] нажатие #" .. presses)
-        task.spawn(function() pcall(fn) end)
-        task.delay(0.2, function() busy = false end)
+        local ok, err = pcall(fn)
+        if not ok then
+            warn("[AF] кнопка: " .. tostring(err))
+            print("[AF] кнопка: " .. tostring(err))
+        end
+        task.delay(0.15, function() busy = false end)
     end
     b.MouseButton1Click:Connect(run)
     b.InputBegan:Connect(function(i)
@@ -81,7 +83,6 @@ local function click(b, fn)
             run()
         end
     end)
-    pcall(function() b.TouchTap:Connect(run) end)
 end
 
 -- ======================= барьеры =======================
@@ -328,7 +329,8 @@ task.spawn(function()
         if not queueBusy and #queue > 0 then
             queueBusy = true
             local fn = table.remove(queue, 1)
-            pcall(fn)
+            local ok, err = pcall(fn)
+            if not ok then print("[AF] задание: " .. tostring(err)) end
             task.wait(CFG.gap + math.random() * CFG.jitter)
             queueBusy = false
         end
@@ -1041,12 +1043,25 @@ local okBuild, errBuild = pcall(function()
         if SG then SG:Destroy() end
     end)
 
+    bind(UIS.InputBegan, function(i, gp)
+        if gp then return end
+        if i.KeyCode == Enum.KeyCode.F2 then
+            STATE.autoRepair = not STATE.autoRepair
+            tog(bAuto, STATE.autoRepair, "АВТО-РЕМОНТ")
+            print("[AF] F2 авто-ремонт: " .. tostring(STATE.autoRepair))
+        elseif i.KeyCode == Enum.KeyCode.F3 then
+            repairAll()
+            print("[AF] F3 ремонт всего")
+        end
+    end)
+
     task.defer(reclamp)
     print("[AF] интерфейс собран")
 end)
 
 if not okBuild then
     print("[AF] ОШИБКА СБОРКИ: " .. tostring(errBuild))
+    warn("[AF] ОШИБКА СБОРКИ: " .. tostring(errBuild))
 end
 
 task.spawn(function()
