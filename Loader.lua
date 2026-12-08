@@ -7,6 +7,7 @@ local CONFIG = {
 	collapseOnLaunch = true,
 	syncInterval = 60,
 }
+CONFIG.syncInterval = math.max(15, tonumber(CONFIG.syncInterval) or 60)
 
 local Players = game:GetService("Players")
 local CoreGui = game:GetService("CoreGui")
@@ -116,11 +117,31 @@ local function bind(sig, fn)
 	return c
 end
 
+local function click(b, fn)
+	b.Active = true
+	b.Selectable = true
+	local busy = false
+	local function run()
+		if busy then return end
+		busy = true
+		task.spawn(function() pcall(fn) end)
+		task.delay(0.2, function() busy = false end)
+	end
+	b.MouseButton1Click:Connect(run)
+	b.InputBegan:Connect(function(i)
+		if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then
+			run()
+		end
+	end)
+	pcall(function() b.TouchTap:Connect(run) end)
+end
+
 local SG = Instance.new("ScreenGui")
 SG.Name = "CoolHub_Loader"
 SG.ResetOnSpawn = false
 SG.IgnoreGuiInset = true
-SG.DisplayOrder = 10000
+SG.DisplayOrder = 1000000
+SG.Enabled = true
 SG.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 local okParent = pcall(function() SG.Parent = guiParent end)
 if not okParent then SG.Parent = LP:WaitForChild("PlayerGui") end
@@ -131,7 +152,7 @@ local cardParts = {}
 
 local function mk(cls, props, parent, rad, strokeCol, strokeThick, kind)
 	local o = Instance.new(cls)
-	for k, v in pairs(props or {}) do o[k] = v end
+	for k, v in pairs(props or {}) do pcall(function() o[k] = v end) end
 	if rad then Instance.new("UICorner", o).CornerRadius = UDim.new(0, rad) end
 	if strokeCol then
 		local st = Instance.new("UIStroke", o)
@@ -423,6 +444,15 @@ local function frameById(id)
 	return frames[1]
 end
 
+do
+	local found = false
+	for _, f in ipairs(frames) do
+		if f.id == Stats.equipped then found = true break end
+	end
+	if not found then Stats.equipped = "default" end
+	if Stats.theme ~= "auto" and not Themes[Stats.theme] then Stats.theme = "auto" end
+end
+
 local function isFrameOpen(f)
 	return not f.achKey or Stats.unlocked[f.achKey] == true
 end
@@ -667,8 +697,8 @@ local closeBtn, closeGlow = neon(Top, UDim2.new(0, 30, 0, 26), UDim2.new(1, -38,
 closeBtn.Text, closeBtn.Font, closeBtn.TextSize, closeBtn.TextColor3 = "X", Enum.Font.GothamBlack, 12, Color3.fromRGB(255,120,130)
 closeBtn.BackgroundColor3 = Color3.fromRGB(30,16,18)
 
-bind(minBtn.MouseButton1Click, function() pressScale(minBtn, 0.9); ripple(minBtn) end)
-bind(closeBtn.MouseButton1Click, function() pressScale(closeBtn, 0.9); ripple(closeBtn) end)
+click(minBtn, function() pressScale(minBtn, 0.9); ripple(minBtn) end)
+click(closeBtn, function() pressScale(closeBtn, 0.9); ripple(closeBtn) end)
 
 --==================== Сайдбар =====================
 local Side = mk("Frame", { Size = UDim2.new(0, SIDE, 1, -TOP), Position = UDim2.new(0, 0, 0, TOP), BackgroundColor3 = Color3.fromRGB(10,11,12), BorderSizePixel = 0, ZIndex = 105 }, Main)
@@ -732,7 +762,7 @@ local function setTab(i)
 	if i == 4 and refreshAch then refreshAch() end
 	if i == 3 and refreshFrames then refreshFrames() end
 end
-for i, n in ipairs(navBtns) do bind(n.btn.MouseButton1Click, function() pressScale(n.btn, 0.95); setTab(i) end) end
+for i, n in ipairs(navBtns) do click(n.btn, function() pressScale(n.btn, 0.95); setTab(i) end) end
 
 --==================== Окно запуска ====================
 local ModalBg = mk("Frame", { Size = UDim2.new(1, 0, 1, 0), BackgroundColor3 = Color3.new(0,0,0), BackgroundTransparency = 1, Visible = false, Active = true, ZIndex = 300 }, Main)
@@ -813,13 +843,13 @@ local function closeModal()
 	end)
 end
 
-bind(btnNo.MouseButton1Click, function()
+click(btnNo, function()
 	if loading then return end
 	pressScale(btnNo, 0.92); ripple(btnNo)
 	closeModal()
 end)
 
-bind(btnYes.MouseButton1Click, function()
+click(btnYes, function()
 	ripple(btnYes)
 	if loading or not pending then return end
 	pressScale(btnYes, 0.94)
@@ -915,9 +945,9 @@ local function expand()
 	computeScale()
 	clampWindow()
 end
-bind(minBtn.MouseButton1Click, collapse)
-bind(closeBtn.MouseButton1Click, collapse)
-bind(Mini.MouseButton1Click, expand)
+click(minBtn, collapse)
+click(closeBtn, collapse)
+click(Mini, expand)
 bind(UserInputService.InputBegan, function(inp, gp)
 	if gp then return end
 	if inp.KeyCode == CONFIG.toggleKey then
@@ -1048,7 +1078,7 @@ for i, item in ipairs(scripts) do
 			mk("TextLabel", { Size = UDim2.new(1, -70, 0, 30), Position = UDim2.new(0, 58, 0, 43), BackgroundTransparency = 1, Text = item.desc, Font = Enum.Font.Gotham, TextSize = 9, TextColor3 = Color3.fromRGB(155,159,168), TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 4 }, card)
 
 			local start = mk("TextButton", { Size = UDim2.new(1, -18, 0, 26), Position = UDim2.new(0, 9, 1, -35), Text = "Старт", Font = Enum.Font.GothamBlack, TextSize = 10, BackgroundColor3 = t.btnBg, TextColor3 = t.btnText, AutoButtonColor = false, ZIndex = 5 }, card, 6, t.cardStroke, 1.3)
-			bind(start.MouseButton1Click, function()
+			click(start, function()
 				pressScale(start, 0.94)
 				ripple(start, t.accent)
 				flashStroke(card, t.accent)
@@ -1188,7 +1218,7 @@ local function buildUtils()
 
 	for i, u in ipairs(utilList) do
 		local b = mk("TextButton", { Size = UDim2.new(1, 0, 0, 34), LayoutOrder = i, Text = "  " .. u[1], Font = Enum.Font.GothamBold, TextSize = 10, BackgroundColor3 = Color3.fromRGB(20,21,24), TextColor3 = Color3.fromRGB(210,214,222), TextXAlignment = Enum.TextXAlignment.Left, AutoButtonColor = false }, pages[2], 8, Color3.fromRGB(60,64,72), 1)
-		bind(b.MouseButton1Click, function()
+		click(b, function()
 			pressScale(b, 0.98)
 			ripple(b)
 			flashStroke(b, activeTheme().accent)
@@ -1278,7 +1308,7 @@ local function buildProfile()
 		table.insert(frameRows, entry)
 		paint(entry)
 
-		bind(row.MouseButton1Click, function()
+		click(row, function()
 			pressScale(row, 0.98)
 			if not isFrameOpen(f) then
 				flashStroke(row, Color3.fromRGB(255,110,120))
@@ -1398,9 +1428,9 @@ local function buildProfile()
 		loadLB()
 	end
 
-	bind(lbBtn.MouseButton1Click, function() pressScale(lbBtn, 0.98); ripple(lbBtn, Color3.fromRGB(255,215,90)); openLB() end)
-	bind(lbRefresh.MouseButton1Click, function() pressScale(lbRefresh, 0.96); loadLB() end)
-	bind(lbClose.MouseButton1Click, function()
+	click(lbBtn, function() pressScale(lbBtn, 0.98); ripple(lbBtn, Color3.fromRGB(255,215,90)); openLB() end)
+	click(lbRefresh, function() pressScale(lbRefresh, 0.96); loadLB() end)
+	click(lbClose, function()
 		pressScale(lbClose, 0.9)
 		tw(LB, 0.16, { Size = UDim2.fromOffset(320, 296) }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
 		tw(LBBg, 0.18, { BackgroundTransparency = 1 })
@@ -1475,7 +1505,7 @@ local function buildSettings()
 		local r = mk("Frame", { Size = UDim2.new(1, 0, 0, 34), LayoutOrder = n, BackgroundColor3 = Color3.fromRGB(20,21,24) }, pages[5], 8, Color3.fromRGB(60,64,72), 1)
 		mk("TextLabel", { Size = UDim2.new(1, -92, 1, 0), Position = UDim2.new(0, 9, 0, 0), BackgroundTransparency = 1, Text = label, Font = Enum.Font.GothamBold, TextSize = 10, TextColor3 = Color3.new(1,1,1), TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd }, r)
 		local b = mk("TextButton", { Size = UDim2.new(0, 76, 0, 22), Position = UDim2.new(1, -84, 0.5, -11), Text = text, Font = Enum.Font.GothamBold, TextSize = 9, BackgroundColor3 = Color3.fromRGB(30,34,40), TextColor3 = Color3.fromRGB(200,204,212), AutoButtonColor = false }, r, 5, Color3.fromRGB(70,76,86), 1)
-		bind(b.MouseButton1Click, function() pressScale(b, 0.92); ripple(b); cb() end)
+		click(b, function() pressScale(b, 0.92); ripple(b); cb() end)
 		return b
 	end
 
@@ -1510,7 +1540,7 @@ local function buildSettings()
 
 	for _, e in ipairs(themeOpts) do
 		local b = mk("TextButton", { Size = UDim2.new(0, 88, 1, 0), Text = e.label, Font = Enum.Font.GothamBold, TextSize = 9, BackgroundColor3 = Color3.fromRGB(24,25,29), TextColor3 = Color3.fromRGB(200,204,212), AutoButtonColor = false, TextTruncate = Enum.TextTruncate.AtEnd }, themeBar, 6, Color3.fromRGB(60,64,72), 1)
-		bind(b.MouseButton1Click, function()
+		click(b, function()
 			pressScale(b, 0.94)
 			Stats.theme = e.key
 			Stats.themesUsed += 1
