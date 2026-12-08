@@ -325,7 +325,7 @@ local function getAchCur(a)
 	if a.stat == "usedBigJoin" then return Stats.usedBigJoin and 1 or 0 end
 	return tonumber(Stats[a.stat]) or 0
 end
-local TOAST_LANE = 84
+local TOAST_LANE = 100
 local Toast = FR(SG, { Size = off(360,58), Position = ud(0.5,0,1,84), AnchorPoint = Vector2.new(0.5,1), BackgroundColor3 = rgb(12,12,13), Visible = false, ZIndex = 400 }, 10, rgb(255,215,70), 1.6)
 FR(Toast, { Size = ud(0,3,1,-12), Position = off(8,6), BackgroundColor3 = rgb(255,215,70), BorderSizePixel = 0, ZIndex = 401 }, 2)
 local toastHead = T(Toast, "ДОСТИЖЕНИЕ", ud(1,-26,0,14), off(18,8), 9, rgb(150,150,150), 401)
@@ -655,18 +655,19 @@ bind(UIS.InputBegan, function(inp, gp)
 end)
 local function applyTheme()
 	local t = activeTheme()
-	for _, o in ipairs(paintStroke) do local st = o:FindFirstChildOfClass("UIStroke") if st then st.Color = t.accent end end
-	for _, o in ipairs(paintGlow) do o.BackgroundColor3 = t.accent end
+	for _, o in ipairs(paintStroke) do local st = o:FindFirstChildOfClass("UIStroke") if st then st.Color = t.accent or rgb(112,216,245) end end
+	for _, o in ipairs(paintGlow) do o.BackgroundColor3 = t.accent or rgb(112,216,245) end
 	for _, o in ipairs(paintGrad) do if o:IsA("UIGradient") then o.Color = ColorSequence.new(t.cardA, t.cardB) end end
-	for _, o in ipairs(paintFill) do o.BackgroundColor3 = t.border if o:IsA("TextButton") then o.TextColor3 = t.accentText end end
+	for _, o in ipairs(paintFill) do o.BackgroundColor3 = t.border or rgb(232,50,58) if o:IsA("TextButton") then o.TextColor3 = t.accentText end end
 	for _, c in ipairs(cardParts) do
-		c.card.BackgroundColor3 = t.cardA
-		c.card:FindFirstChildOfClass("UIStroke").Color = t.cardStroke
-		c.icon:FindFirstChildOfClass("UIStroke").Color = t.cardStroke
-		c.btn.BackgroundColor3, c.btn.TextColor3 = t.btnBg, t.btnText
-		c.btn:FindFirstChildOfClass("UIStroke").Color = t.cardStroke
-		c.glow.BackgroundColor3 = t.accent
-		c.glow.BackgroundTransparency = t.glowT
+		c.card.BackgroundColor3 = t.cardA or rgb(26,32,40)
+		c.card:FindFirstChildOfClass("UIStroke").Color = t.cardStroke or rgb(70,140,170)
+		c.icon:FindFirstChildOfClass("UIStroke").Color = t.cardStroke or rgb(70,140,170)
+		c.btn.BackgroundColor3 = t.btnBg or rgb(28,38,46)
+		c.btn.TextColor3 = t.btnText or rgb(140,225,250)
+		c.btn:FindFirstChildOfClass("UIStroke").Color = t.cardStroke or rgb(70,140,170)
+		c.glow.BackgroundColor3 = t.accent or rgb(112,216,245)
+		c.glow.BackgroundTransparency = t.glowT or 0.84
 	end
 	bStroke.Color, bGlow.BackgroundColor3 = t.border, t.border
 	Main.BackgroundColor3, Side.BackgroundColor3 = t.panel, t.side
@@ -700,32 +701,33 @@ local function launch(item)
 	if not ok then warn("[CoolHub] скрипт " .. item.id .. ": " .. tostring(runErr)) error(runErr) end
 end
 pages[1].CanvasSize = ud(0,0,0,GAP*3 + CH*2)
+local cardW = { CW, CW, CW * 2 + GAP }
 for i, item in ipairs(scripts) do
 	local slot = ({ { GAP, GAP }, { GAP*2 + CW, GAP }, { GAP, GAP*2 + CH } })[i]
 	if slot then
 		local okCard, errCard = pcall(function()
-			local t = activeTheme()
-			local card = FR(pages[1], { Size = off(CW,CH), Position = off(slot[1], slot[2]), BackgroundColor3 = t.cardA, ClipsDescendants = true, ZIndex = 2 }, 11, t.cardStroke, isHere(item) and 1.8 or 1)
-			local cardGlow = FR(card, { Size = ud(1,10,1,10), Position = ud(0,-5,0,-5), BackgroundColor3 = t.accent, BackgroundTransparency = t.glowT, BorderSizePixel = 0, ZIndex = 1 }, 15)
-			local icon = mk("ImageLabel", { Size = off(42,42), Position = off(9,9), BackgroundColor3 = rgb(24,25,29), Image = "", ZIndex = 3 }, card, 8, t.cardStroke, 1)
+			local cw2 = cardW[i] or CW
+			local card = FR(pages[1], { Size = off(cw2,CH), Position = off(slot[1], slot[2]), BackgroundColor3 = rgb(26,32,40), ClipsDescendants = true, ZIndex = 2 }, 11, rgb(70,140,170), 1)
+			local cardGlow = FR(card, { Size = ud(1,10,1,10), Position = ud(0,-5,0,-5), BackgroundColor3 = rgb(112,216,245), BackgroundTransparency = 0.86, BorderSizePixel = 0, ZIndex = 1 }, 15)
+			local icon = mk("ImageLabel", { Size = off(42,42), Position = off(9,9), BackgroundColor3 = rgb(24,25,29), Image = "", ZIndex = 3 }, card, 8, rgb(70,140,170), 1)
 			task.spawn(function() pcall(placeIcon, item.placeIds[1], icon) end)
 			T(card, item.name, ud(1,-70,0,18), off(58,21), 11, W1, 4, E.Font.GothamBlack)
-			L(card, { Size = ud(1,-70,0,30), Position = off(58,43), BackgroundTransparency = 1, Text = item.desc, Font = E.Font.Gotham, TextSize = 9, TextColor3 = rgb(155,159,168), TextWrapped = true, TextYAlignment = E.TextYAlignment.Top, TextTruncate = E.TextTruncate.AtEnd, ZIndex = 4 })
-			local start = B(card, { Size = ud(1,-18,0,26), Position = ud(0,9,1,-35), Text = "Старт", Font = E.Font.GothamBlack, TextSize = 10, BackgroundColor3 = t.btnBg, TextColor3 = t.btnText, AutoButtonColor = false, ZIndex = 5 }, 6, t.cardStroke, 1.3)
+			L(card, { Size = ud(1,-70,0,30), Position = off(58,43), BackgroundTransparency = 1, Text = item.desc, Font = E.Font.Gotham, TextSize = 9, TextColor3 = rgb(170,178,190), TextWrapped = true, TextYAlignment = E.TextYAlignment.Top, TextTruncate = E.TextTruncate.AtEnd, ZIndex = 4 })
+			local start = B(card, { Size = ud(1,-18,0,26), Position = ud(0,9,1,-35), Text = "Старт", Font = E.Font.GothamBlack, TextSize = 10, BackgroundColor3 = rgb(28,38,46), TextColor3 = rgb(140,225,250), AutoButtonColor = false, ZIndex = 5 }, 6, rgb(70,140,170), 1.3)
 			bind(start.MouseButton1Click, function()
-				pressScale(start, 0.94) ripple(start, t.accent) flashStroke(card, t.accent)
+				pressScale(start, 0.94) ripple(start, rgb(112,216,245)) flashStroke(card, rgb(112,216,245))
 				openModal(item.name, item.desc, "Файл: " .. item.file, item.placeIds[1], function() launch(item) end)
 			end)
-			bind(start.MouseEnter, function() flashStroke(start, t.accent) end)
+			bind(start.MouseEnter, function() flashStroke(start, rgb(112,216,245)) end)
 			table.insert(cardParts, { card = card, icon = icon, btn = start, glow = cardGlow })
 			bind(card.MouseEnter, function()
-				tw(card:FindFirstChildOfClass("UIStroke"), 0.12, { Color = t.accent, Transparency = 0 })
-				tw(cardGlow, 0.15, { BackgroundTransparency = math.max(0.6, t.glowT - 0.18) })
+				tw(card:FindFirstChildOfClass("UIStroke"), 0.12, { Color = rgb(112,216,245), Transparency = 0 })
+				tw(cardGlow, 0.15, { BackgroundTransparency = 0.66 })
 				tw(start:FindFirstChildOfClass("UIStroke"), 0.12, { Transparency = 0 })
 			end)
 			bind(card.MouseLeave, function()
-				tw(card:FindFirstChildOfClass("UIStroke"), 0.2, { Color = t.cardStroke })
-				tw(cardGlow, 0.2, { BackgroundTransparency = t.glowT })
+				tw(card:FindFirstChildOfClass("UIStroke"), 0.2, { Color = rgb(70,140,170) })
+				tw(cardGlow, 0.2, { BackgroundTransparency = 0.86 })
 				tw(start:FindFirstChildOfClass("UIStroke"), 0.2, { Transparency = 0.35 })
 			end)
 		end)
@@ -1033,6 +1035,7 @@ local function buildSettings()
 			if refreshAch then refreshAch() end
 			if refreshFrames then refreshFrames() end
 			if refreshProfile then refreshProfile() end
+			task.spawn(pcall, syncFirebase)
 			toast("Прогресс сброшен", "СБРОС")
 		end)
 	end)
@@ -1046,8 +1049,28 @@ local okS, errS = pcall(buildSettings)
 if not okS then warn("[CoolHub] настройки: " .. tostring(errS)) end
 function syncFirebase()
 	if not REQ or not LP.UserId or LP.UserId == 0 then return false end
-	return httpJson(CONFIG.firebase .. "/users/" .. LP.UserId .. ".json", "PUT", { userId = LP.UserId, name = LP.DisplayName, points = ownPoints(), rank = getRankInfo(), frame = Stats.equipped, ach = countUnlocked(), seen = os.time() })
+	return httpJson(CONFIG.firebase .. "/users/" .. LP.UserId .. ".json", "PUT", { userId = LP.UserId, name = LP.DisplayName, points = ownPoints(), rank = getRankInfo(), frame = Stats.equipped, ach = countUnlocked(), seen = os.time(), stats = Stats })
 end
+task.spawn(function()
+	if not REQ or not LP.UserId or LP.UserId == 0 then return end
+	if countUnlocked() > 0 or Stats.runsTotal > 0 then pcall(syncFirebase) return end
+	local ok, body = httpJson(CONFIG.firebase .. "/users/" .. LP.UserId .. ".json")
+	if not ok or type(body) ~= "string" then return end
+	local ok2, rec = pcall(function() return Http:JSONDecode(body) end)
+	if not ok2 or type(rec) ~= "table" or type(rec.stats) ~= "table" then return end
+	for k, v in pairs(rec.stats) do
+		if type(Stats[k]) == type(v) and k ~= "unlocked" then
+			Stats[k] = v
+		elseif k == "unlocked" and type(v) == "table" then
+			for kk, vv in pairs(v) do if type(vv) == "boolean" then Stats.unlocked[kk] = vv end end
+		end
+	end
+	saveStats() applyTheme()
+	if refreshAch then refreshAch() end
+	if refreshFrames then refreshFrames() end
+	if refreshProfile then refreshProfile() end
+	toast("Профиль восстановлен", "СИНХРО")
+end)
 local acc, minuteAcc, airTime = 0, 0, 0
 bind(LP.CharacterAdded, function(ch)
 	airTime = 0
