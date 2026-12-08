@@ -87,6 +87,10 @@ local function httpJson(url, method, payload)
 		local ok, res = pcall(function() return game:HttpGet(url) end)
 		return ok, res
 	end
+	local ok2, res2 = pcall(function()
+		return HttpService:RequestAsync({ Url = url, Method = method, Headers = { ["Content-Type"] = "application/json" }, Body = body })
+	end)
+	if ok2 and res2 and res2.Success then return true, res2.Body end
 	return false
 end
 
@@ -118,7 +122,8 @@ SG.ResetOnSpawn = false
 SG.IgnoreGuiInset = true
 SG.DisplayOrder = 10000
 SG.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
-SG.Parent = guiParent
+local okParent = pcall(function() SG.Parent = guiParent end)
+if not okParent then SG.Parent = LP:WaitForChild("PlayerGui") end
 bind(SG.Destroying, function() for _, c in ipairs(conns) do pcall(function() c:Disconnect() end) end end)
 
 local paintStroke, paintGrad, paintFill, paintGlow = {}, {}, {}, {}
@@ -264,7 +269,7 @@ end
 
 --==================== Данные ====================
 local SAVE = "CoolHub/stats.json"
-if makefolder and isfolder and not isfolder("CoolHub") then pcall(makefolder, "CoolHub") end
+if makefolder then pcall(makefolder, "CoolHub") end
 local function defaults()
 	return {
 		minutesTotal = 0, runsTotal = 0, runsSfoth = 0, runsAftermath = 0, runsResidence = 0,
@@ -479,7 +484,7 @@ local function toast(title, kind)
 	end)
 end
 
-local refreshAch, refreshFrames, refreshProfile, placeIcon, syncFirebase
+local refreshAch, refreshFrames, refreshProfile, placeIcon, syncFirebase, closeLB
 
 local function checkAchievements()
 	local changed = false
@@ -536,23 +541,26 @@ end
 local function clampWindow()
 	local vp, sc = viewport(), mScale.Scale
 	local x = math.clamp(Main.AbsolutePosition.X, 6, math.max(6, vp.X - W * sc - 6))
-	local y = math.clamp(Main.AbsolutePosition.Y, 40, math.max(40, vp.Y - H * sc - 10))
+	local y = math.clamp(Main.AbsolutePosition.Y, 40, math.max(40, vp.Y - H * sc - 74))
 	Main.Position = UDim2.fromOffset(x, y)
 end
 
 local function computeScale()
 	local vp = viewport()
-	mScale.Scale = math.clamp(math.min((vp.Y - 24) / H, (vp.X - 16) / W, 1), 0.5, 1)
+	mScale.Scale = math.clamp(math.min((vp.Y - 84) / H, (vp.X - 16) / W, 1), 0.5, 1)
 end
 
 local function placeWindow()
 	local vp, sc = viewport(), mScale.Scale
-	Main.Position = UDim2.fromOffset(math.max(8, (vp.X - W * sc) / 2), math.max(40, (vp.Y - H * sc) / 2))
+	Main.Position = UDim2.fromOffset(math.max(8, (vp.X - W * sc) / 2), math.max(40, (vp.Y - 74 - H * sc) / 2))
 end
 
 computeScale()
 placeWindow()
 bind(workspace:GetPropertyChangedSignal("CurrentCamera"), function() computeScale(); placeWindow() end)
+if workspace.CurrentCamera then
+	bind(workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"), function() computeScale(); clampWindow() end)
+end
 
 --==================== Уголки ====================
 local function bracket(x, y, ax, ay)
@@ -714,7 +722,7 @@ end
 for i, n in ipairs(navBtns) do bind(n.btn.MouseButton1Click, function() pressScale(n.btn, 0.95); setTab(i) end) end
 
 --==================== Окно запуска ====================
-local ModalBg = mk("Frame", { Size = UDim2.new(1, 0, 1, 0), BackgroundColor3 = Color3.new(0,0,0), BackgroundTransparency = 1, Visible = false, ZIndex = 300 }, Main)
+local ModalBg = mk("Frame", { Size = UDim2.new(1, 0, 1, 0), BackgroundColor3 = Color3.new(0,0,0), BackgroundTransparency = 1, Visible = false, Active = true, ZIndex = 300 }, Main)
 local Modal = mk("Frame", { Size = UDim2.new(0, 300, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, Position = UDim2.new(0.5, 0, 0.5, 40), AnchorPoint = Vector2.new(0.5, 0.5), BackgroundColor3 = Color3.fromRGB(17,18,21), ZIndex = 301 }, ModalBg, 14, Color3.fromRGB(232,50,58), 1.4)
 local mPad = Instance.new("UIPadding", Modal)
 mPad.PaddingTop = UDim.new(0, 12)
@@ -766,6 +774,8 @@ local function openModal(title, body, file, placeId, cb)
 	mTitle.Text, mBody.Text, mFile.Text = title, body, file or ""
 	mFile.Visible = file ~= nil
 	mIcon.Image = ""
+	mIcon.Visible = placeId ~= nil
+	if closeLB then closeLB() end
 	if placeId then task.spawn(function() pcall(placeIcon, placeId, mIcon) end) end
 	pending, loading = cb, false
 	openedAt = os.clock()
@@ -899,8 +909,9 @@ bind(UserInputService.InputBegan, function(inp, gp)
 	if gp then return end
 	if inp.KeyCode == CONFIG.toggleKey then
 		if collapsed then expand() else collapse() end
-	elseif inp.KeyCode == Enum.KeyCode.Escape and ModalBg.Visible and not loading then
-		closeModal()
+	elseif inp.KeyCode == Enum.KeyCode.Escape then
+		if ModalBg.Visible and not loading then closeModal()
+		elseif closeLB then closeLB() end
 	end
 end)
 
@@ -968,7 +979,7 @@ function placeIcon(placeId, img)
 			local ok2, data = pcall(function() return HttpService:JSONDecode(res) end)
 			if ok2 and data and data.universeId then uni = data.universeId end
 		end
-		uniCache[placeId] = uni
+		if uni then uniCache[placeId] = uni end
 	end
 	if uni then img.Image = "rbxthumb://type=GameIcon&id=" .. tostring(uni) .. "&w=150&h=150"
 	else img.Image = "rbxthumb://type=GameIcon&id=" .. tostring(placeId) .. "&w=150&h=150" end
@@ -980,6 +991,7 @@ local function launch(item)
 	if not fn then error(err) end
 	local ok, runErr = pcall(fn)
 	pcall(function()
+		if not ok then return end
 		Stats.runsTotal += 1
 		if item.id == "sfoth" then Stats.runsSfoth += 1 elseif item.id == "aftermath" then Stats.runsAftermath += 1 elseif item.id == "residence" then Stats.runsResidence += 1 end
 		if Stats.runsSfoth > 0 and Stats.runsAftermath > 0 then Stats.dualScript = true end
@@ -1185,8 +1197,8 @@ local function buildProfile()
 				return
 			end
 			ripple(row, f.c1)
+			if Stats.equipped ~= f.id then Stats.framesUsed += 1 end
 			Stats.equipped = f.id
-			Stats.framesUsed += 1
 			saveStats()
 			if syncFirebase then syncFirebase() end
 			for _, r in ipairs(frameRows) do paint(r) end
@@ -1206,6 +1218,7 @@ local function buildProfile()
 
 	-- Лидерборд топ-10
 	local LBBg = mk("Frame", { Size = UDim2.new(1, 0, 1, 0), BackgroundColor3 = Color3.new(0,0,0), BackgroundTransparency = 0.6, Visible = false, Active = true, ZIndex = 310 }, Main)
+	closeLB = function() LBBg.Visible = false end
 	local LB = mk("Frame", { Size = UDim2.fromOffset(340, 310), Position = UDim2.new(0.5, 0, 0.5, 0), AnchorPoint = Vector2.new(0.5, 0.5), BackgroundColor3 = Color3.fromRGB(7,7,8), ZIndex = 311 }, LBBg, 16, Color3.fromRGB(232,50,58), 1.6)
 	mk("TextLabel", { Size = UDim2.new(1, -50, 0, 18), Position = UDim2.new(0, 14, 0, 12), BackgroundTransparency = 1, Text = "ЛИДЕРБОРД", Font = Enum.Font.GothamBlack, TextSize = 13, TextColor3 = Color3.new(1,1,1), TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 312 }, LB)
 	mk("TextLabel", { Size = UDim2.new(1, -50, 0, 12), Position = UDim2.new(0, 14, 0, 28), BackgroundTransparency = 1, Text = "ТОП-10 ПО ОЧКАМ", Font = Enum.Font.GothamBold, TextSize = 8, TextColor3 = Color3.fromRGB(130,134,142), TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 312 }, LB)
@@ -1269,6 +1282,7 @@ local function buildProfile()
 					st.Transparency = 1
 				end
 			end
+			lbScroll.CanvasSize = UDim2.new(0, 0, 0, #list * 28)
 			lbNote.Text = #list == 0 and "Ещё никто не запускал." or ("Всего участников: " .. #list)
 		end)
 	end
@@ -1434,6 +1448,7 @@ local function buildSettings()
 			if refreshAch then refreshAch() end
 			if refreshFrames then refreshFrames() end
 			if refreshProfile then refreshProfile() end
+			if syncFirebase then syncFirebase() end
 			toast("Прогресс сброшен", "СБРОС")
 		end)
 	end)
@@ -1470,8 +1485,9 @@ end
 --==================== Цикл ====================
 local acc, minuteAcc, airTime = 0, 0, 0
 
-bind(LP.CharacterAdded, function(ch)
-	airTime = 0
+local function attachTag(ch)
+	local head = ch:FindFirstChild("Head") or ch:WaitForChild("Head")
+	if head:FindFirstChild("CoolHub_UserTag") then return end
 	local tag = Instance.new("BillboardGui")
 	tag.Name = "CoolHub_UserTag"
 	tag.Size = UDim2.new(0, 120, 0, 20)
@@ -1484,7 +1500,19 @@ bind(LP.CharacterAdded, function(ch)
 	t.Font = Enum.Font.GothamBlack
 	t.TextSize = 11
 	t.TextColor3 = Color3.fromRGB(235,235,235)
-	tag.Parent = ch:WaitForChild("Head")
+	tag.Parent = head
+end
+
+bind(LP.CharacterAdded, function(ch)
+	airTime = 0
+	task.spawn(function() pcall(attachTag, ch) end)
+end)
+if LP.Character then task.spawn(function() pcall(attachTag, LP.Character) end) end
+bind(SG.Destroying, function()
+	local ch = LP.Character
+	local head = ch and ch:FindFirstChild("Head")
+	local tag = head and head:FindFirstChild("CoolHub_UserTag")
+	if tag then tag:Destroy() end
 end)
 
 bind(RunService.Heartbeat, function(dt)
@@ -1494,8 +1522,8 @@ bind(RunService.Heartbeat, function(dt)
 	if hum then
 		if hum.FloorMaterial == Enum.Material.Air then
 			airTime = (airTime or 0) + dt
-			if airTime > Stats.maxAirStreak then Stats.maxAirStreak = airTime; checkAchievements() end
 		else
+			if airTime > Stats.maxAirStreak then Stats.maxAirStreak = airTime; checkAchievements() end
 			airTime = 0
 		end
 	end
