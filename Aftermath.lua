@@ -6,26 +6,14 @@ local TweenService = game:GetService("TweenService")
 local CoreGui = game:GetService("CoreGui")
 local LP = Players.LocalPlayer
 
-local C = {
-	espPlayers = true,
-	espGens = true,
-	autoRepair = false,
-	antivirus = true,
-	showDist = true,
-	repairRange = 28,
-}
+local C = { espPlayers = true, espGens = true, autoRepair = false, antivirus = true, showDist = true, repairRange = 28 }
 local hl = {}
 
 local function addStat(k, v)
 	local f = getgenv().CoolHub_AddStat
 	if f then pcall(f, k, v) end
 end
-local function setMax(k, v)
-	local f = getgenv().CoolHub_SetMax
-	if f then pcall(f, k, v) end
-end
 
---==================== Поиск объектов ====================
 local function isGen(o)
 	if not o:IsA("Model") and not o:IsA("BasePart") then return false end
 	if o:GetAttribute("IsBroken") ~= nil then return true end
@@ -56,11 +44,9 @@ local function genList()
 	return out
 end
 
---==================== ESP ====================
 local function makeHL(o, color, text)
 	local r = rootOf(o)
-	if not r then return end
-	if hl[o] then return end
+	if not r or hl[o] then return end
 	local h = Instance.new("Highlight")
 	h.FillColor = color
 	h.FillTransparency = 0.55
@@ -68,12 +54,10 @@ local function makeHL(o, color, text)
 	h.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
 	h.Adornee = o
 	h.Parent = o
-
 	local bb = Instance.new("BillboardGui")
 	bb.Size = UDim2.new(0, 130, 0, 26)
 	bb.StudsOffset = Vector3.new(0, 2.2, 0)
 	bb.AlwaysOnTop = true
-	bb.Name = "CoolHubESP"
 	local t = Instance.new("TextLabel", bb)
 	t.BackgroundTransparency = 1
 	t.Size = UDim2.new(1, 0, 1, 0)
@@ -83,7 +67,6 @@ local function makeHL(o, color, text)
 	t.TextStrokeTransparency = 0.5
 	t.Text = text or o.Name
 	bb.Parent = r
-
 	hl[o] = { h = h, bb = bb }
 end
 
@@ -96,32 +79,20 @@ local function removeHL(o)
 	end
 end
 
-local function clearAll()
-	for o in pairs(hl) do removeHL(o) end
-end
-
---==================== Починка ====================
 local function repair(o)
 	local done = false
-	local r = rootOf(o)
-	if not r then return false end
+	if not rootOf(o) then return false end
 	for _, d in ipairs(o:GetDescendants()) do
 		if d:IsA("ProximityPrompt") then
 			pcall(function()
 				local old = d.HoldDuration
 				d.HoldDuration = 0
-				if fireproximityprompt then
-					fireproximityprompt(d)
-				else
-					d:InputHoldBegin(); d:InputHoldEnd()
-				end
+				if fireproximityprompt then fireproximityprompt(d) else d:InputHoldBegin(); d:InputHoldEnd() end
 				d.HoldDuration = old
 			end)
 			done = true
 		elseif d:IsA("ClickDetector") then
-			pcall(function()
-				if fireclickdetector then fireclickdetector(d) else d:FireServer() end
-			end)
+			pcall(function() if fireclickdetector then fireclickdetector(d) else d:FireServer() end end)
 			done = true
 		end
 	end
@@ -135,169 +106,196 @@ local function repair(o)
 	return done
 end
 
---==================== ГУИ (стиль SFOTH) ====================
+--==================== ГУИ ====================
 local guiParent = (type(gethui) == "function" and gethui()) or CoreGui
 if not pcall(function() return guiParent.Name end) then guiParent = LP:WaitForChild("PlayerGui") end
-local old = guiParent:FindFirstChild("AftermathHub")
-if old then old:Destroy() end
+if guiParent:FindFirstChild("AftermathHub") then guiParent.AftermathHub:Destroy() end
 
-local SG = Instance.new("ScreenGui")
+local SG = Instance.new("ScreenGui", guiParent)
 SG.Name = "AftermathHub"
 SG.ResetOnSpawn = false
 SG.DisplayOrder = 9000
-SG.Parent = guiParent
 
-local W, H, HEAD, NAV = 340, 320, 34, 92
-local BG, SURF, SURF2, LINE, TXT, DIM = Color3.fromRGB(13,13,13), Color3.fromRGB(20,20,20), Color3.fromRGB(26,26,26), Color3.fromRGB(52,52,52), Color3.fromRGB(238,238,238), Color3.fromRGB(140,140,140)
+local TOP_INSET, BOTTOM_GAP, WW, HH = 34, 96, 470, 300
+local conns = {}
+local function bind(sig, fn)
+	local c = sig:Connect(fn)
+	table.insert(conns, c)
+	return c
+end
 
-local function mk(cls, props, parent, rad, col, thick)
-	local o = Instance.new(cls)
-	for k, v in pairs(props or {}) do o[k] = v end
-	if rad then Instance.new("UICorner", o).CornerRadius = UDim.new(0, rad) end
-	if col then
-		local s = Instance.new("UIStroke", o)
-		s.Color, s.Thickness = col, thick or 1
-		s.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+local M = Instance.new("Frame", SG)
+M.Size = UDim2.fromOffset(WW, HH)
+M.Position = UDim2.new(0.5, 0, 0.5, 0)
+M.BackgroundColor3 = Color3.fromRGB(11, 11, 11)
+Instance.new("UICorner", M).CornerRadius = UDim.new(0, 12)
+local scObj = Instance.new("UIScale", M)
+
+local function vpSize()
+	local cam = workspace.CurrentCamera
+	return cam and cam.ViewportSize or Vector2.new(1280, 720)
+end
+local function clampPos(x, y)
+	local vp, sz = vpSize(), M.AbsoluteSize
+	return math.clamp(x, 8, math.max(8, vp.X - sz.X - 8)), math.clamp(y, TOP_INSET, math.max(TOP_INSET, vp.Y - sz.Y - 8))
+end
+local function reclamp()
+	local p = M.AbsolutePosition
+	local x, y = clampPos(p.X, p.Y)
+	M.Position = UDim2.fromOffset(x, y)
+end
+local function computeScale()
+	local vp = vpSize()
+	scObj.Scale = math.clamp(math.min((vp.X - 16) / WW, (vp.Y - TOP_INSET - BOTTOM_GAP) / HH), 0.55, 1)
+	task.defer(function() if M.Parent then reclamp() end end)
+end
+computeScale()
+if workspace.CurrentCamera then bind(workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"), computeScale) end
+
+local S = Instance.new("UIStroke", M) S.Color = Color3.fromRGB(245, 245, 245) S.Thickness = 1.5
+local H = Instance.new("Frame", M) H.Size = UDim2.new(1, 0, 0, 40) H.BackgroundColor3 = Color3.fromRGB(20, 20, 20) H.BorderSizePixel = 0
+Instance.new("UICorner", H).CornerRadius = UDim.new(0, 12)
+
+local drag, dIn, dStart, dragAbs
+bind(H.InputBegan, function(i)
+	if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then
+		drag = true dStart = i.Position dragAbs = M.AbsolutePosition
 	end
-	if parent then o.Parent = parent end
-	return o
-end
+end)
+bind(H.InputChanged, function(i) if i.UserInputType == Enum.UserInputType.MouseMovement or i.UserInputType == Enum.UserInputType.Touch then dIn = i end end)
+bind(UserInputService.InputChanged, function(i)
+	if not drag or i ~= dIn then return end
+	local d = i.Position - dStart
+	local x, y = clampPos(dragAbs.X + d.X, dragAbs.Y + d.Y)
+	M.Position = UDim2.fromOffset(x, y)
+end)
+bind(UserInputService.InputEnded, function(i)
+	if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then drag = false end
+end)
 
-local function tw(o, t, props, style, dir)
-	local a = TweenService:Create(o, TweenInfo.new(t, style or Enum.EasingStyle.Quint, dir or Enum.EasingDirection.Out), props)
-	a:Play()
-	return a
-end
+task.spawn(function()
+	task.wait(0.15)
+	if not M.Parent then return end
+	local vp, sz = vpSize(), M.AbsoluteSize
+	M.Position = UDim2.fromOffset(math.max(8, (vp.X - sz.X) / 2), math.max(TOP_INSET, (vp.Y - sz.Y) / 2))
+end)
 
-local function press(o)
-	local base = o.Size
-	tw(o, 0.07, { Size = UDim2.new(base.X.Scale * 0.97, base.X.Offset * 0.97, base.Y.Scale * 0.97, base.Y.Offset * 0.97) }, Enum.EasingStyle.Quad)
-	task.delay(0.09, function() tw(o, 0.2, { Size = base }, Enum.EasingStyle.Back, Enum.EasingDirection.Out) end)
-end
+local T = Instance.new("TextLabel", H)
+T.Size = UDim2.new(1, -90, 1, 0) T.Position = UDim2.new(0, 14, 0, 0)
+T.Text = "COOLHUB // AFTERMATH" T.TextColor3 = Color3.new(1, 1, 1) T.BackgroundTransparency = 1
+T.TextXAlignment = Enum.TextXAlignment.Left T.Font = Enum.Font.GothamBlack T.TextSize = 14
+Instance.new("UIPadding", T).PaddingLeft = UDim.new(0, 4)
 
-local M = mk("Frame", { Size = UDim2.fromOffset(W, H), Position = UDim2.fromOffset(20, 80), BackgroundColor3 = BG, Active = true, ZIndex = 50 }, SG, 12, Color3.fromRGB(245,245,245), 1.5)
-local ui = Instance.new("UIScale", M)
-local function rescale()
-	local vp = workspace.CurrentCamera and workspace.CurrentCamera.ViewportSize or Vector2.new(400, 600)
-	ui.Scale = math.clamp(math.min(vp.X / 380, vp.Y / 400), 0.72, 1)
-end
-rescale()
+local MB = Instance.new("TextButton", H) MB.Size = UDim2.new(0, 28, 0, 28) MB.Position = UDim2.new(1, -68, 0, 6) MB.Text = "—"
+MB.Font = Enum.Font.GothamBold MB.TextSize = 13 MB.BackgroundColor3 = Color3.fromRGB(245, 245, 245) MB.TextColor3 = Color3.fromRGB(10, 10, 10)
+Instance.new("UICorner", MB).CornerRadius = UDim.new(0, 7)
 
-local Head = mk("Frame", { Size = UDim2.new(1, 0, 0, HEAD), BackgroundColor3 = SURF, BorderSizePixel = 0, ZIndex = 51 }, M, 12)
-mk("Frame", { Size = UDim2.new(1, 0, 0, 12), Position = UDim2.new(0, 0, 0, HEAD - 12), BackgroundColor3 = SURF, BorderSizePixel = 0, ZIndex = 51 }, Head, 0)
-mk("TextLabel", { Size = UDim2.new(1, -84, 1, 0), Position = UDim2.fromOffset(12, 0), BackgroundTransparency = 1, Text = "COOLHUB // AFTERMATH", Font = Enum.Font.GothamBlack, TextSize = 11, TextColor3 = Color3.new(1,1,1), TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 52 }, Head)
+local CB = Instance.new("TextButton", H) CB.Size = UDim2.new(0, 28, 0, 28) CB.Position = UDim2.new(1, -34, 0, 6) CB.Text = "X"
+CB.Font = Enum.Font.GothamBold CB.TextSize = 13 CB.BackgroundColor3 = Color3.fromRGB(245, 245, 245) CB.TextColor3 = Color3.fromRGB(10, 10, 10)
+Instance.new("UICorner", CB).CornerRadius = UDim.new(0, 7)
 
-local MinBtn = mk("TextButton", { Size = UDim2.fromOffset(24, 24), Position = UDim2.new(1, -56, 0, 5), Text = "—", Font = Enum.Font.GothamBold, TextSize = 12, BackgroundColor3 = SURF2, TextColor3 = Color3.new(1,1,1), AutoButtonColor = false, ZIndex = 52 }, Head, 6)
-local Close = mk("TextButton", { Size = UDim2.fromOffset(24, 24), Position = UDim2.new(1, -28, 0, 5), Text = "X", Font = Enum.Font.GothamBlack, TextSize = 12, BackgroundColor3 = Color3.fromRGB(245,245,245), TextColor3 = Color3.fromRGB(12,12,12), AutoButtonColor = false, ZIndex = 52 }, Head, 6)
+local Body = Instance.new("Frame", M) Body.Size = UDim2.new(1, 0, 1, -40) Body.Position = UDim2.new(0, 0, 0, 40) Body.BackgroundTransparency = 1
+local min = false
+bind(MB.MouseButton1Click, function()
+	min = not min
+	Body.Visible = not min
+	M.Size = UDim2.fromOffset(WW, min and 40 or HH)
+	MB.Text = min and "+" or "—"
+end)
 
-local Body = mk("Frame", { Size = UDim2.new(1, 0, 1, -HEAD), Position = UDim2.fromOffset(0, HEAD), BackgroundTransparency = 1, ZIndex = 51 }, M)
-local Nav = mk("Frame", { Size = UDim2.fromOffset(NAV, 1), Position = UDim2.new(0, 8, 0, 8), BackgroundTransparency = 1, ZIndex = 52 }, Body)
-Nav.Size = UDim2.new(0, NAV, 1, -16)
+local Side = Instance.new("Frame", Body) Side.Size = UDim2.new(0, 128, 1, -30) Side.Position = UDim2.new(0, 8, 0, 7) Side.BackgroundColor3 = Color3.fromRGB(16, 16, 16)
+Instance.new("UICorner", Side).CornerRadius = UDim.new(0, 10)
+Instance.new("UIListLayout", Side).Padding = UDim.new(0, 5)
+local sPad = Instance.new("UIPadding", Side) sPad.PaddingTop = UDim.new(0, 7) sPad.PaddingLeft = UDim.new(0, 6) sPad.PaddingRight = UDim.new(0, 6)
 
-local status = mk("TextLabel", { Size = UDim2.new(1, 0, 0, 22), BackgroundColor3 = SURF, TextColor3 = Color3.fromRGB(255,215,70), Font = Enum.Font.GothamBold, TextSize = 9.5, TextWrapped = true, TextTruncate = Enum.TextTruncate.AtEnd, Text = "Статус: готов", ZIndex = 52 }, Nav, 6)
-local navLay = Instance.new("UIListLayout", Nav)
-navLay.Padding = UDim.new(0, 5)
-navLay.SortOrder = Enum.SortOrder.LayoutOrder
-status.LayoutOrder = 1
-
-local Pages = mk("Frame", { Size = UDim2.new(1, -NAV - 22, 1, -16), Position = UDim2.new(0, NAV + 14, 0, 8), BackgroundTransparency = 1, ZIndex = 52 }, Body)
-
-local pageList = {}
-local navBtns = {}
-
-local function newPage(name)
-	local sc = mk("ScrollingFrame", { Size = UDim2.new(1, 0, 1, 0), BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 3, ScrollBarImageColor3 = Color3.fromRGB(245,245,245), CanvasSize = UDim2.new(0, 0, 0, 0), AutomaticCanvasSize = Enum.AutomaticSize.Y, Visible = #pageList == 0, ZIndex = 52 }, Pages)
-	local lay = Instance.new("UIListLayout", sc)
-	lay.Padding = UDim.new(0, 5)
-	local pad = Instance.new("UIPadding", sc)
-	pad.PaddingBottom = UDim.new(0, 8)
-	table.insert(pageList, sc)
-
-	local i = #pageList
-	local nb = mk("TextButton", { Size = UDim2.new(1, 0, 0, 26), LayoutOrder = i + 1, Text = name, Font = Enum.Font.GothamBold, TextSize = 9.5, BackgroundColor3 = SURF, TextColor3 = DIM, AutoButtonColor = false, ZIndex = 53 }, Nav, 6, Color3.fromRGB(45,45,45), 1)
-	table.insert(navBtns, nb)
-	nb.MouseButton1Click:Connect(function()
-		press(nb)
-		for k, p in ipairs(pageList) do p.Visible = (k == i) end
-		for k, b in ipairs(navBtns) do
-			local on = k == i
-			b.BackgroundColor3 = on and Color3.fromRGB(245,245,245) or SURF
-			b.TextColor3 = on and Color3.fromRGB(12,12,12) or DIM
-			b:FindFirstChildOfClass("UIStroke").Color = on and Color3.new(1,1,1) or Color3.fromRGB(45,45,45)
-		end
-	end)
-	if i == 1 then
-		nb.BackgroundColor3 = Color3.fromRGB(245,245,245)
-		nb.TextColor3 = Color3.fromRGB(12,12,12)
-		nb:FindFirstChildOfClass("UIStroke").Color = Color3.new(1,1,1)
+local Cont = Instance.new("Frame", Body) Cont.Size = UDim2.new(1, -150, 1, -30) Cont.Position = UDim2.new(0, 142, 0, 7) Cont.BackgroundTransparency = 1
+local tabs, pgs = {}, {}
+local function switch(idx)
+	for j = 1, 3 do
+		pgs[j].Visible = (j == idx)
+		tabs[j].BackgroundColor3 = (j == idx) and Color3.fromRGB(245, 245, 245) or Color3.fromRGB(24, 24, 24)
+		tabs[j].TextColor3 = (j == idx) and Color3.fromRGB(10, 10, 10) or Color3.fromRGB(215, 215, 215)
 	end
-	return sc
 end
 
-local function addSection(page, text)
-	mk("TextLabel", { Size = UDim2.new(1, 0, 0, 16), BackgroundTransparency = 1, Text = text, TextColor3 = DIM, Font = Enum.Font.GothamBlack, TextSize = 9, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 53 }, page)
+for i, n in ipairs({ "Основное", "Авто", "Действия" }) do
+	local tb = Instance.new("TextButton", Side) tb.Size = UDim2.new(1, 0, 0, 32) tb.Text = n tb.Font = Enum.Font.GothamBold tb.TextSize = 11
+	Instance.new("UICorner", tb).CornerRadius = UDim.new(0, 7) tabs[i] = tb
+	local sc = Instance.new("ScrollingFrame", Cont) sc.Size = UDim2.new(1, 0, 1, 0) sc.BackgroundTransparency = 1 sc.BorderSizePixel = 0
+	sc.ScrollBarThickness = 3 sc.ScrollBarImageColor3 = Color3.fromRGB(245, 245, 245) sc.AutomaticCanvasSize = Enum.AutomaticSize.Y sc.CanvasSize = UDim2.new(0, 0, 0, 0)
+	Instance.new("UIListLayout", sc).Padding = UDim.new(0, 5) Instance.new("UIPadding", sc).PaddingRight = UDim.new(0, 6)
+	pgs[i] = sc bind(tb.MouseButton1Click, function() switch(i) end)
+end
+switch(1)
+
+local status = Instance.new("TextLabel", Body)
+status.Size = UDim2.new(1, -16, 0, 18) status.Position = UDim2.new(0, 8, 1, -22)
+status.BackgroundTransparency = 1 status.Text = "Статус: готов" status.TextColor3 = Color3.fromRGB(255, 215, 70)
+status.Font = Enum.Font.GothamBold status.TextSize = 10 status.TextXAlignment = Enum.TextXAlignment.Left
+status.TextTruncate = Enum.TextTruncate.AtEnd
+
+local function btn(p, t, w)
+	local b = Instance.new("TextButton", p) b.Size = UDim2.new(1, 0, 0, 30) b.Text = t b.Font = Enum.Font.GothamSemibold b.TextSize = 11
+	b.BackgroundColor3 = w and Color3.fromRGB(245, 245, 245) or Color3.fromRGB(24, 24, 24) b.TextColor3 = w and Color3.fromRGB(10, 10, 10) or Color3.fromRGB(240, 240, 240)
+	b.TextTruncate = Enum.TextTruncate.AtEnd
+	Instance.new("UICorner", b).CornerRadius = UDim.new(0, 7)
+	local st = Instance.new("UIStroke", b) st.Color = w and Color3.new(1, 1, 1) or Color3.fromRGB(65, 65, 65) st.Thickness = 1
+	return b
+end
+local function tog(b, s, t)
+	b.Text = t .. (s and ": ON" or ": OFF")
+	b.BackgroundColor3 = s and Color3.fromRGB(245, 245, 245) or Color3.fromRGB(24, 24, 24)
+	b.TextColor3 = s and Color3.fromRGB(10, 10, 10) or Color3.fromRGB(240, 240, 240)
+	b:FindFirstChildOfClass("UIStroke").Color = s and Color3.new(1, 1, 1) or Color3.fromRGB(65, 65, 65)
 end
 
-local function addToggle(page, label, key, cb)
-	local btn = mk("TextButton", { Size = UDim2.new(1, 0, 0, 30), BackgroundColor3 = SURF, TextColor3 = Color3.fromRGB(225,225,225), Font = Enum.Font.GothamBold, TextSize = 10, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Text = label .. ": ВЫКЛ", AutoButtonColor = false, ZIndex = 53 }, page, 8, Color3.fromRGB(50,50,50), 1)
-	mk("UIPadding", btn).PaddingLeft = UDim.new(0, 10)
-	local function paint()
-		local on = C[key]
-		btn.BackgroundColor3 = on and Color3.fromRGB(245,245,245) or SURF
-		btn.TextColor3 = on and Color3.fromRGB(12,12,12) or Color3.fromRGB(225,225,225)
-		btn:FindFirstChildOfClass("UIStroke").Color = on and Color3.new(1,1,1) or Color3.fromRGB(50,50,50)
-		btn.Text = label .. (on and ": ВКЛ" or ": ВЫКЛ")
-	end
-	paint()
-	btn.MouseButton1Click:Connect(function()
-		C[key] = not C[key]
-		press(btn)
-		paint()
-		if cb then cb(C[key]) end
-	end)
+local function section(p, t)
+	local l = Instance.new("TextLabel", p) l.Size = UDim2.new(1, 0, 0, 18) l.BackgroundTransparency = 1 l.Text = t
+	l.TextColor3 = Color3.fromRGB(140, 140, 140) l.Font = Enum.Font.GothamBlack l.TextSize = 9
+	l.TextXAlignment = Enum.TextXAlignment.Left
+	Instance.new("UIPadding", l).PaddingLeft = UDim.new(0, 2)
 end
 
-local function addAction(page, label, cb)
-	local btn = mk("TextButton", { Size = UDim2.new(1, 0, 0, 28), BackgroundColor3 = SURF2, TextColor3 = Color3.fromRGB(240,240,240), Font = Enum.Font.GothamSemibold, TextSize = 10, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Text = label, AutoButtonColor = false, ZIndex = 53 }, page, 8, Color3.fromRGB(58,58,58), 1)
-	mk("UIPadding", btn).PaddingLeft = UDim.new(0, 10)
-	btn.MouseButton1Click:Connect(function()
-		press(btn)
-		tw(btn, 0.1, { BackgroundColor3 = Color3.fromRGB(70,70,70) })
-		task.delay(0.14, function() if btn.Parent then tw(btn, 0.16, { BackgroundColor3 = SURF2 }) end end)
-		cb(btn)
-	end)
-end
+local bP = btn(pgs[1], "ESP игроков: ON", true)
+local bG = btn(pgs[1], "ESP генераторов: ON", true)
+local bD = btn(pgs[1], "Показывать дистанцию: ON", true)
+local bA = btn(pgs[2], "Авто-починка рядом: OFF", false)
+local bV = btn(pgs[2], "Анти-инфекция: ON", true)
+local bR = btn(pgs[2], "Дистанция починки: 28", false)
 
---==================== Страницы ====================
-local pMain = newPage("Основное")
-addSection(pMain, "ESP")
-addToggle(pMain, "ESP игроков", "espPlayers")
-addToggle(pMain, "ESP генераторов", "espGens")
-addToggle(pMain, "Показывать дистанцию", "showDist")
+bind(bP.MouseButton1Click, function() C.espPlayers = not C.espPlayers tog(bP, C.espPlayers, "ESP игроков") end)
+bind(bG.MouseButton1Click, function() C.espGens = not C.espGens tog(bG, C.espGens, "ESP генераторов") end)
+bind(bD.MouseButton1Click, function() C.showDist = not C.showDist tog(bD, C.showDist, "Показывать дистанцию") end)
+bind(bA.MouseButton1Click, function() C.autoRepair = not C.autoRepair tog(bA, C.autoRepair, "Авто-починка рядом") end)
+bind(bV.MouseButton1Click, function() C.antivirus = not C.antivirus tog(bV, C.antivirus, "Анти-инфекция") end)
+bind(bR.MouseButton1Click, function()
+	local seq = { 14, 28, 50, 90 }
+	local idx = 1
+	for i, v in ipairs(seq) do if v == C.repairRange then idx = i break end end
+	C.repairRange = seq[idx % #seq + 1]
+	bR.Text = "Дистанция починки: " .. C.repairRange
+end)
 
-local pAuto = newPage("Авто")
-addSection(pAuto, "АВТОМАТИКА")
-addToggle(pAuto, "Авто-починка рядом", "autoRepair")
-addToggle(pAuto, "Анти-инфекция", "antivirus")
+section(pgs[3], "ГЕНЕРАТОРЫ")
+local bFix = btn(pgs[3], "Починить всё рядом", true)
+local bTp = btn(pgs[3], "Телепорт к ближайшему генератору", false)
+local bClr = btn(pgs[3], "Убрать ESP", false)
 
-local pAct = newPage("Действия")
-addSection(pAct, "ГЕНЕРАТОРЫ")
-addAction(pAct, "Починить всё рядом", function(btn)
-	local ch = LP.Character
-	local hrp = ch and ch:FindFirstChild("HumanoidRootPart")
+bind(bFix.MouseButton1Click, function()
+	local ch = LP.Character local hrp = ch and ch:FindFirstChild("HumanoidRootPart")
 	if not hrp then return end
 	local n = 0
 	for _, g in ipairs(genList()) do
 		local r = rootOf(g)
 		if r and (r.Position - hrp.Position).Magnitude <= C.repairRange and isBroken(g) then
-			if repair(g) then n += 1 end
+			if repair(g) then n = n + 1 end
 		end
 	end
 	status.Text = "Починено: " .. n
 end)
-addAction(pAct, "Телепорт к ближайшему генератору", function()
-	local ch = LP.Character
-	local hrp = ch and ch:FindFirstChild("HumanoidRootPart")
+
+bind(bTp.MouseButton1Click, function()
+	local ch = LP.Character local hrp = ch and ch:FindFirstChild("HumanoidRootPart")
 	if not hrp then return end
 	local best, bd
 	for _, g in ipairs(genList()) do
@@ -307,73 +305,15 @@ addAction(pAct, "Телепорт к ближайшему генератору",
 			if not bd or d < bd then best, bd = r, d end
 		end
 	end
-	if best then
-		hrp.CFrame = best.CFrame * CFrame.new(0, 4, 0)
-		status.Text = "ТП к генератору"
-	else
-		status.Text = "Генератор не найден"
-	end
-end)
-addAction(pAct, "Убрать ESP", function() clearAll(); status.Text = "ESP очищен" end)
-
---==================== Окно ====================
-local minimized = false
-local function setMin(v)
-	minimized = v
-	Body.Visible = not v
-	M.Size = UDim2.fromOffset(W, v and HEAD or H)
-	MinBtn.Text = v and "+" or "—"
-end
-MinBtn.MouseButton1Click:Connect(function() press(MinBtn); setMin(not minimized) end)
-Close.MouseButton1Click:Connect(function() press(Close); SG:Destroy() end)
-
-local drag, dIn, dStart, dragAbs
-Head.InputBegan:Connect(function(i)
-	if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then
-		drag, dStart, dragAbs = true, i.Position, M.AbsolutePosition
-	end
-end)
-Head.InputChanged:Connect(function(i)
-	if i.UserInputType == Enum.UserInputType.MouseMovement or i.UserInputType == Enum.UserInputType.Touch then dIn = i end
-end)
-UserInputService.InputChanged:Connect(function(i)
-	if not drag or i ~= dIn then return end
-	local vp, sz = workspace.CurrentCamera.ViewportSize, M.AbsoluteSize
-	local d = i.Position - dStart
-	M.Position = UDim2.fromOffset(
-		math.clamp(dragAbs.X + d.X, 0, math.max(0, vp.X - sz.X)),
-		math.clamp(dragAbs.Y + d.Y, 0, math.max(0, vp.Y - sz.Y))
-	)
-end)
-UserInputService.InputEnded:Connect(function(i)
-	if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then drag = false end
+	if best then hrp.CFrame = best.CFrame * CFrame.new(0, 4, 0) status.Text = "ТП к генератору" else status.Text = "Генератор не найден" end
 end)
 
-local hidden = false
-UserInputService.InputBegan:Connect(function(i, gp)
-	if gp then return end
-	if i.KeyCode == Enum.KeyCode.RightShift then
-		hidden = not hidden
-		M.Visible = not hidden
-	end
+bind(bClr.MouseButton1Click, function()
+	for o in pairs(hl) do removeHL(o) end
+	status.Text = "ESP очищен"
 end)
 
 --==================== Логика ====================
-local function nearestGen()
-	local ch = LP.Character
-	local hrp = ch and ch:FindFirstChild("HumanoidRootPart")
-	if not hrp then return nil end
-	local best, bd
-	for _, g in ipairs(genList()) do
-		local r = rootOf(g)
-		if r and isBroken(g) then
-			local d = (r.Position - hrp.Position).Magnitude
-			if not bd or d < bd then best, bd = g, d end
-		end
-	end
-	return best, bd
-end
-
 local function syncPlayers()
 	if not C.espPlayers then
 		for _, p in ipairs(Players:GetPlayers()) do if p ~= LP and hl[p] then removeHL(p) end end
@@ -381,7 +321,7 @@ local function syncPlayers()
 	end
 	for _, p in ipairs(Players:GetPlayers()) do
 		if p ~= LP and p.Character and p.Character:FindFirstChild("HumanoidRootPart") then
-			makeHL(p.Character, Color3.fromRGB(255,90,90), p.Name)
+			makeHL(p.Character, Color3.fromRGB(255, 90, 90), p.Name)
 		end
 	end
 end
@@ -390,8 +330,8 @@ local function syncGens()
 	local list = genList()
 	if C.espGens then
 		for _, g in ipairs(list) do
-			local broken = isBroken(g)
-			makeHL(g, broken and Color3.fromRGB(255,190,60) or Color3.fromRGB(110,220,140), broken and "СЛОМАН" or "ОК")
+			local b = isBroken(g)
+			makeHL(g, b and Color3.fromRGB(255, 190, 60) or Color3.fromRGB(110, 220, 140), b and "СЛОМАН" or "ОК")
 		end
 	else
 		for _, g in ipairs(list) do if hl[g] then removeHL(g) end end
@@ -399,8 +339,7 @@ local function syncGens()
 end
 
 local function distanceLoop()
-	local ch = LP.Character
-	local hrp = ch and ch:FindFirstChild("HumanoidRootPart")
+	local ch = LP.Character local hrp = ch and ch:FindFirstChild("HumanoidRootPart")
 	if not hrp then return end
 	for o, d in pairs(hl) do
 		local r = rootOf(o)
@@ -417,24 +356,19 @@ local function distanceLoop()
 	end
 end
 
-local lastInfected = false
-local function antivirusCheck()
+local lastInf = false
+local function antivirus()
 	if not C.antivirus then return end
 	local ch = LP.Character
 	if not ch then return end
-	local infected = ch:GetAttribute("Infected") == true
-		or ch:GetAttribute("IsInfected") == true
-		or (ch:FindFirstChild("Infected") ~= nil)
-		or (ch:FindFirstChild("Virus") ~= nil)
-	if infected ~= lastInfected then
-		lastInfected = infected
-		if infected then
+	local inf = ch:GetAttribute("Infected") == true or ch:GetAttribute("IsInfected") == true or ch:FindFirstChild("Infected") ~= nil or ch:FindFirstChild("Virus") ~= nil
+	if inf ~= lastInf then
+		lastInf = inf
+		if inf then
 			status.Text = "Ты заражён!"
 			for _, d in ipairs(ch:GetDescendants()) do
 				if d:IsA("ProximityPrompt") or d:IsA("ClickDetector") then
-					pcall(function()
-						if fireproximityprompt then fireproximityprompt(d) else fireclickdetector(d) end
-					end)
+					pcall(function() if fireproximityprompt then fireproximityprompt(d) else fireclickdetector(d) end end)
 				end
 			end
 		else
@@ -445,25 +379,29 @@ end
 
 task.spawn(function()
 	while SG.Parent do
-		pcall(syncPlayers)
-		pcall(syncGens)
-		pcall(distanceLoop)
-		pcall(antivirusCheck)
+		pcall(syncPlayers) pcall(syncGens) pcall(distanceLoop) pcall(antivirus)
 		if C.autoRepair then
-			local ch = LP.Character
-			local hrp = ch and ch:FindFirstChild("HumanoidRootPart")
+			local ch = LP.Character local hrp = ch and ch:FindFirstChild("HumanoidRootPart")
 			if hrp then
 				for _, g in ipairs(genList()) do
 					local r = rootOf(g)
-					if r and isBroken(g) and (r.Position - hrp.Position).Magnitude <= 14 then
-						pcall(repair, g)
-						break
-					end
+					if r and isBroken(g) and (r.Position - hrp.Position).Magnitude <= 14 then pcall(repair, g) break end
 				end
 			end
 		end
 		task.wait(1)
 	end
+end)
+
+bind(CB.MouseButton1Click, function()
+	for _, c in ipairs(conns) do if c.Connected then pcall(function() c:Disconnect() end) end end
+	SG:Destroy()
+end)
+
+local hidden = false
+bind(UserInputService.InputBegan, function(i, gp)
+	if gp then return end
+	if i.KeyCode == Enum.KeyCode.RightShift then hidden = not hidden M.Visible = not hidden end
 end)
 
 status.Text = "Загружено • " .. tostring(#genList()) .. " ген."
