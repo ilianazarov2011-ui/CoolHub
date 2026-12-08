@@ -5,6 +5,7 @@
        Powergrid.Powergrid_Base.FixGridPart -> RepairPowergrid
        NoMovingBack.FixDoorPart + IsBroken  -> RepairPipe (дверь)
        Hammer.ClickDetector                 -> подбор
+       KickBarriers / Barrier               -> CanTouch = false
      Обход: скольжение с лимитом студов за кадр, ожидание приземления,
      экипировка молотка, очередь с джиттером, повтор подхода при откате. ]]
 
@@ -33,6 +34,7 @@ local CFG = {
 
 local STATE = {
     autoRepair = false,
+    barriers = true,
     esp = { gen = false, pipes = false, grid = false, valve = false, door = false, hammer = false, exit = false },
 }
 
@@ -81,6 +83,41 @@ local function bind(sig, fn)
     local c = sig:Connect(fn)
     table.insert(conns, c)
     return c
+end
+
+local function click(b, fn)
+    b.Active = true
+    b.Selectable = true
+    local busy = false
+    local function run()
+        if busy then return end
+        busy = true
+        pcall(fn)
+        task.delay(0.15, function() busy = false end)
+    end
+    b.Activated:Connect(run)
+    b.MouseButton1Click:Connect(run)
+end
+
+-- ======================= кик-барьеры =======================
+
+local function eachBarrier(cb)
+    local f = ws("KickBarriers")
+    if f then
+        for _, p in ipairs(f:GetDescendants()) do
+            if p:IsA("BasePart") then cb(p) end
+        end
+    end
+    for _, p in ipairs(workspace:GetChildren()) do
+        if p:IsA("BasePart") and p.Name == "Barrier" then cb(p) end
+    end
+end
+
+local function applyBarriers()
+    local off = STATE.barriers
+    eachBarrier(function(p)
+        p.CanTouch = not off
+    end)
 end
 
 -- ======================= ESP =======================
@@ -521,6 +558,7 @@ local M = Instance.new("Frame", SG)
 M.Size = UDim2.new(0, 485, 0, 305)
 M.Position = UDim2.new(0.5, 0, 0.5, 0)
 M.BackgroundColor3 = Color3.fromRGB(11, 11, 11)
+M.Active = true
 Instance.new("UICorner", M).CornerRadius = UDim.new(0, 12)
 
 local scObj = Instance.new("UIScale", M)
@@ -630,7 +668,7 @@ Body.Position = UDim2.new(0, 0, 0, 40)
 Body.BackgroundTransparency = 1
 
 local min = false
-bind(MB.MouseButton1Click, function()
+click(MB, function()
     min = not min
     Body.Visible = not min
     M.Size = min and UDim2.new(0, 485, 0, 40) or UDim2.new(0, 485, 0, 305)
@@ -688,7 +726,7 @@ for i, n in ipairs({ "ESP", "РЕМОНТ", "БАЙПАС", "ТП", "ИНФО" }
     Instance.new("UIPadding", sc).PaddingRight = UDim.new(0, 6)
     pgs[i] = sc
 
-    bind(tb.MouseButton1Click, function() switch(i) end)
+    click(tb, function() switch(i) end)
 end
 switch(1)
 
@@ -717,7 +755,7 @@ end
 -- ESP
 for i, g in ipairs(ESP_GROUPS) do
     local b = btn(pgs[1], g.name .. ": OFF", false)
-    bind(b.MouseButton1Click, function()
+    click(b, function()
         STATE.esp[g.id] = not STATE.esp[g.id]
         tog(b, STATE.esp[g.id], g.name)
         syncESP()
@@ -727,45 +765,52 @@ end
 
 -- РЕМОНТ
 local bAuto = btn(pgs[2], "АВТО-РЕМОНТ: OFF", true)
-bind(bAuto.MouseButton1Click, function()
+click(bAuto, function()
     STATE.autoRepair = not STATE.autoRepair
     tog(bAuto, STATE.autoRepair, "АВТО-РЕМОНТ")
     if STATE.autoRepair then stat("af_auto", 1) end
 end)
 
 local bAll = btn(pgs[2], "ПОЧИНИТЬ ВСЁ", false)
-bind(bAll.MouseButton1Click, function() repairAll() end)
+click(bAll, function() repairAll() end)
 
 local bGen = btn(pgs[2], "Генератор", false)
-bind(bGen.MouseButton1Click, function() repairGenerator() end)
+click(bGen, function() repairGenerator() end)
 
 local bPipe = btn(pgs[2], "Все трубы", false)
-bind(bPipe.MouseButton1Click, function() repairPipes() end)
+click(bPipe, function() repairPipes() end)
 
 local bGrid = btn(pgs[2], "Электросеть", false)
-bind(bGrid.MouseButton1Click, function() repairGrid() end)
+click(bGrid, function() repairGrid() end)
 
 local bDoor = btn(pgs[2], "Дверь", false)
-bind(bDoor.MouseButton1Click, function() repairDoor() end)
+click(bDoor, function() repairDoor() end)
 
 local bHam = btn(pgs[2], "Взять молоток", false)
-bind(bHam.MouseButton1Click, function() pickHammer() end)
+click(bHam, function() pickHammer() end)
 
 -- БАЙПАС
+local bBar = btn(pgs[3], "УБРАТЬ КИК-БАРЬЕРЫ: ON", true)
+click(bBar, function()
+    STATE.barriers = not STATE.barriers
+    tog(bBar, STATE.barriers, "УБРАТЬ КИК-БАРЬЕРЫ")
+    applyBarriers()
+end)
+
 local bEquip = btn(pgs[3], "Экипировать молоток: ON", true)
-bind(bEquip.MouseButton1Click, function()
+click(bEquip, function()
     CFG.equip = not CFG.equip
     tog(bEquip, CFG.equip, "Экипировать молоток")
 end)
 
 local bRet = btn(pgs[3], "Возврат после ремонта: OFF", false)
-bind(bRet.MouseButton1Click, function()
+click(bRet, function()
     CFG.returnBack = not CFG.returnBack
     tog(bRet, CFG.returnBack, "Возврат после ремонта")
 end)
 
 local bQuiet = btn(pgs[3], "Тихий режим: OFF", false)
-bind(bQuiet.MouseButton1Click, function()
+click(bQuiet, function()
     CFG.quiet = not CFG.quiet
     tog(bQuiet, CFG.quiet, "Тихий режим")
     syncESP()
@@ -783,8 +828,9 @@ modeHead.TextXAlignment = Enum.TextXAlignment.Left
 local modeRow = Instance.new("Frame", pgs[3])
 modeRow.Size = UDim2.new(1, 0, 0, 30)
 modeRow.BackgroundTransparency = 1
-Instance.new("UIListLayout", modeRow).FillDirection = Enum.FillDirection.Horizontal
-Instance.new("UIListLayout", modeRow).Padding = UDim.new(0, 4)
+local modeLay = Instance.new("UIListLayout", modeRow)
+modeLay.FillDirection = Enum.FillDirection.Horizontal
+modeLay.Padding = UDim.new(0, 4)
 
 local modeBtns = {}
 local MODES = { { "walk", "ПЕШКОМ" }, { "glide", "СКОЛЬЖЕНИЕ" }, { "instant", "РЫВОК" } }
@@ -810,7 +856,7 @@ for _, m in ipairs(MODES) do
     st.Color = EDGE
     st.Thickness = 1
     modeBtns[m[1]] = b
-    bind(b.MouseButton1Click, function()
+    click(b, function()
         CFG.mode = m[1]
         paintModes()
     end)
@@ -874,11 +920,11 @@ local function numRow(text, get, set, minV, maxV, step)
         val.Text = shown
     end
 
-    bind(minus.MouseButton1Click, function()
+    click(minus, function()
         set(math.clamp(get() - step, minV, maxV))
         paint()
     end)
-    bind(plus.MouseButton1Click, function()
+    click(plus, function()
         set(math.clamp(get() + step, minV, maxV))
         paint()
     end)
@@ -905,7 +951,7 @@ acOut.TextWrapped = true
 acOut.TextXAlignment = Enum.TextXAlignment.Left
 acOut.Text = ""
 
-bind(bScan.MouseButton1Click, function()
+click(bScan, function()
     local hits = scanAC()
     if #hits == 0 then
         acOut.Text = "По именам ничего. Проверки скорее в серверных скриптах."
@@ -930,7 +976,7 @@ local TP_LIST = {
 
 for _, t in ipairs(TP_LIST) do
     local b = btn(pgs[4], t[1], false)
-    bind(b.MouseButton1Click, function() tpToName(t[2], t[3]) end)
+    click(b, function() tpToName(t[2], t[3]) end)
 end
 
 -- ИНФО
@@ -1031,6 +1077,18 @@ task.spawn(function()
 end)
 
 task.spawn(function()
+    while SG.Parent do
+        task.wait(1.5)
+        if STATE.barriers then applyBarriers() end
+    end
+end)
+
+bind(LP.CharacterAdded, function()
+    task.wait(1)
+    applyBarriers()
+end)
+
+task.spawn(function()
     local fired = false
     while SG.Parent and not fired do
         task.wait(0.5)
@@ -1043,7 +1101,7 @@ task.spawn(function()
     end
 end)
 
-bind(CB.MouseButton1Click, function()
+click(CB, function()
     for inst in pairs(espActive) do
         clearHL(inst)
     end
@@ -1054,4 +1112,5 @@ bind(CB.MouseButton1Click, function()
     SG:Destroy()
 end)
 
+applyBarriers()
 task.defer(reclamp)
