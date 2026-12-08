@@ -40,7 +40,6 @@ local function stat(k, v)
     if type(f) == "function" then pcall(f, k, v or 1) end
 end
 
-local function ws(n) return workspace:FindFirstChild(n) end
 local function char() return LP.Character end
 local function hrp()
     local c = char()
@@ -55,6 +54,74 @@ local function dist(part)
     if not (b and part) then return math.huge end
     return (b.Position - part.Position).Magnitude
 end
+
+-- ======================= поиск по карте =======================
+
+local snap, snapAt = nil, 0
+
+local function buildSnap()
+    snap = {}
+    for _, d in ipairs(workspace:GetDescendants()) do
+        local l = snap[d.Name]
+        if not l then
+            l = {}
+            snap[d.Name] = l
+        end
+        l[#l + 1] = d
+    end
+    snapAt = os.clock()
+    return snap
+end
+
+local function getSnap(force)
+    if force or not snap or os.clock() - snapAt > 1 then return buildSnap() end
+    return snap
+end
+
+local function allNamed(name, force)
+    local s = getSnap(force)
+    return s[name] or {}
+end
+
+local function firstNamed(name, force)
+    local l = allNamed(name, force)
+    for _, d in ipairs(l) do
+        if d.Parent then return d end
+    end
+    return nil
+end
+
+local function firstPart(name, needClick, force)
+    for _, d in ipairs(allNamed(name, force)) do
+        if d.Parent and d:IsA("BasePart") then
+            if not needClick or d:FindFirstChildOfClass("ClickDetector") then return d end
+        end
+    end
+    return nil
+end
+
+local function pipeList(force)
+    local out = {}
+    local f = firstNamed("Pipes", force)
+    if f then
+        for _, p in ipairs(f:GetChildren()) do
+            if p:FindFirstChild("IsBroken") or p:FindFirstChild("BreakCount") then out[#out + 1] = p end
+        end
+    end
+    if #out == 0 then
+        for _, d in ipairs(workspace:GetDescendants()) do
+            if d:FindFirstChild("IsBroken") and d:FindFirstChild("Hole") then out[#out + 1] = d end
+        end
+    end
+    return out
+end
+
+local function genPart(force) return firstNamed("GenFixPart", force) end
+local function gridPart(force) return firstNamed("FixGridPart", force) end
+local function doorPart(force) return firstNamed("FixDoorPart", force) end
+local function hammerPart(force) return firstPart("Hammer", true, force) end
+local function valvePart(force) return firstPart("Valve", true, force) or firstPart("Valve", false, force) end
+local function exitPart(force) return firstPart("EndTrigger", false, force) end
 
 local conns = {}
 local function bind(sig, fn)
@@ -88,14 +155,11 @@ end
 -- ======================= барьеры =======================
 
 local function eachBarrier(cb)
-    local f = ws("KickBarriers")
-    if f then
-        for _, p in ipairs(f:GetDescendants()) do
-            if p:IsA("BasePart") then cb(p) end
-        end
+    for _, p in ipairs(allNamed("KickBarrier")) do
+        if p.Parent and p:IsA("BasePart") then cb(p) end
     end
-    for _, p in ipairs(workspace:GetChildren()) do
-        if p:IsA("BasePart") and p.Name == "Barrier" then cb(p) end
+    for _, p in ipairs(allNamed("Barrier")) do
+        if p.Parent and p:IsA("BasePart") then cb(p) end
     end
 end
 
@@ -109,46 +173,35 @@ end
 local ESP_GROUPS = {
     { id = "gen", name = "Генератор", color = Color3.fromRGB(255, 95, 95),
       find = function()
-          local g = ws("Generator")
-          local p = g and g:FindFirstChild("GenFixPart")
+          local p = genPart()
           return p and { p } or {}
       end },
     { id = "pipes", name = "Трубы", color = Color3.fromRGB(255, 170, 60),
-      find = function()
-          local f = ws("Pipes")
-          if not f then return {} end
-          local t = {}
-          for _, p in ipairs(f:GetChildren()) do t[#t + 1] = p end
-          return t
-      end },
+      find = function() return pipeList() end },
     { id = "grid", name = "Электросеть", color = Color3.fromRGB(255, 235, 80),
       find = function()
-          local p = ws("Powergrid")
-          local b = p and p:FindFirstChild("Powergrid_Base")
-          local f = b and b:FindFirstChild("FixGridPart")
-          return f and { f } or {}
+          local p = gridPart()
+          return p and { p } or {}
       end },
     { id = "valve", name = "Вентиль", color = Color3.fromRGB(90, 200, 255),
       find = function()
-          local v = ws("Valve")
-          local m = v and v:FindFirstChild("Valve")
-          return m and { m } or {}
+          local p = valvePart()
+          return p and { p } or {}
       end },
     { id = "door", name = "Дверь", color = Color3.fromRGB(120, 255, 140),
       find = function()
-          local d = ws("NoMovingBack")
-          local p = d and d:FindFirstChild("FixDoorPart")
+          local p = doorPart()
           return p and { p } or {}
       end },
     { id = "hammer", name = "Молоток", color = WHITE,
       find = function()
-          local h = ws("Hammer")
-          return h and { h } or {}
+          local p = hammerPart()
+          return p and { p } or {}
       end },
     { id = "exit", name = "Выход", color = Color3.fromRGB(200, 140, 255),
       find = function()
-          local e = ws("EndTrigger")
-          return e and { e } or {}
+          local p = exitPart()
+          return p and { p } or {}
       end },
 }
 
@@ -202,7 +255,7 @@ end
 local espClock = 0
 bind(Run.Heartbeat, function(dt)
     espClock += dt
-    if espClock >= 0.4 then
+    if espClock >= 0.5 then
         espClock = 0
         syncESP()
     end
@@ -349,7 +402,10 @@ local function cooled(k, s)
 end
 
 local function fire(rem, obj)
-    if not rem then return false end
+    if not rem then
+        print("[AF] нет ремоута")
+        return false
+    end
     local ok = pcall(function() rem:FireServer(obj) end)
     if not ok then pcall(function() rem:FireServer() end) end
     return true
@@ -391,16 +447,16 @@ local function job(rem, part, tag)
 end
 
 local function generatorBroken()
-    local g = ws("Generator")
+    local g = firstNamed("Generator", true)
     if not g then return false end
     local on = g:FindFirstChild("IsOn")
     return on ~= nil and on.Value == false
 end
 
 local function repairGenerator()
-    local g = ws("Generator")
-    local part = g and g:FindFirstChild("GenFixPart")
-    if not part or not generatorBroken() then return false end
+    local part = genPart(true)
+    if not part then print("[AF] генератор не найден"); return false end
+    if not generatorBroken() then return false end
     if not cooled("gen", 1.6) then return false end
     return enqueue(job(REP_GEN, part, "af_gen"))
 end
@@ -414,10 +470,10 @@ local function pipeBroken(pipe)
 end
 
 local function repairPipes()
-    local f = ws("Pipes")
-    if not f then return 0 end
+    local list = pipeList(true)
+    if #list == 0 then print("[AF] трубы не найдены"); return 0 end
     local n = 0
-    for _, pipe in ipairs(f:GetChildren()) do
+    for _, pipe in ipairs(list) do
         if pipeBroken(pipe) and cooled("pipe_" .. pipe.Name, 1.6) then
             local hole = pipe:FindFirstChild("Hole")
             local target = hole and hole:FindFirstChildWhichIsA("BasePart")
@@ -429,24 +485,23 @@ local function repairPipes()
 end
 
 local function repairGrid()
-    local p = ws("Powergrid")
-    local b = p and p:FindFirstChild("Powergrid_Base")
-    local part = b and b:FindFirstChild("FixGridPart")
-    if not part then return false end
+    local part = gridPart(true)
+    if not part then print("[AF] электросеть не найдена"); return false end
     if not cooled("grid", 1.8) then return false end
     return enqueue(job(REP_GRID, part, "af_grid"))
 end
 
 local function doorBroken()
-    local d = ws("NoMovingBack")
-    local b = d and d:FindFirstChild("IsBroken")
+    local d = firstNamed("NoMovingBack", true)
+    if not d then return false end
+    local b = d:FindFirstChild("IsBroken")
     return b ~= nil and b.Value == true
 end
 
 local function repairDoor()
-    local d = ws("NoMovingBack")
-    local part = d and d:FindFirstChild("FixDoorPart")
-    if not part or not doorBroken() then return false end
+    local part = doorPart(true)
+    if not part then print("[AF] дверь не найдена"); return false end
+    if not doorBroken() then return false end
     if not cooled("door", 1.8) then return false end
     return enqueue(function()
         ensureNear(part)
@@ -468,8 +523,9 @@ end
 
 local function pickHammer()
     if hasHammer() then return false end
-    local h = ws("Hammer")
-    local cd = h and h:FindFirstChildOfClass("ClickDetector")
+    local h = hammerPart(true)
+    if not h then print("[AF] молоток не найден"); return false end
+    local cd = h:FindFirstChildOfClass("ClickDetector")
     if not cd then return false end
     enqueue(function()
         ensureNear(h)
@@ -496,7 +552,7 @@ local function tpTo(inst, up)
 end
 
 local function tpToName(n, up)
-    local i = ws(n)
+    local i = firstPart(n, false, true)
     if i then tpTo(i, up) end
 end
 
@@ -523,6 +579,20 @@ local function scanAC()
         end
     end
     return hits
+end
+
+local function diag()
+    local names = { "Generator", "GenFixPart", "Pipes", "Pipe1", "Powergrid", "FixGridPart",
+                    "Valve", "NoMovingBack", "FixDoorPart", "Hammer", "EndTrigger", "KickBarriers" }
+    local out = {}
+    for _, n in ipairs(names) do
+        out[#out + 1] = n .. "=" .. #allNamed(n, true)
+    end
+    out[#out + 1] = "Events=" .. (Events and "да" or "нет")
+    out[#out + 1] = "REP=" .. (REP_GEN and "1" or "0") .. (REP_PIPE and "1" or "0") .. (REP_GRID and "1" or "0")
+    local s = table.concat(out, "  ")
+    print("[AF] диагностика: " .. s)
+    return s
 end
 
 -- ======================= интерфейс =======================
@@ -951,8 +1021,8 @@ local okBuild, errBuild = pcall(function()
     end)
 
     for _, t in ipairs({
-        { "Молоток", "Hammer", 2 }, { "Вентиль", "Valve", 3 }, { "Генератор", "Generator", 4 },
-        { "Электросеть", "Powergrid", 4 }, { "Дверь", "NoMovingBack", 3 }, { "Выход", "EndTrigger", 2 },
+        { "Молоток", "Hammer", 2 }, { "Вентиль", "Valve", 3 }, { "Генератор", "GenFixPart", 4 },
+        { "Электросеть", "FixGridPart", 4 }, { "Дверь", "FixDoorPart", 3 }, { "Выход", "EndTrigger", 2 },
     }) do
         local b = btn(pgs[4], t[1], false)
         click(b, function() tpToName(t[2], t[3]) end)
@@ -976,11 +1046,9 @@ local okBuild, errBuild = pcall(function()
 
     local ROWS = {
         { "Нажатий", function() return tostring(presses) end },
-        { "Дист. до генератора", function()
-              local g = ws("Generator")
-              local p = g and g:FindFirstChild("GenFixPart")
-              if not p then return "-" end
-              return tostring(math.floor(dist(p)))
+        { "Найдено", function()
+              return "г" .. #allNamed("GenFixPart") .. " т" .. #pipeList()
+                  .. " э" .. #allNamed("FixGridPart") .. " м" .. #allNamed("Hammer")
           end },
         { "Время", function() return cfgValue("GameTime") end },
         { "Вода", function() return cfgValue("WaterLevel") end },
@@ -988,27 +1056,26 @@ local okBuild, errBuild = pcall(function()
         { "Кроволуние", function() return boolMark("IsBloodmoon") end },
         { "Концовка", function() return boolMark("GameEnding") end },
         { "Генератор", function()
-              local g = ws("Generator")
-              local on = g and g:FindFirstChild("IsOn")
-              if not on then return "-" end
+              local g = firstNamed("Generator", true)
+              if not g then return "нет" end
+              local on = g:FindFirstChild("IsOn")
+              if not on then return "нет IsOn" end
               return on.Value and "ВКЛ" or "СЛОМАН"
           end },
         { "Трубы", function()
-              local f = ws("Pipes")
-              if not f then return "-" end
-              local br, tot = 0, 0
-              for _, p in ipairs(f:GetChildren()) do
-                  tot += 1
+              local l = pipeList(true)
+              if #l == 0 then return "нет на карте" end
+              local br = 0
+              for _, p in ipairs(l) do
                   if pipeBroken(p) then br += 1 end
               end
-              return br .. "/" .. tot
+              return br .. "/" .. #l
           end },
         { "Дверь", function()
-              local d = ws("NoMovingBack")
-              if not d then return "-" end
+              if not firstNamed("NoMovingBack", true) then return "нет" end
               return doorBroken() and "СЛОМАНА" or "цела"
           end },
-        { "Молоток", function() return hasHammer() and "в руках" or "на карте" end },
+        { "Молоток", function() return hasHammer() and "в руках" or (hammerPart() and "на карте" or "нет") end },
         { "Очередь", function() return tostring(#queue) end },
     }
 
@@ -1023,6 +1090,19 @@ local okBuild, errBuild = pcall(function()
         line.Text = row[1] .. ": -"
         infoLabels[i] = { line = line, get = row[2] }
     end
+
+    local bDiag = btn(pgs[5], "ДИАГНОСТИКА КАРТЫ", true)
+    local diagOut = Instance.new("TextLabel", pgs[5])
+    diagOut.Size = UDim2.new(1, 0, 0, 0)
+    diagOut.AutomaticSize = Enum.AutomaticSize.Y
+    diagOut.BackgroundTransparency = 1
+    diagOut.Font = Enum.Font.Code
+    diagOut.TextSize = 9
+    diagOut.TextColor3 = GREY
+    diagOut.TextWrapped = true
+    diagOut.TextXAlignment = Enum.TextXAlignment.Left
+    diagOut.Text = ""
+    click(bDiag, function() diagOut.Text = diag() end)
 
     task.spawn(function()
         while SG and SG.Parent do
@@ -1099,7 +1179,7 @@ task.spawn(function()
     while SG and SG.Parent and not fired do
         task.wait(0.5)
         local body = hrp()
-        local e = ws("EndTrigger")
+        local e = exitPart()
         if body and e and (body.Position - e.Position).Magnitude < 12 then
             fired = true
             stat("af_exit", 1)
