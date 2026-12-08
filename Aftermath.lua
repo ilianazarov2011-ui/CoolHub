@@ -3,6 +3,7 @@ local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 local TweenService = game:GetService("TweenService")
+local CoreGui = game:GetService("CoreGui")
 local LP = Players.LocalPlayer
 
 local C = {
@@ -134,96 +135,227 @@ local function repair(o)
 	return done
 end
 
---==================== ГУИ ====================
-local old = (gethui and gethui() or game:GetService("CoreGui")):FindFirstChild("AftermathHub")
+--==================== ГУИ (стиль SFOTH) ====================
+local guiParent = (type(gethui) == "function" and gethui()) or CoreGui
+if not pcall(function() return guiParent.Name end) then guiParent = LP:WaitForChild("PlayerGui") end
+local old = guiParent:FindFirstChild("AftermathHub")
 if old then old:Destroy() end
 
 local SG = Instance.new("ScreenGui")
 SG.Name = "AftermathHub"
 SG.ResetOnSpawn = false
 SG.DisplayOrder = 9000
-SG.Parent = gethui and gethui() or game:GetService("CoreGui")
+SG.Parent = guiParent
 
-local function mk(cls, props, parent, rad, col)
+local W, H, HEAD, NAV = 340, 320, 34, 92
+local BG, SURF, SURF2, LINE, TXT, DIM = Color3.fromRGB(13,13,13), Color3.fromRGB(20,20,20), Color3.fromRGB(26,26,26), Color3.fromRGB(52,52,52), Color3.fromRGB(238,238,238), Color3.fromRGB(140,140,140)
+
+local function mk(cls, props, parent, rad, col, thick)
 	local o = Instance.new(cls)
 	for k, v in pairs(props or {}) do o[k] = v end
 	if rad then Instance.new("UICorner", o).CornerRadius = UDim.new(0, rad) end
 	if col then
 		local s = Instance.new("UIStroke", o)
-		s.Color, s.Thickness, s.ApplyStrokeMode = col, 1, Enum.ApplyStrokeMode.Border
+		s.Color, s.Thickness = col, thick or 1
+		s.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 	end
 	if parent then o.Parent = parent end
 	return o
 end
 
-local M = mk("Frame", { Size = UDim2.fromOffset(238, 292), Position = UDim2.fromOffset(20, 90), BackgroundColor3 = Color3.fromRGB(12,12,12), ZIndex = 50 }, SG, 10)
+local function tw(o, t, props, style, dir)
+	local a = TweenService:Create(o, TweenInfo.new(t, style or Enum.EasingStyle.Quint, dir or Enum.EasingDirection.Out), props)
+	a:Play()
+	return a
+end
+
+local function press(o)
+	local base = o.Size
+	tw(o, 0.07, { Size = UDim2.new(base.X.Scale * 0.97, base.X.Offset * 0.97, base.Y.Scale * 0.97, base.Y.Offset * 0.97) }, Enum.EasingStyle.Quad)
+	task.delay(0.09, function() tw(o, 0.2, { Size = base }, Enum.EasingStyle.Back, Enum.EasingDirection.Out) end)
+end
+
+local M = mk("Frame", { Size = UDim2.fromOffset(W, H), Position = UDim2.fromOffset(20, 80), BackgroundColor3 = BG, Active = true, ZIndex = 50 }, SG, 12, Color3.fromRGB(245,245,245), 1.5)
 local ui = Instance.new("UIScale", M)
 local function rescale()
 	local vp = workspace.CurrentCamera and workspace.CurrentCamera.ViewportSize or Vector2.new(400, 600)
-	ui.Scale = math.clamp(math.min(vp.X / 400, vp.Y / 520), 0.7, 1)
+	ui.Scale = math.clamp(math.min(vp.X / 380, vp.Y / 400), 0.72, 1)
 end
 rescale()
 
-mk("Frame", { Size = UDim2.new(1, 0, 0, 26), BackgroundColor3 = Color3.fromRGB(18,18,18), ZIndex = 51 }, M, 0)
-mk("TextLabel", { Size = UDim2.new(1, -60, 1, 0), Position = UDim2.new(0, 8, 0, 0), BackgroundTransparency = 1, Text = "AFTERMATH", Font = Enum.Font.GothamBlack, TextSize = 12, TextColor3 = Color3.fromRGB(120,235,140), TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 52 }, M)
-local minB = mk("TextButton", { Size = UDim2.fromOffset(22, 22), Position = UDim2.new(1, -24, 0, 2), Text = "—", Font = Enum.Font.GothamBold, TextSize = 12, BackgroundColor3 = Color3.fromRGB(28,28,28), TextColor3 = Color3.new(1,1,1), AutoButtonColor = false, ZIndex = 52 }, M, 5)
+local Head = mk("Frame", { Size = UDim2.new(1, 0, 0, HEAD), BackgroundColor3 = SURF, BorderSizePixel = 0, ZIndex = 51 }, M, 12)
+mk("Frame", { Size = UDim2.new(1, 0, 0, 12), Position = UDim2.new(0, 0, 0, HEAD - 12), BackgroundColor3 = SURF, BorderSizePixel = 0, ZIndex = 51 }, Head, 0)
+mk("TextLabel", { Size = UDim2.new(1, -84, 1, 0), Position = UDim2.fromOffset(12, 0), BackgroundTransparency = 1, Text = "COOLHUB // AFTERMATH", Font = Enum.Font.GothamBlack, TextSize = 11, TextColor3 = Color3.new(1,1,1), TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 52 }, Head)
 
-local list = mk("ScrollingFrame", { Size = UDim2.new(1, -12, 0, 148), Position = UDim2.new(0, 6, 0, 32), BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 2, CanvasSize = UDim2.new(0,0,0,0), ZIndex = 51 }, M)
-local lay = Instance.new("UIListLayout", list)
-lay.Padding = UDim.new(0, 5)
-local function updCanvas() list.CanvasSize = UDim2.new(0, 0, 0, lay.AbsoluteContentSize.Y + 6) end
-lay:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(updCanvas)
+local MinBtn = mk("TextButton", { Size = UDim2.fromOffset(24, 24), Position = UDim2.new(1, -56, 0, 5), Text = "—", Font = Enum.Font.GothamBold, TextSize = 12, BackgroundColor3 = SURF2, TextColor3 = Color3.new(1,1,1), AutoButtonColor = false, ZIndex = 52 }, Head, 6)
+local Close = mk("TextButton", { Size = UDim2.fromOffset(24, 24), Position = UDim2.new(1, -28, 0, 5), Text = "X", Font = Enum.Font.GothamBlack, TextSize = 12, BackgroundColor3 = Color3.fromRGB(245,245,245), TextColor3 = Color3.fromRGB(12,12,12), AutoButtonColor = false, ZIndex = 52 }, Head, 6)
 
-local function toggle(label, key)
-	local row = mk("TextButton", { Size = UDim2.new(1, 0, 0, 26), BackgroundColor3 = Color3.fromRGB(20,20,20), AutoButtonColor = false, Text = "", ZIndex = 52 }, list, 6)
-	local l = mk("TextLabel", { Size = UDim2.new(1, -46, 1, 0), Position = UDim2.new(0, 8, 0, 0), BackgroundTransparency = 1, Text = label, Font = Enum.Font.GothamBold, TextSize = 10, TextColor3 = Color3.fromRGB(200,200,200), TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 53 }, row)
-	local box = mk("Frame", { Size = UDim2.fromOffset(30, 16), Position = UDim2.new(1, -38, 0.5, -8), BackgroundColor3 = Color3.fromRGB(40,40,40), ZIndex = 53 }, row, 8)
-	local dot = mk("Frame", { Size = UDim2.fromOffset(12, 12), Position = UDim2.fromOffset(2, 2), BackgroundColor3 = Color3.fromRGB(90,90,90), ZIndex = 54 }, box, 6)
-	local function paint()
-		local on = C[key]
-		dot.BackgroundColor3 = on and Color3.fromRGB(120,235,140) or Color3.fromRGB(90,90,90)
-		TweenService:Create(dot, TweenInfo.new(0.15), { Position = on and UDim2.fromOffset(16, 2) or UDim2.fromOffset(2, 2) }):Play()
-		l.TextColor3 = on and Color3.new(1,1,1) or Color3.fromRGB(150,150,150)
+local Body = mk("Frame", { Size = UDim2.new(1, 0, 1, -HEAD), Position = UDim2.fromOffset(0, HEAD), BackgroundTransparency = 1, ZIndex = 51 }, M)
+local Nav = mk("Frame", { Size = UDim2.fromOffset(NAV, 1), Position = UDim2.new(0, 8, 0, 8), BackgroundTransparency = 1, ZIndex = 52 }, Body)
+Nav.Size = UDim2.new(0, NAV, 1, -16)
+
+local status = mk("TextLabel", { Size = UDim2.new(1, 0, 0, 22), BackgroundColor3 = SURF, TextColor3 = Color3.fromRGB(255,215,70), Font = Enum.Font.GothamBold, TextSize = 9.5, TextWrapped = true, TextTruncate = Enum.TextTruncate.AtEnd, Text = "Статус: готов", ZIndex = 52 }, Nav, 6)
+local navLay = Instance.new("UIListLayout", Nav)
+navLay.Padding = UDim.new(0, 5)
+navLay.SortOrder = Enum.SortOrder.LayoutOrder
+status.LayoutOrder = 1
+
+local Pages = mk("Frame", { Size = UDim2.new(1, -NAV - 22, 1, -16), Position = UDim2.new(0, NAV + 14, 0, 8), BackgroundTransparency = 1, ZIndex = 52 }, Body)
+
+local pageList = {}
+local navBtns = {}
+
+local function newPage(name)
+	local sc = mk("ScrollingFrame", { Size = UDim2.new(1, 0, 1, 0), BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 3, ScrollBarImageColor3 = Color3.fromRGB(245,245,245), CanvasSize = UDim2.new(0, 0, 0, 0), AutomaticCanvasSize = Enum.AutomaticSize.Y, Visible = #pageList == 0, ZIndex = 52 }, Pages)
+	local lay = Instance.new("UIListLayout", sc)
+	lay.Padding = UDim.new(0, 5)
+	local pad = Instance.new("UIPadding", sc)
+	pad.PaddingBottom = UDim.new(0, 8)
+	table.insert(pageList, sc)
+
+	local i = #pageList
+	local nb = mk("TextButton", { Size = UDim2.new(1, 0, 0, 26), LayoutOrder = i + 1, Text = name, Font = Enum.Font.GothamBold, TextSize = 9.5, BackgroundColor3 = SURF, TextColor3 = DIM, AutoButtonColor = false, ZIndex = 53 }, Nav, 6, Color3.fromRGB(45,45,45), 1)
+	table.insert(navBtns, nb)
+	nb.MouseButton1Click:Connect(function()
+		press(nb)
+		for k, p in ipairs(pageList) do p.Visible = (k == i) end
+		for k, b in ipairs(navBtns) do
+			local on = k == i
+			b.BackgroundColor3 = on and Color3.fromRGB(245,245,245) or SURF
+			b.TextColor3 = on and Color3.fromRGB(12,12,12) or DIM
+			b:FindFirstChildOfClass("UIStroke").Color = on and Color3.new(1,1,1) or Color3.fromRGB(45,45,45)
+		end
+	end)
+	if i == 1 then
+		nb.BackgroundColor3 = Color3.fromRGB(245,245,245)
+		nb.TextColor3 = Color3.fromRGB(12,12,12)
+		nb:FindFirstChildOfClass("UIStroke").Color = Color3.new(1,1,1)
 	end
-	paint()
-	row.MouseButton1Click:Connect(function() C[key] = not C[key]; paint() end)
+	return sc
 end
 
-toggle("ESP игроков", "espPlayers")
-toggle("ESP генераторов", "espGens")
-toggle("Авто-починка", "autoRepair")
-toggle("Анти-инфекция", "antivirus")
-toggle("Показывать дистанцию", "showDist")
+local function addSection(page, text)
+	mk("TextLabel", { Size = UDim2.new(1, 0, 0, 16), BackgroundTransparency = 1, Text = text, TextColor3 = DIM, Font = Enum.Font.GothamBlack, TextSize = 9, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 53 }, page)
+end
 
-local info = mk("TextLabel", { Size = UDim2.new(1, -12, 0, 18), Position = UDim2.new(0, 6, 0, 184), BackgroundTransparency = 1, Text = "", Font = Enum.Font.Gotham, TextSize = 9, TextColor3 = Color3.fromRGB(140,140,140), TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 51 }, M)
+local function addToggle(page, label, key, cb)
+	local btn = mk("TextButton", { Size = UDim2.new(1, 0, 0, 30), BackgroundColor3 = SURF, TextColor3 = Color3.fromRGB(225,225,225), Font = Enum.Font.GothamBold, TextSize = 10, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Text = label .. ": ВЫКЛ", AutoButtonColor = false, ZIndex = 53 }, page, 8, Color3.fromRGB(50,50,50), 1)
+	mk("UIPadding", btn).PaddingLeft = UDim.new(0, 10)
+	local function paint()
+		local on = C[key]
+		btn.BackgroundColor3 = on and Color3.fromRGB(245,245,245) or SURF
+		btn.TextColor3 = on and Color3.fromRGB(12,12,12) or Color3.fromRGB(225,225,225)
+		btn:FindFirstChildOfClass("UIStroke").Color = on and Color3.new(1,1,1) or Color3.fromRGB(50,50,50)
+		btn.Text = label .. (on and ": ВКЛ" or ": ВЫКЛ")
+	end
+	paint()
+	btn.MouseButton1Click:Connect(function()
+		C[key] = not C[key]
+		press(btn)
+		paint()
+		if cb then cb(C[key]) end
+	end)
+end
 
-local repairBtn = mk("TextButton", { Size = UDim2.new(1, -12, 0, 26), Position = UDim2.new(0, 6, 0, 206), Text = "Починить всё рядом", Font = Enum.Font.GothamBold, TextSize = 10, BackgroundColor3 = Color3.fromRGB(30,60,36), TextColor3 = Color3.fromRGB(150,255,170), AutoButtonColor = false, ZIndex = 52 }, M, 6)
-local tpBtn = mk("TextButton", { Size = UDim2.new(1, -12, 0, 26), Position = UDim2.new(0, 6, 0, 238), Text = "Телепорт к ближайшему генератору", Font = Enum.Font.GothamBold, TextSize = 10, BackgroundColor3 = Color3.fromRGB(24,24,30), TextColor3 = Color3.fromRGB(180,200,255), AutoButtonColor = false, ZIndex = 52 }, M, 6)
-mk("TextLabel", { Size = UDim2.new(1, -12, 0, 16), Position = UDim2.new(0, 6, 1, -20), BackgroundTransparency = 1, Text = "RightShift — свернуть", Font = Enum.Font.Gotham, TextSize = 8, TextColor3 = Color3.fromRGB(90,90,90), TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 51 }, M)
+local function addAction(page, label, cb)
+	local btn = mk("TextButton", { Size = UDim2.new(1, 0, 0, 28), BackgroundColor3 = SURF2, TextColor3 = Color3.fromRGB(240,240,240), Font = Enum.Font.GothamSemibold, TextSize = 10, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Text = label, AutoButtonColor = false, ZIndex = 53 }, page, 8, Color3.fromRGB(58,58,58), 1)
+	mk("UIPadding", btn).PaddingLeft = UDim.new(0, 10)
+	btn.MouseButton1Click:Connect(function()
+		press(btn)
+		tw(btn, 0.1, { BackgroundColor3 = Color3.fromRGB(70,70,70) })
+		task.delay(0.14, function() if btn.Parent then tw(btn, 0.16, { BackgroundColor3 = SURF2 }) end end)
+		cb(btn)
+	end)
+end
 
--- драг
-local drag, ds, sp
-M.InputBegan:Connect(function(i)
-	if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then
-		if i.Position.Y - M.AbsolutePosition.Y > 26 then return end
-		drag, ds, sp = true, i.Position, M.AbsolutePosition
+--==================== Страницы ====================
+local pMain = newPage("Основное")
+addSection(pMain, "ESP")
+addToggle(pMain, "ESP игроков", "espPlayers")
+addToggle(pMain, "ESP генераторов", "espGens")
+addToggle(pMain, "Показывать дистанцию", "showDist")
+
+local pAuto = newPage("Авто")
+addSection(pAuto, "АВТОМАТИКА")
+addToggle(pAuto, "Авто-починка рядом", "autoRepair")
+addToggle(pAuto, "Анти-инфекция", "antivirus")
+
+local pAct = newPage("Действия")
+addSection(pAct, "ГЕНЕРАТОРЫ")
+addAction(pAct, "Починить всё рядом", function(btn)
+	local ch = LP.Character
+	local hrp = ch and ch:FindFirstChild("HumanoidRootPart")
+	if not hrp then return end
+	local n = 0
+	for _, g in ipairs(genList()) do
+		local r = rootOf(g)
+		if r and (r.Position - hrp.Position).Magnitude <= C.repairRange and isBroken(g) then
+			if repair(g) then n += 1 end
+		end
+	end
+	status.Text = "Починено: " .. n
+end)
+addAction(pAct, "Телепорт к ближайшему генератору", function()
+	local ch = LP.Character
+	local hrp = ch and ch:FindFirstChild("HumanoidRootPart")
+	if not hrp then return end
+	local best, bd
+	for _, g in ipairs(genList()) do
+		local r = rootOf(g)
+		if r and isBroken(g) then
+			local d = (r.Position - hrp.Position).Magnitude
+			if not bd or d < bd then best, bd = r, d end
+		end
+	end
+	if best then
+		hrp.CFrame = best.CFrame * CFrame.new(0, 4, 0)
+		status.Text = "ТП к генератору"
+	else
+		status.Text = "Генератор не найден"
 	end
 end)
+addAction(pAct, "Убрать ESP", function() clearAll(); status.Text = "ESP очищен" end)
+
+--==================== Окно ====================
+local minimized = false
+local function setMin(v)
+	minimized = v
+	Body.Visible = not v
+	M.Size = UDim2.fromOffset(W, v and HEAD or H)
+	MinBtn.Text = v and "+" or "—"
+end
+MinBtn.MouseButton1Click:Connect(function() press(MinBtn); setMin(not minimized) end)
+Close.MouseButton1Click:Connect(function() press(Close); SG:Destroy() end)
+
+local drag, dIn, dStart, dragAbs
+Head.InputBegan:Connect(function(i)
+	if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then
+		drag, dStart, dragAbs = true, i.Position, M.AbsolutePosition
+	end
+end)
+Head.InputChanged:Connect(function(i)
+	if i.UserInputType == Enum.UserInputType.MouseMovement or i.UserInputType == Enum.UserInputType.Touch then dIn = i end
+end)
 UserInputService.InputChanged:Connect(function(i)
-	if not drag then return end
-	if i.UserInputType ~= Enum.UserInputType.MouseMovement and i.UserInputType ~= Enum.UserInputType.Touch then return end
-	local d = i.Position - ds
-	M.Position = UDim2.fromOffset(sp.X + d.X, sp.Y + d.Y)
+	if not drag or i ~= dIn then return end
+	local vp, sz = workspace.CurrentCamera.ViewportSize, M.AbsoluteSize
+	local d = i.Position - dStart
+	M.Position = UDim2.fromOffset(
+		math.clamp(dragAbs.X + d.X, 0, math.max(0, vp.X - sz.X)),
+		math.clamp(dragAbs.Y + d.Y, 0, math.max(0, vp.Y - sz.Y))
+	)
 end)
 UserInputService.InputEnded:Connect(function(i)
 	if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then drag = false end
 end)
 
-local mini = false
-minB.MouseButton1Click:Connect(function() mini = not mini; M.Visible = not mini end)
+local hidden = false
 UserInputService.InputBegan:Connect(function(i, gp)
 	if gp then return end
-	if i.KeyCode == Enum.KeyCode.RightShift then mini = not mini; M.Visible = not mini end
+	if i.KeyCode == Enum.KeyCode.RightShift then
+		hidden = not hidden
+		M.Visible = not hidden
+	end
 end)
 
 --==================== Логика ====================
@@ -242,34 +374,6 @@ local function nearestGen()
 	return best, bd
 end
 
-repairBtn.MouseButton1Click:Connect(function()
-	local ch = LP.Character
-	local hrp = ch and ch:FindFirstChild("HumanoidRootPart")
-	if not hrp then return end
-	local n = 0
-	for _, g in ipairs(genList()) do
-		local r = rootOf(g)
-		if r and (r.Position - hrp.Position).Magnitude <= C.repairRange and isBroken(g) then
-			if repair(g) then n += 1 end
-		end
-	end
-	info.Text = "Починено: " .. n
-end)
-
-tpBtn.MouseButton1Click:Connect(function()
-	local g = nearestGen()
-	local ch = LP.Character
-	local hrp = ch and ch:FindFirstChild("HumanoidRootPart")
-	local r = g and rootOf(g)
-	if hrp and r then
-		hrp.CFrame = r.CFrame * CFrame.new(0, 4, 0)
-		info.Text = "ТП к генератору"
-	else
-		info.Text = "Генератор не найден"
-	end
-end)
-
--- ESP игроков
 local function syncPlayers()
 	if not C.espPlayers then
 		for _, p in ipairs(Players:GetPlayers()) do if p ~= LP and hl[p] then removeHL(p) end end
@@ -313,7 +417,6 @@ local function distanceLoop()
 	end
 end
 
--- анти-инфекция
 local lastInfected = false
 local function antivirusCheck()
 	if not C.antivirus then return end
@@ -326,7 +429,7 @@ local function antivirusCheck()
 	if infected ~= lastInfected then
 		lastInfected = infected
 		if infected then
-			info.Text = "Ты заражён!"
+			status.Text = "Ты заражён!"
 			for _, d in ipairs(ch:GetDescendants()) do
 				if d:IsA("ProximityPrompt") or d:IsA("ClickDetector") then
 					pcall(function()
@@ -335,7 +438,7 @@ local function antivirusCheck()
 				end
 			end
 		else
-			info.Text = "Чисто"
+			status.Text = "Чисто"
 		end
 	end
 end
@@ -363,4 +466,4 @@ task.spawn(function()
 	end
 end)
 
-info.Text = "Загружено • " .. tostring(#genList()) .. " ген."
+status.Text = "Загружено • " .. tostring(#genList()) .. " ген."
