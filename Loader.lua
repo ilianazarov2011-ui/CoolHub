@@ -1,6 +1,6 @@
 --[[ CoolHub Loader ]]
 local new, rgb, ud, off, E, W1 = Instance.new, Color3.fromRGB, UDim2.new, UDim2.fromOffset, Enum, Color3.new(1,1,1)
-local CONFIG = { repo = "ilianazarov2011-ui/CoolHub", branch = "main", firebase = "https://very-cool-946a-default-rtdb.firebaseio.com", toggleKey = E.KeyCode.RightShift, collapseOnLaunch = true, syncInterval = 60 }
+local CONFIG = { repo = "ilianazarov2011-ui/CoolHub", branch = "main", firebase = "https://very-cool-946a4-default-rtdb.firebaseio.com", toggleKey = E.KeyCode.RightShift, collapseOnLaunch = true, syncInterval = 60 }
 local Players, CoreGui, UIS, Http, TS, RS, TPS, Light = game:GetService("Players"), game:GetService("CoreGui"), game:GetService("UserInputService"), game:GetService("HttpService"), game:GetService("TweenService"), game:GetService("RunService"), game:GetService("TeleportService"), game:GetService("Lighting")
 local LP = Players.LocalPlayer
 local REQ = (syn and syn.request) or http_request or request or (http and http.request)
@@ -161,7 +161,7 @@ local function seasonTheme()
 	return "standard"
 end
 local function activeTheme() return Themes[Stats.theme == "auto" and seasonTheme() or Stats.theme] or Themes.standard end
-local SAVE = "CoolHub/stats.json"
+local SAVE = "CoolHub_stats.json"
 local function defaults()
 	return { minutesTotal = 0, runsTotal = 0, runsSfoth = 0, runsAftermath = 0, runsResidence = 0, genRepairs = 0, repairs = 0, maxHubPeers = 0, utilClicks = 0, sessions = 0, maxAirStreak = 0, teleports = 0, resets = 0, framesUsed = 0, copied = 0, themesUsed = 0, dualScript = false, usedGojo = false, usedBigJoin = false, unlocked = {}, equipped = "default", theme = "auto" }
 end
@@ -660,6 +660,7 @@ local function applyTheme()
 	for _, o in ipairs(paintGrad) do if o:IsA("UIGradient") then o.Color = ColorSequence.new(t.cardA, t.cardB) end end
 	for _, o in ipairs(paintFill) do o.BackgroundColor3 = t.border if o:IsA("TextButton") then o.TextColor3 = t.accentText end end
 	for _, c in ipairs(cardParts) do
+		c.card.BackgroundColor3 = t.cardA
 		c.card:FindFirstChildOfClass("UIStroke").Color = t.cardStroke
 		c.icon:FindFirstChildOfClass("UIStroke").Color = t.cardStroke
 		c.btn.BackgroundColor3, c.btn.TextColor3 = t.btnBg, t.btnText
@@ -704,11 +705,7 @@ for i, item in ipairs(scripts) do
 	if slot then
 		local okCard, errCard = pcall(function()
 			local t = activeTheme()
-			local card = FR(pages[1], { Size = off(CW,CH), Position = off(slot[1], slot[2]), BackgroundColor3 = W1, ClipsDescendants = true, ZIndex = 2 }, 11, t.cardStroke, isHere(item) and 1.8 or 1)
-			local cardBg = FR(card, { Size = ud(1,0,1,0), BackgroundColor3 = W1, BorderSizePixel = 0, ZIndex = 0 })
-			local cg = new("UIGradient", cardBg)
-			cg.Rotation, cg.Color = 90, ColorSequence.new(t.cardA, t.cardB)
-			table.insert(paintGrad, cg)
+			local card = FR(pages[1], { Size = off(CW,CH), Position = off(slot[1], slot[2]), BackgroundColor3 = t.cardA, ClipsDescendants = true, ZIndex = 2 }, 11, t.cardStroke, isHere(item) and 1.8 or 1)
 			local cardGlow = FR(card, { Size = ud(1,10,1,10), Position = ud(0,-5,0,-5), BackgroundColor3 = t.accent, BackgroundTransparency = t.glowT, BorderSizePixel = 0, ZIndex = 1 }, 15)
 			local icon = mk("ImageLabel", { Size = off(42,42), Position = off(9,9), BackgroundColor3 = rgb(24,25,29), Image = "", ZIndex = 3 }, card, 8, t.cardStroke, 1)
 			task.spawn(function() pcall(placeIcon, item.placeIds[1], icon) end)
@@ -841,6 +838,7 @@ local function buildProfile()
 			ripple(row, f.c1)
 			Stats.equipped, Stats.framesUsed = f.id, Stats.framesUsed + 1
 			saveStats()
+			task.spawn(pcall, syncFirebase)
 			for _, r in ipairs(frameRows) do paint(r) end
 			refreshProfile() checkAchievements()
 			tw(avStroke, 0.1, { Thickness = f.thick + 3, Color = W1 }, E.EasingStyle.Quad)
