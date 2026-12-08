@@ -1146,7 +1146,7 @@ local function buildProfile()
 		entry.swStroke.Transparency = locked and 0.72 or 0
 		entry.nm.TextColor3 = locked and Color3.fromRGB(150,154,162) or Color3.new(1,1,1)
 		local rowStroke = entry.row:FindFirstChildOfClass("UIStroke")
-		rowStroke.Color = locked and Color3.fromRGB(50,52,58) or f.c1
+		rowStroke.Color = locked and Color3.fromRGB(50,52,58) or (equipped and Color3.new(1,1,1) or Color3.fromRGB(92,96,104))
 		strokeBase[rowStroke] = { c = rowStroke.Color, t = 1 }
 		if equipped then
 			entry.st.Text = "НАДЕТА"
@@ -1188,6 +1188,7 @@ local function buildProfile()
 			Stats.equipped = f.id
 			Stats.framesUsed += 1
 			saveStats()
+			if syncFirebase then syncFirebase() end
 			for _, r in ipairs(frameRows) do paint(r) end
 			refreshProfile()
 			checkAchievements()
@@ -1260,13 +1261,7 @@ local function buildProfile()
 					r.nm.Text = rec.name .. (rec.id == LP.UserId and "  (ты)" or "")
 					r.pts.Text = tostring(rec.points)
 					r.av.Image = rec.id > 0 and ("rbxthumb://type=AvatarHeadShot&id=" .. rec.id .. "&w=48&h=48") or ""
-					if rec.id == LP.UserId then
-						st.Color = Color3.fromRGB(120,255,160)
-						st.Transparency = 0
-					else
-						st.Color = Color3.fromRGB(40,42,48)
-						st.Transparency = 1
-					end
+					st.Transparency = 1
 				else
 					r.nm.Text = "—"
 					r.pts.Text = ""
@@ -1464,6 +1459,8 @@ function syncFirebase()
 		points = countUnlocked() * 10 + Stats.runsTotal + math.floor(Stats.minutesTotal / 5),
 		rank = getRankInfo(),
 		frame = Stats.equipped,
+		equipped = Stats.equipped,
+		unlocked = Stats.unlocked,
 		ach = countUnlocked(),
 		seen = os.time(),
 	})
@@ -1534,6 +1531,25 @@ task.spawn(function()
 		pcall(syncFirebase)
 		task.wait(CONFIG.syncInterval)
 	end
+end)
+
+task.spawn(function()
+	if Stats.equipped ~= "default" or countUnlocked() > 0 then return end
+	local ok, body = httpJson(CONFIG.firebase .. "/users/" .. LP.UserId .. ".json")
+	if not ok or type(body) ~= "string" then return end
+	local ok2, data = pcall(function() return HttpService:JSONDecode(body) end)
+	if not ok2 or type(data) ~= "table" then return end
+	if type(data.unlocked) == "table" then
+		for k, v in pairs(data.unlocked) do if v == true then Stats.unlocked[k] = true end end
+	end
+	local eq = type(data.equipped) == "string" and data.equipped or (type(data.frame) == "string" and data.frame or nil)
+	if eq then Stats.equipped = eq end
+	saveStats()
+	if refreshProfile then refreshProfile() end
+	if refreshFrames then refreshFrames() end
+	if refreshAch then refreshAch() end
+	checkAchievements()
+	toast("Рамки и прогресс восстановлены", "СИНХРО")
 end)
 
 --==================== Старт ====================
