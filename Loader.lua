@@ -46,15 +46,30 @@ local function looksLikeCode(s)
 	return true
 end
 
-local function getRepoFile(name)
-	local lastErr
-	for _, tpl in ipairs(MIRRORS) do
-		local url = string.format(tpl, CONFIG.repo, CONFIG.branch, name) .. "?t=" .. tostring(os.time())
-		local body = httpGet(url)
-		if looksLikeCode(body) then return body end
-		lastErr = "не удалось получить " .. name
+local function nameVariants(name)
+	local out, seen = { name }, { [name] = true }
+	local base, ext = string.match(name, "^(.+)%.(%a+)$")
+	if not base then return out end
+	for _, cand in ipairs({ string.lower(base), string.upper(base), string.lower(string.sub(base,1,1)) .. string.sub(base,2) }) do
+		for _, e in ipairs({ ext, string.upper(ext), string.lower(ext) }) do
+			local full = cand .. "." .. e
+			if not seen[full] then seen[full] = true; table.insert(out, full) end
+		end
 	end
-	error(lastErr or "файл не найден: " .. name)
+	return out
+end
+
+local function getRepoFile(name)
+	local lastErr = "файл не найден: " .. name
+	for _, variant in ipairs(nameVariants(name)) do
+		for _, tpl in ipairs(MIRRORS) do
+			local url = string.format(tpl, CONFIG.repo, CONFIG.branch, variant) .. "?t=" .. tostring(os.time())
+			local body = httpGet(url)
+			if looksLikeCode(body) then return body end
+			lastErr = "не удалось получить " .. variant
+		end
+	end
+	error(lastErr)
 end
 
 local compile = loadstring or load
@@ -114,8 +129,8 @@ local function mk(cls, props, parent, rad, strokeCol, strokeThick, kind)
 	return o
 end
 
-local function tw(o, t, props, style)
-	local a = TweenService:Create(o, TweenInfo.new(t, style or Enum.EasingStyle.Quint, Enum.EasingDirection.Out), props)
+local function tw(o, t, props, style, dir)
+	local a = TweenService:Create(o, TweenInfo.new(t, style or Enum.EasingStyle.Quint, dir or Enum.EasingDirection.Out), props)
 	a:Play()
 	return a
 end
@@ -132,6 +147,41 @@ local function neon(parent, size, pos, rad, color, z)
 	table.insert(paintGlow, g)
 	local b = mk("TextButton", { Size = size, Position = pos, BackgroundColor3 = Color3.fromRGB(18,19,22), AutoButtonColor = false, Text = "", ZIndex = z }, parent, rad, color, 1.4, "stroke")
 	return b, g
+end
+
+--==================== Анимации ====================
+local function pressScale(o, amount)
+	amount = amount or 0.965
+	local base = o.Size
+	tw(o, 0.07, { Size = UDim2.new(base.X.Scale * amount, base.X.Offset * amount, base.Y.Scale * amount, base.Y.Offset * amount) }, Enum.EasingStyle.Quad)
+	task.delay(0.08, function()
+		tw(o, 0.22, { Size = base }, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+	end)
+end
+
+local function ripple(btn, col)
+	local corner = btn:FindFirstChildOfClass("UICorner")
+	local rad = corner and corner.CornerRadius.Offset or 8
+	local r = mk("Frame", { Size = UDim2.new(0, 8, 0, 8), Position = UDim2.new(0.5, -4, 0.5, -4), BackgroundColor3 = col or Color3.fromRGB(255,255,255), BackgroundTransparency = 0.72, BorderSizePixel = 0, ZIndex = btn.ZIndex + 1 }, btn, 99)
+	tw(r, 0.42, { Size = UDim2.new(0, rad * 6, 0, rad * 6), Position = UDim2.new(0.5, -rad * 3, 0.5, -rad * 3), BackgroundTransparency = 1 }, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+	task.delay(0.45, function() r:Destroy() end)
+end
+
+local function flashStroke(o, col, thick)
+	local st = o:FindFirstChildOfClass("UIStroke")
+	if not st then return end
+	local oc, ot = st.Color, st.Thickness
+	st.Color, st.Thickness = col or Color3.fromRGB(255,255,255), (thick or 1.4) + 1.2
+	tw(st, 0.45, { Color = oc, Thickness = thick or 1.4 }, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+end
+
+local function shake(o)
+	local base = o.Position
+	for i = 1, 4 do
+		local d = (i % 2 == 0) and 7 or -7
+		task.delay((i - 1) * 0.055, function() tw(o, 0.055, { Position = base + UDim2.fromOffset(d, 0) }, Enum.EasingStyle.Sine) end)
+	end
+	task.delay(0.24, function() tw(o, 0.14, { Position = base }, Enum.EasingStyle.Back, Enum.EasingDirection.Out) end)
 end
 
 --==================== Статистика ====================
@@ -345,6 +395,11 @@ local function isFrameOpen(f)
 	return not f.achKey or Stats.unlocked[f.achKey] == true
 end
 
+local function achName(key)
+	for _, a in ipairs(achList) do if a.key == key then return a.name end end
+	return key
+end
+
 local function countUnlocked()
 	local n = 0
 	for _, a in ipairs(achList) do if Stats.unlocked[a.key] then n += 1 end end
@@ -395,9 +450,7 @@ local function toast(title)
 	end)
 end
 
-local refreshAch
-local refreshFrames
-local refreshProfile
+local refreshAch, refreshFrames, refreshProfile
 
 local function checkAchievements()
 	local changed = false
@@ -407,7 +460,7 @@ local function checkAchievements()
 			changed = true
 			toast(a.name)
 			for _, f in ipairs(frames) do
-				if f.achKey == a.key then task.delay(0.4, function() toast("🔓 Открыта рамка: " .. f.name) end) end
+				if f.achKey == a.key then task.delay(0.4, function() toast("🔓 Рамка: " .. f.name) end) end
 			end
 		end
 	end
@@ -563,6 +616,9 @@ local closeBtn, closeGlow = neon(Top, UDim2.new(0, 30, 0, 26), UDim2.new(1, -38,
 closeBtn.Text, closeBtn.Font, closeBtn.TextSize, closeBtn.TextColor3 = "X", Enum.Font.GothamBlack, 12, Color3.fromRGB(255,120,130)
 closeBtn.BackgroundColor3 = Color3.fromRGB(30,16,18)
 
+bind(minBtn.MouseButton1Click, function() pressScale(minBtn, 0.9); ripple(minBtn) end)
+bind(closeBtn.MouseButton1Click, function() pressScale(closeBtn, 0.9); ripple(closeBtn) end)
+
 --==================== Сайдбар ====================
 local Side = mk("Frame", { Size = UDim2.new(0, SIDE, 1, -TOP), Position = UDim2.new(0, 0, 0, TOP), BackgroundColor3 = Color3.fromRGB(10,11,12), BorderSizePixel = 0, ZIndex = 105 }, Main)
 mk("Frame", { Size = UDim2.new(1, 0, 0, 1), BackgroundColor3 = Color3.fromRGB(38,40,46), BorderSizePixel = 0, ZIndex = 106 }, Side)
@@ -614,27 +670,41 @@ local function setTab(i)
 		n.bar.Visible = on
 		local st = n.btn:FindFirstChildOfClass("UIStroke")
 		if st then st.Transparency = on and 0 or 0.65 end
+		if on then
+			pressScale(n.btn, 0.94)
+			local baseIc = n.ic.Position
+			n.ic.Position = baseIc + UDim2.fromOffset(4, 0)
+			tw(n.ic, 0.3, { Position = baseIc }, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+			ripple(n.btn, t.accent)
+		end
 	end
 	if i == 3 and refreshProfile then refreshProfile() end
 	if i == 4 and refreshAch then refreshAch() end
+	if i == 3 and refreshFrames then refreshFrames() end
 end
 for i, n in ipairs(navBtns) do bind(n.btn.MouseButton1Click, function() setTab(i) end) end
 
---==================== Модалка ====================
-local ModalBg = mk("Frame", { Size = UDim2.new(1, 0, 1, 0), BackgroundColor3 = Color3.new(0,0,0), BackgroundTransparency = 0.55, Visible = false, ZIndex = 300 }, Main)
-local Modal = mk("Frame", { Size = UDim2.new(0, 290, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, Position = UDim2.new(0.5, 0, 0.5, 0), AnchorPoint = Vector2.new(0.5, 0.5), BackgroundColor3 = Color3.fromRGB(20,21,24), ZIndex = 301 }, ModalBg, 12, Color3.fromRGB(232,50,58), 1.4)
+--==================== Окно запуска ====================
+local ModalBg = mk("Frame", { Size = UDim2.new(1, 0, 1, 0), BackgroundColor3 = Color3.new(0,0,0), BackgroundTransparency = 1, Visible = false, ZIndex = 300 }, Main)
+local Modal = mk("Frame", { Size = UDim2.new(0, 300, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, Position = UDim2.new(0.5, 0, 0.5, 40), AnchorPoint = Vector2.new(0.5, 0.5), BackgroundColor3 = Color3.fromRGB(17,18,21), ZIndex = 301 }, ModalBg, 14, Color3.fromRGB(232,50,58), 1.4)
 local mPad = Instance.new("UIPadding", Modal)
-mPad.PaddingTop = UDim.new(0, 13)
-mPad.PaddingBottom = UDim.new(0, 13)
-mPad.PaddingLeft = UDim.new(0, 13)
-mPad.PaddingRight = UDim.new(0, 13)
+mPad.PaddingTop = UDim.new(0, 12)
+mPad.PaddingBottom = UDim.new(0, 12)
+mPad.PaddingLeft = UDim.new(0, 12)
+mPad.PaddingRight = UDim.new(0, 12)
 local ModalList = Instance.new("UIListLayout", Modal)
 ModalList.Padding = UDim.new(0, 8)
 ModalList.SortOrder = Enum.SortOrder.LayoutOrder
 
-local mTitle = mk("TextLabel", { Size = UDim2.new(1, 0, 0, 20), LayoutOrder = 1, BackgroundTransparency = 1, Text = "", Font = Enum.Font.GothamBlack, TextSize = 14, TextColor3 = Color3.new(1,1,1), TextXAlignment = Enum.TextXAlignment.Left, TextWrapped = true, ZIndex = 302 }, Modal)
-local mBody = mk("TextLabel", { Size = UDim2.new(1, 0, 0, 0), LayoutOrder = 2, AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, Text = "", Font = Enum.Font.Gotham, TextSize = 11, TextColor3 = Color3.fromRGB(170,174,182), TextXAlignment = Enum.TextXAlignment.Left, TextWrapped = true, ZIndex = 302 }, Modal)
-local mBtns = mk("Frame", { Size = UDim2.new(1, 0, 0, 30), LayoutOrder = 3, BackgroundTransparency = 1, ZIndex = 302 }, Modal)
+local mHead = mk("Frame", { Size = UDim2.new(1, 0, 0, 34), LayoutOrder = 1, BackgroundTransparency = 1 }, Modal)
+local mIcon = mk("ImageLabel", { Size = UDim2.fromOffset(34, 34), BackgroundColor3 = Color3.fromRGB(24,25,29), Image = "", ZIndex = 302 }, mHead, 8, Color3.fromRGB(120,124,132), 1)
+mk("TextLabel", { Size = UDim2.new(1, -42, 0, 10), Position = UDim2.new(0, 42, 0, 4), BackgroundTransparency = 1, Text = "ЗАПУСК СКРИПТА", Font = Enum.Font.GothamBold, TextSize = 8, TextColor3 = Color3.fromRGB(140,144,152), TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 302 }, mHead)
+local mTitle = mk("TextLabel", { Size = UDim2.new(1, -42, 0, 18), Position = UDim2.new(0, 42, 0, 15), BackgroundTransparency = 1, Text = "", Font = Enum.Font.GothamBlack, TextSize = 13, TextColor3 = Color3.new(1,1,1), TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 302 }, mHead)
+
+local mBody = mk("TextLabel", { Size = UDim2.new(1, 0, 0, 0), LayoutOrder = 2, AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, Text = "", Font = Enum.Font.Gotham, TextSize = 11, TextColor3 = Color3.fromRGB(165,169,177), TextXAlignment = Enum.TextXAlignment.Left, TextWrapped = true, ZIndex = 302 }, Modal)
+local mFile = mk("TextLabel", { Size = UDim2.new(1, 0, 0, 12), LayoutOrder = 3, BackgroundTransparency = 1, Text = "", Font = Enum.Font.Code, TextSize = 9, TextColor3 = Color3.fromRGB(110,114,122), TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 302 }, Modal)
+
+local mBtns = mk("Frame", { Size = UDim2.new(1, 0, 0, 30), LayoutOrder = 4, BackgroundTransparency = 1, ZIndex = 302 }, Modal)
 local btnYes, btnYesGlow = neon(mBtns, UDim2.new(0.5, -4, 1, 0), UDim2.new(0, 0, 0, 0), 7, Color3.fromRGB(228,230,236), 303)
 btnYes.Text, btnYes.Font, btnYes.TextSize, btnYes.TextColor3 = "Запустить", Enum.Font.GothamBold, 12, Color3.fromRGB(228,230,236)
 btnYes.BackgroundColor3 = Color3.fromRGB(26,27,31)
@@ -643,33 +713,91 @@ btnNo.Text, btnNo.Font, btnNo.TextSize, btnNo.TextColor3 = "Отмена", Enum.
 btnNoGlow.BackgroundTransparency = 0.94
 
 local pending, loading = nil, false
-local function openModal(title, body, confirmText, cb)
-	mTitle.Text, mBody.Text, btnYes.Text = title, body, confirmText or "Запустить"
-	pending, loading = cb, false
-	ModalBg.Visible = true
-end
-local function closeModal() ModalBg.Visible = false; pending = nil end
 
-bind(btnNo.MouseButton1Click, function() if not loading then closeModal() end end)
-bind(ModalBg.InputBegan, function(inp) if inp.UserInputType == Enum.UserInputType.MouseButton1 and not loading then closeModal() end end)
+local function openModal(title, body, file, iconUrl, cb)
+	mTitle.Text, mBody.Text, mFile.Text = title, body, file or ""
+	mIcon.Image = iconUrl or ""
+	pending, loading = cb, false
+	btnYes.Text = "Запустить"
+	btnYes.Size = UDim2.new(0.5, -4, 1, 0)
+	btnNo.Size = UDim2.new(0.5, -4, 1, 0)
+	btnNo.Visible = true
+	mFile.Visible = file ~= nil
+	ModalBg.Visible = true
+	ModalBg.BackgroundTransparency = 1
+	Modal.Position = UDim2.new(0.5, 0, 0.5, 40)
+	Modal.Size = UDim2.new(0, 300, 0, 0)
+	tw(ModalBg, 0.18, { BackgroundTransparency = 0.55 }, Enum.EasingStyle.Quad)
+	tw(Modal, 0.34, { Position = UDim2.new(0.5, 0, 0.5, 0) }, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+	pressScale(btnYes, 0.92)
+end
+
+local function closeModal()
+	pending = nil
+	tw(Modal, 0.16, { Position = UDim2.new(0.5, 0, 0.5, 24), Size = UDim2.new(0, 280, 0, Modal.AbsoluteSize.Y) }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+	tw(ModalBg, 0.18, { BackgroundTransparency = 1 })
+	task.delay(0.2, function() ModalBg.Visible = false; Modal.Size = UDim2.new(0, 300, 0, 0) end)
+end
+
+bind(btnNo.MouseButton1Click, function()
+	if loading then return end
+	pressScale(btnNo, 0.92); ripple(btnNo)
+	closeModal()
+end)
 bind(btnYes.MouseButton1Click, function()
+	pressScale(btnYes, 0.9); ripple(btnYes)
 	if not pending or loading then return end
 	local fn = pending
 	loading = true
-	btnYes.Text = "ЗАГРУЗКА..."
+	btnYes.Text = "ЗАГРУЗКА"
+	btnNo.Visible = false
+	tw(btnYes, 0.24, { Size = UDim2.new(1, 0, 1, 0), TextColor3 = Color3.fromRGB(160,164,172) }, Enum.EasingStyle.Quad)
+	local bar = mk("Frame", { Size = UDim2.new(0, 0, 1, 0), BackgroundColor3 = Color3.fromRGB(255,255,255), BackgroundTransparency = 0.86, BorderSizePixel = 0, ZIndex = 303 }, btnYes, 7)
+	local shim = mk("Frame", { Size = UDim2.new(0, 40, 1, 0), BackgroundColor3 = Color3.new(1,1,1), BackgroundTransparency = 0.7, BorderSizePixel = 0, ZIndex = 304 }, bar)
+	local shimG = Instance.new("UIGradient", shim)
+	shimG.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.5, 0.4), NumberSequenceKeypoint.new(1, 1) })
+	tw(bar, 1.4, { Size = UDim2.new(0.86, 0, 1, 0) }, Enum.EasingStyle.Quad)
 	task.spawn(function()
-		local ok, err = pcall(fn)
-		if not ok then
-			btnYes.Text = "ОШИБКА (F9)"
-			warn("[CoolHub] " .. tostring(err))
-			task.wait(1.6)
-			loading = false
-			btnYes.Text = "Запустить"
-		else
-			loading = false
-			closeModal()
+		while loading and bar.Parent do
+			shim.Position = UDim2.new(0, -40, 0, 0)
+			tw(shim, 0.6, { Position = UDim2.new(1, 0, 0, 0) }, Enum.EasingStyle.Linear)
+			task.wait(0.62)
 		end
 	end)
+
+	task.spawn(function()
+		local ok, err = pcall(fn)
+		loading = false
+		if not ok then
+			warn("[CoolHub] " .. tostring(err))
+			btnYes.Text = "ОШИБКА — F9"
+			btnYes.TextColor3 = Color3.fromRGB(255,110,120)
+			bar.BackgroundColor3 = Color3.fromRGB(255,80,90)
+			shake(Modal)
+			task.delay(1.7, function()
+				if ModalBg.Visible then
+					bar:Destroy()
+					btnYes.TextColor3 = Color3.fromRGB(228,230,236)
+					btnYes.Text = "Повторить"
+					btnNo.Visible = true
+					tw(btnYes, 0.2, { Size = UDim2.new(0.5, -4, 1, 0) })
+				end
+			end)
+		else
+			bar.BackgroundColor3 = Color3.fromRGB(120,255,160)
+			tw(bar, 0.2, { Size = UDim2.new(1, 0, 1, 0) })
+			btnYes.Text = ""
+			local chk = mk("Frame", { Size = UDim2.fromOffset(0, 0), Position = UDim2.new(0.5, 0, 0.5, 0), AnchorPoint = Vector2.new(0.5, 0.5), BackgroundColor3 = Color3.fromRGB(120,255,160), ZIndex = 305 }, btnYes, 99)
+			tw(chk, 0.3, { Size = UDim2.fromOffset(20, 20) }, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+			local tick = mk("TextLabel", { Size = UDim2.new(1, 0, 1, 0), BackgroundTransparency = 1, Text = "✓", Font = Enum.Font.GothamBlack, TextSize = 13, TextColor3 = Color3.fromRGB(12,20,14), ZIndex = 306 }, chk)
+			tick.TextTransparency = 1
+			tw(tick, 0.15, { TextTransparency = 0 })
+			task.delay(0.45, closeModal)
+		end
+	end)
+end)
+bind(ModalBg.InputBegan, function(inp)
+	if inp.UserInputType == Enum.UserInputType.MouseButton1 and not loading then closeModal() end
 end)
 
 --==================== Драг ====================
@@ -693,11 +821,23 @@ bind(UserInputService.InputEnded, function(inp)
 end)
 
 local collapsed = false
-local function collapse() collapsed = true; Main.Visible = false; Mini.Visible = true end
-local function expand() collapsed = false; Mini.Visible = false; Main.Visible = true; computeScale(); clampWindow() end
+local function collapse()
+	collapsed = true
+	Mini.Visible = true
+	Mini.Size = UDim2.new(0, 30, 0, 30)
+	tw(Mini, 0.2, { Size = UDim2.new(0, 46, 0, 46) }, Enum.EasingStyle.Back)
+	Main.Visible = false
+end
+local function expand()
+	collapsed = false
+	Mini.Visible = false
+	Main.Visible = true
+	computeScale()
+	clampWindow()
+end
 bind(minBtn.MouseButton1Click, collapse)
-bind(Mini.MouseButton1Click, expand)
 bind(closeBtn.MouseButton1Click, collapse)
+bind(Mini.MouseButton1Click, expand)
 bind(UserInputService.InputBegan, function(inp, gp)
 	if gp then return end
 	if inp.KeyCode == CONFIG.toggleKey then
@@ -747,7 +887,7 @@ end
 --==================== Скрипты ====================
 local scripts = {
 	{ id = "sfoth", name = "Dark SFOTH", desc = "360° хитбокс, пресеты образов и авто-сбор мечей", file = "DarkSFOTH.lua", placeIds = { 114899836055363, 487316, 1215581239 } },
-	{ id = "aftermath", name = "Aftermath", desc = "ESP игроков и генераторов, авто-починка и анти-инфекция", file = "AFTERMATH.lua", placeIds = { 100915453230971, 112900328111176, 13967662135 } },
+	{ id = "aftermath", name = "Aftermath", desc = "ESP игроков и генераторов, авто-починка и анти-инфекция", file = "Aftermath.lua", placeIds = { 100915453230971, 112900328111176, 13967662135 } },
 	{ id = "residence", name = "Residence Massacre", desc = "ESP аномалий и генераторов, авто-ремонт и яркий свет", file = "Residence.lua", placeIds = { 14437001043, 14896802601, 16667550979 } },
 }
 
@@ -814,8 +954,13 @@ for i, item in ipairs(scripts) do
 
 			local start = mk("TextButton", { Size = UDim2.new(1, -18, 0, 26), Position = UDim2.new(0, 9, 1, -35), Text = "Старт", Font = Enum.Font.GothamBlack, TextSize = 10, BackgroundColor3 = t.btnBg, TextColor3 = t.btnText, AutoButtonColor = false, ZIndex = 5 }, card, 6, t.cardStroke, 1.3)
 			bind(start.MouseButton1Click, function()
-				openModal(item.name, item.desc .. "\n\nФайл: " .. item.file, "Запустить", function() launch(item) end)
+				pressScale(start, 0.94)
+				ripple(start, t.accent)
+				flashStroke(card, t.accent, 1)
+				pressScale(card, 0.97)
+				openModal(item.name, item.desc, "Файл: " .. item.file, icon.Image, function() launch(item) end)
 			end)
+			bind(start.MouseEnter, function() flashStroke(start, t.accent, 1.3) end)
 
 			table.insert(cardParts, { card = card, icon = icon, btn = start, glow = cardGlow })
 
@@ -872,6 +1017,9 @@ local function buildUtils()
 	for i, u in ipairs(utilList) do
 		local b = mk("TextButton", { Size = UDim2.new(1, 0, 0, 34), LayoutOrder = i, Text = "  " .. u[1], Font = Enum.Font.GothamBold, TextSize = 10, BackgroundColor3 = Color3.fromRGB(20,21,24), TextColor3 = Color3.fromRGB(210,214,222), TextXAlignment = Enum.TextXAlignment.Left, AutoButtonColor = false }, pages[2], 8, Color3.fromRGB(60,64,72), 1)
 		bind(b.MouseButton1Click, function()
+			pressScale(b, 0.98)
+			ripple(b)
+			flashStroke(b, activeTheme().accent, 1)
 			Stats.utilClicks += 1
 			local ok, err = pcall(u[2])
 			if not ok then toast("Ошибка: " .. tostring(err)) end
@@ -922,21 +1070,6 @@ local function buildProfile()
 
 	local frameRows = {}
 
-	local function makeRow(i, f)
-		local locked = not isFrameOpen(f)
-		local row = mk("TextButton", { Size = UDim2.new(1, 0, 0, 36), LayoutOrder = 100 + i, BackgroundColor3 = Color3.fromRGB(20,21,24), AutoButtonColor = false, Text = "" }, pages[3], 8, locked and Color3.fromRGB(50,52,58) or f.c1, 1)
-		local sw = mk("Frame", { Size = UDim2.new(0, 24, 0, 24), Position = UDim2.new(0, 8, 0.5, -12), BackgroundColor3 = Color3.fromRGB(13,14,16) }, row, 12, f.c1, f.thick)
-		local sg = Instance.new("UIGradient", sw:FindFirstChildOfClass("UIStroke"))
-		sg.Color = ColorSequence.new(f.c1, f.c2)
-		local nm = mk("TextLabel", { Size = UDim2.new(1, -90, 0, 14), Position = UDim2.new(0, 38, 0, 4), BackgroundTransparency = 1, Text = f.name, Font = Enum.Font.GothamBold, TextSize = 9, TextColor3 = locked and Color3.fromRGB(150,154,162) or Color3.new(1,1,1), TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd }, row)
-		local st = mk("TextLabel", { Size = UDim2.new(1, -90, 0, 12), Position = UDim2.new(0, 38, 0, 19), BackgroundTransparency = 1, Text = "", Font = Enum.Font.Gotham, TextSize = 8, TextColor3 = Color3.fromRGB(120,124,132), TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd }, row)
-		local btn = mk("TextButton", { Size = UDim2.new(0, 46, 0, 22), Position = UDim2.new(1, -54, 0.5, -11), Text = "Надеть", Font = Enum.Font.GothamBold, TextSize = 9, BackgroundColor3 = Color3.fromRGB(30,34,40), TextColor3 = Color3.fromRGB(200,204,212), AutoButtonColor = false }, row, 5)
-
-		local entry = { f = f, row = row, nm = nm, st = st, btn = btn, swStroke = sw:FindFirstChildOfClass("UIStroke") }
-		table.insert(frameRows, entry)
-		return entry
-	end
-
 	local function paint(entry)
 		local f = entry.f
 		local locked = not isFrameOpen(f)
@@ -948,10 +1081,7 @@ local function buildProfile()
 			entry.st.Text = "НАДЕТА"
 			entry.st.TextColor3 = Color3.fromRGB(120,255,160)
 		elseif locked then
-			local a = f.achKey
-			local name
-			for _, x in ipairs(achList) do if x.key == a then name = x.name; break end end
-			entry.st.Text = "ЗАКРЫТА — " .. (name or a)
+			entry.st.Text = "ЗАКРЫТА — " .. achName(f.achKey)
 			entry.st.TextColor3 = Color3.fromRGB(120,124,132)
 		else
 			entry.st.Text = "ОТКРЫТА"
@@ -962,19 +1092,39 @@ local function buildProfile()
 	end
 
 	for i, f in ipairs(frames) do
-		local e = makeRow(i, f)
-		paint(e)
-		bind(e.row.MouseButton1Click, function()
+		local row = mk("TextButton", { Size = UDim2.new(1, 0, 0, 36), LayoutOrder = 100 + i, BackgroundColor3 = Color3.fromRGB(20,21,24), AutoButtonColor = false, Text = "" }, pages[3], 8, Color3.fromRGB(50,52,58), 1)
+		local sw = mk("Frame", { Size = UDim2.new(0, 24, 0, 24), Position = UDim2.new(0, 8, 0.5, -12), BackgroundColor3 = Color3.fromRGB(13,14,16) }, row, 12, f.c1, f.thick)
+		local sg = Instance.new("UIGradient", sw:FindFirstChildOfClass("UIStroke"))
+		sg.Color = ColorSequence.new(f.c1, f.c2)
+		local nm = mk("TextLabel", { Size = UDim2.new(1, -90, 0, 14), Position = UDim2.new(0, 38, 0, 4), BackgroundTransparency = 1, Text = f.name, Font = Enum.Font.GothamBold, TextSize = 9, TextColor3 = Color3.new(1,1,1), TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd }, row)
+		local st = mk("TextLabel", { Size = UDim2.new(1, -90, 0, 12), Position = UDim2.new(0, 38, 0, 19), BackgroundTransparency = 1, Text = "", Font = Enum.Font.Gotham, TextSize = 8, TextColor3 = Color3.fromRGB(120,124,132), TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd }, row)
+		local btn = mk("TextButton", { Size = UDim2.new(0, 46, 0, 22), Position = UDim2.new(1, -54, 0.5, -11), Text = "Надеть", Font = Enum.Font.GothamBold, TextSize = 9, BackgroundColor3 = Color3.fromRGB(30,34,40), TextColor3 = Color3.fromRGB(200,204,212), AutoButtonColor = false }, row, 5)
+
+		local entry = { f = f, row = row, nm = nm, st = st, btn = btn, swStroke = sw:FindFirstChildOfClass("UIStroke") }
+		table.insert(frameRows, entry)
+		paint(entry)
+
+		bind(row.MouseButton1Click, function()
+			pressScale(row, 0.98)
 			if not isFrameOpen(f) then
-				toast("Рамка закрыта: нужно достижение")
+				flashStroke(row, Color3.fromRGB(255,110,120), 1)
+				shake(row)
+				toast("Нужно достижение: " .. achName(f.achKey))
 				return
 			end
+			ripple(row, f.c1)
 			Stats.equipped = f.id
 			Stats.framesUsed += 1
 			saveStats()
 			for _, r in ipairs(frameRows) do paint(r) end
 			refreshProfile()
 			checkAchievements()
+			tw(avStroke, 0.1, { Thickness = f.thick + 3, Color = Color3.fromRGB(255,255,255) }, Enum.EasingStyle.Quad)
+			task.delay(0.16, function()
+				tw(avStroke, 0.4, { Thickness = f.thick, Color = f.c1 }, Enum.EasingStyle.Back)
+			end)
+			tw(sg, 0.35, { Rotation = 90 }, Enum.EasingStyle.Quad)
+			task.delay(0.36, function() tw(sg, 0.4, { Rotation = 0 }) end)
 			toast("Надета: " .. f.name)
 		end)
 	end
@@ -1029,6 +1179,11 @@ local function buildProfile()
 				local rec = list[i]
 				r.name.Text = rec and rec.name or "—"
 				r.pts.Text = rec and tostring(rec.points) or ""
+				if rec then
+					row_anim = nil
+					r.name.TextTransparency = 1
+					tw(r.name, 0.25, { TextTransparency = 0 })
+				end
 			end
 			lbNote.Text = #list == 0 and "Пока никого нет." or ("Всего участников: " .. #list)
 		end)
@@ -1036,6 +1191,10 @@ local function buildProfile()
 
 	local function openLB()
 		LBBg.Visible = true
+		LBBg.BackgroundTransparency = 1
+		tw(LBBg, 0.2, { BackgroundTransparency = 0.6 })
+		LB.Size = UDim2.fromOffset(260, 262)
+		tw(LB, 0.3, { Size = UDim2.fromOffset(300, 262) }, Enum.EasingStyle.Back)
 		for _, r in ipairs(lbRows) do
 			r.name.Text = "—"
 			r.pts.Text = ""
@@ -1043,11 +1202,18 @@ local function buildProfile()
 		loadLB()
 	end
 
-	bind(lbBtn.MouseButton1Click, openLB)
-	bind(lbRefresh.MouseButton1Click, loadLB)
-	bind(lbClose.MouseButton1Click, function() LBBg.Visible = false end)
+	bind(lbBtn.MouseButton1Click, function() pressScale(lbBtn, 0.98); ripple(lbBtn, Color3.fromRGB(255,215,90)); openLB() end)
+	bind(lbRefresh.MouseButton1Click, function() pressScale(lbRefresh, 0.96); loadLB() end)
+	bind(lbClose.MouseButton1Click, function()
+		pressScale(lbClose, 0.9)
+		tw(LB, 0.16, { Size = UDim2.fromOffset(280, 250) }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+		tw(LBBg, 0.18, { BackgroundTransparency = 1 })
+		task.delay(0.2, function() LBBg.Visible = false end)
+	end)
 	bind(LBBg.InputBegan, function(inp)
-		if inp.UserInputType == Enum.UserInputType.MouseButton1 then LBBg.Visible = false end
+		if inp.UserInputType == Enum.UserInputType.MouseButton1 then
+			LBBg.Visible = false
+		end
 	end)
 end
 local okP, errP = pcall(buildProfile)
@@ -1082,7 +1248,7 @@ local function buildAchievements()
 		local total = #achList
 		local got = countUnlocked()
 		headText.Text = "ОТКРЫТО " .. got .. " / " .. total
-		headFill.Size = UDim2.new(math.clamp(got / math.max(total, 1), 0, 1), -18, 0, 3)
+		tw(headFill, 0.4, { Size = UDim2.new(math.clamp(got / math.max(total, 1), 0, 1), -18, 0, 3) })
 		for _, r in ipairs(rows) do
 			local done = Stats.unlocked[r.a.key]
 			local cur = math.min(getAchCur(r.a), r.a.goal)
@@ -1113,7 +1279,7 @@ local function buildSettings()
 		local r = mk("Frame", { Size = UDim2.new(1, 0, 0, 34), LayoutOrder = n, BackgroundColor3 = Color3.fromRGB(20,21,24) }, pages[5], 8, Color3.fromRGB(60,64,72), 1)
 		mk("TextLabel", { Size = UDim2.new(1, -92, 1, 0), Position = UDim2.new(0, 9, 0, 0), BackgroundTransparency = 1, Text = label, Font = Enum.Font.GothamBold, TextSize = 10, TextColor3 = Color3.new(1,1,1), TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd }, r)
 		local b = mk("TextButton", { Size = UDim2.new(0, 76, 0, 22), Position = UDim2.new(1, -84, 0.5, -11), Text = text, Font = Enum.Font.GothamBold, TextSize = 9, BackgroundColor3 = Color3.fromRGB(30,34,40), TextColor3 = Color3.fromRGB(200,204,212), AutoButtonColor = false }, r, 5, Color3.fromRGB(70,76,86), 1)
-		bind(b.MouseButton1Click, cb)
+		bind(b.MouseButton1Click, function() pressScale(b, 0.92); ripple(b); cb() end)
 		return b
 	end
 
@@ -1138,7 +1304,7 @@ local function buildSettings()
 	end)
 
 	row("Сбросить прогресс", "Сброс", function()
-		openModal("Сброс прогресса", "Достижения, рамки и статистика будут обнулены.", "Сбросить", function()
+		openModal("Сброс прогресса", "Достижения, рамки и статистика будут обнулены. Это не отменить.", nil, nil, function()
 			Stats = defaults()
 			Stats.unlocked = {}
 			saveStats()
@@ -1173,10 +1339,10 @@ function syncFirebase()
 end
 
 --==================== Цикл ====================
-local acc, minuteAcc, airTime, lastPos = 0, 0, 0, nil
+local acc, minuteAcc, airTime = 0, 0, 0
 
 bind(LP.CharacterAdded, function(ch)
-	lastPos, airTime = nil, 0
+	airTime = 0
 	local tag = Instance.new("BillboardGui")
 	tag.Name = "CoolHub_UserTag"
 	tag.Size = UDim2.new(0, 120, 0, 20)
