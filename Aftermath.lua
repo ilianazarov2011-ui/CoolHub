@@ -16,14 +16,15 @@ local CFG = {
     approach = true, mode = "glide", range = 8, step = 4,
     settle = 0.22, gap = 0.35, jitter = 0.25,
     equip = true, returnBack = false, quiet = false,
+    noiseMs = 120,
 }
 
 local STATE = {
-    autoRepair = false, barriers = true,
+    autoRepair = false, barriers = true, muteAC = false, noise = false,
     esp = { gen = false, pipes = false, grid = false, valve = false, door = false, hammer = false, exit = false },
 }
 
-local presses = 0
+local presses, sent, barCount = 0, 0, 0
 
 local Events = RS:FindFirstChild("Events")
 if not Events then Events = RS:WaitForChild("Events", 5) end
@@ -152,20 +153,144 @@ local function click(b, fn)
     end)
 end
 
--- ======================= барьеры =======================
+-- ======================= анти-чит =======================
 
-local function eachBarrier(cb)
-    for _, p in ipairs(allNamed("KickBarrier")) do
-        if p.Parent and p:IsA("BasePart") then cb(p) end
+local AC_WORDS = {
+    "anticheat", "anti_cheat", "anti-cheat", "antiexploit", "exploit",
+    "guard", "protect", "secure", "validate", "check", "hack", "detect", "kick",
+}
+
+local function nameMatches(n)
+    local low = n:lower()
+    for _, w in ipairs(AC_WORDS) do
+        if string.find(low, w, 1, true) then return true end
     end
-    for _, p in ipairs(allNamed("Barrier")) do
-        if p.Parent and p:IsA("BasePart") then cb(p) end
+    return false
+end
+
+local hookOn = false
+
+local function installHook()
+    if hookOn then return true end
+    local grm = getrawmetatable
+    if type(grm) ~= "function" then return false end
+    local mt = grm(game)
+    if not mt or type(mt.__namecall) ~= "function" then return false end
+    if setreadonly then pcall(setreadonly, mt, false) end
+    local old = mt.__namecall
+    local wrap = (type(newcclosure) == "function") and newcclosure or function(f) return f end
+    mt.__namecall = wrap(function(self, ...)
+        if STATE.muteAC and type(getnamecallmethod) == "function" and getnamecallmethod() == "FireServer" then
+            local ok, isRem = pcall(function() return self:IsA("RemoteEvent") or self:IsA("RemoteFunction") end)
+            if ok and isRem and nameMatches(self.Name) then return end
+        end
+        return old(self, ...)
+    end)
+    if setreadonly then pcall(setreadonly, mt, true) end
+    hookOn = true
+    return true
+end
+
+local killed = {}
+
+local function killLocalAC()
+    local hits = {}
+    local ps = LP:FindFirstChild("PlayerScripts")
+    if not ps then return hits end
+    for _, d in ipairs(ps:GetDescendants()) do
+        if d:IsA("LocalScript") and nameMatches(d.Name) and not d.Disabled then
+            pcall(function() d.Disabled = true end)
+            table.insert(killed, d)
+            hits[#hits + 1] = d.Name
+        end
     end
+    return hits
+end
+
+local function reviveLocalAC()
+    local n = 0
+    for _, d in ipairs(killed) do
+        if d and d.Parent then
+            pcall(function() d.Disabled = false end)
+            n += 1
+        end
+    end
+    killed = {}
+    return n
+end
+
+local function acRemotes()
+    local out = {}
+    for _, root in ipairs({ RS, workspace, LP:FindFirstChild("PlayerScripts") }) do
+        if root then
+            for _, d in ipairs(root:GetDescendants()) do
+                if (d:IsA("RemoteEvent") or d:IsA("RemoteFunction")) and nameMatches(d.Name) then
+                    out[#out + 1] = d
+                end
+            end
+        end
+    end
+    return out
+end
+
+local JUNK = { 0, 1, -1, 9999, 0.5, math.huge, true, false, "", "junk", "0", {}, workspace, nil }
+
+local function fireJunk(rem)
+    local v = JUNK[math.random(#JUNK)]
+    local ok = pcall(function() rem:FireServer(v) end)
+    if not ok then pcall(function() rem:FireServer(v, v) end) end
+    sent += 1
+end
+
+local function burst(times)
+    local list = acRemotes()
+    if #list == 0 then
+        for _, r in ipairs({ REP_GEN, REP_PIPE, REP_GRID }) do
+            if r then list[#list + 1] = r end
+        end
+    end
+    if #list == 0 then return 0 end
+    for i = 1, times do
+        fireJunk(list[(i - 1) % #list + 1])
+    end
+    return times
+end
+
+-- ======================= кик-барьеры =======================
+
+local function isBarrier(p)
+    if not p:IsA("BasePart") then return false end
+    local n = p.Name
+    return n == "KickBarrier" or n == "Barrier"
+end
+
+local function setBarrier(p, off)
+    p.CanTouch = not off
 end
 
 local function applyBarriers()
-    local off = STATE.barriers
-    eachBarrier(function(p) p.CanTouch = not off end)
+    if not STATE.barriers then return 0 end
+    local n = 0
+    for _, d in ipairs(workspace:GetDescendants()) do
+        if isBarrier(d) then
+            setBarrier(d, true)
+            n += 1
+        end
+    end
+    barCount = n
+    return n
+end
+
+local function restoreBarriers()
+    local n = 0
+    for _, d in ipairs(workspace:GetDescendants()) do
+        if isBarrier(d) then
+            setBarrier(d, false)
+            n += 1
+        end
+    end
+    barCount = 0
+    return n
 end
 
 -- ======================= ESP =======================
@@ -556,24 +681,13 @@ local function tpToName(n, up)
     if i then tpTo(i, up) end
 end
 
-local AC_WORDS = {
-    "anticheat", "anti_cheat", "anti-cheat", "antiexploit", "exploit",
-    "guard", "protect", "secure", "validate", "check", "hack", "detect", "kick",
-}
-
 local function scanAC()
     local hits = {}
     for _, root in ipairs({ LP:FindFirstChild("PlayerScripts"), LP:FindFirstChild("PlayerGui"), RS, workspace, RF }) do
         if root then
             for _, d in ipairs(root:GetDescendants()) do
                 if d:IsA("Script") or d:IsA("LocalScript") or d:IsA("ModuleScript") then
-                    local low = d.Name:lower()
-                    for _, w in ipairs(AC_WORDS) do
-                        if string.find(low, w, 1, true) then
-                            hits[#hits + 1] = d:GetFullName()
-                            break
-                        end
-                    end
+                    if nameMatches(d.Name) then hits[#hits + 1] = d:GetFullName() end
                 end
             end
         end
@@ -583,12 +697,12 @@ end
 
 local function diag()
     local names = { "Generator", "GenFixPart", "Pipes", "Pipe1", "Powergrid", "FixGridPart",
-                    "Valve", "NoMovingBack", "FixDoorPart", "Hammer", "EndTrigger", "KickBarriers" }
+                    "Valve", "NoMovingBack", "FixDoorPart", "Hammer", "EndTrigger", "KickBarrier", "Barrier" }
     local out = {}
     for _, n in ipairs(names) do
         out[#out + 1] = n .. "=" .. #allNamed(n, true)
     end
-    out[#out + 1] = "Events=" .. (Events and "да" or "нет")
+    out[#out + 1] = "AC-ремоуты=" .. #acRemotes()
     out[#out + 1] = "REP=" .. (REP_GEN and "1" or "0") .. (REP_PIPE and "1" or "0") .. (REP_GRID and "1" or "0")
     local s = table.concat(out, "  ")
     print("[AF] диагностика: " .. s)
@@ -848,11 +962,24 @@ local okBuild, errBuild = pcall(function()
     local bHam = btn(pgs[2], "Взять молоток", false)
     click(bHam, function() pickHammer() end)
 
-    local bBar = btn(pgs[3], "УБРАТЬ КИК-БАРЬЕРЫ: ON", true)
+    local bBar = btn(pgs[3], "ОТКЛЮЧИТЬ КИК-БАРЬЕРЫ: ON", true)
+    local bBarBack = btn(pgs[3], "ВКЛЮЧИТЬ БАРЬЕРЫ ОБРАТНО", false)
     click(bBar, function()
         STATE.barriers = not STATE.barriers
-        tog(bBar, STATE.barriers, "УБРАТЬ КИК-БАРЬЕРЫ")
-        applyBarriers()
+        tog(bBar, STATE.barriers, "ОТКЛЮЧИТЬ КИК-БАРЬЕРЫ")
+        if STATE.barriers then
+            local n = applyBarriers()
+            acOut.Text = "Отключено барьеров: " .. n .. " (CanTouch = false, сами части на месте)"
+        else
+            local n = restoreBarriers()
+            acOut.Text = "Возвращено барьеров: " .. n
+        end
+    end)
+    click(bBarBack, function()
+        STATE.barriers = false
+        tog(bBar, false, "ОТКЛЮЧИТЬ КИК-БАРЬЕРЫ")
+        local n = restoreBarriers()
+        acOut.Text = "Возвращено барьеров: " .. n
     end)
 
     local bEquip = btn(pgs[3], "Экипировать молоток: ON", true)
@@ -1020,6 +1147,53 @@ local okBuild, errBuild = pcall(function()
         acOut.Text = "Найдено " .. #hits .. ":\n" .. table.concat(shown, "\n")
     end)
 
+    local acHead = Instance.new("TextLabel", pgs[3])
+    acHead.Size = UDim2.new(1, 0, 0, 18)
+    acHead.BackgroundTransparency = 1
+    acHead.Text = "ОБХОД ПРОВЕРОК"
+    acHead.TextColor3 = Color3.fromRGB(200, 200, 200)
+    acHead.Font = Enum.Font.GothamBlack
+    acHead.TextSize = 10
+    acHead.TextXAlignment = Enum.TextXAlignment.Left
+
+    local bMute = btn(pgs[3], "ГЛУШИТЬ AC-РЕМОУТЫ: OFF", false)
+    click(bMute, function()
+        if not hookOn and not installHook() then
+            acOut.Text = "Хук недоступен в этом исполнителе."
+            return
+        end
+        STATE.muteAC = not STATE.muteAC
+        tog(bMute, STATE.muteAC, "ГЛУШИТЬ AC-РЕМОУТЫ")
+    end)
+
+    local bKill = btn(pgs[3], "ОТКЛЮЧИТЬ ЛОКАЛЬНЫЕ ПРОВЕРКИ", false)
+    click(bKill, function()
+        local hits = killLocalAC()
+        acOut.Text = #hits == 0 and "Локальных проверок не найдено."
+            or ("Отключено " .. #hits .. ": " .. table.concat(hits, ", "))
+    end)
+
+    local bRevive = btn(pgs[3], "ВЕРНУТЬ ЛОКАЛЬНЫЕ ПРОВЕРКИ", false)
+    click(bRevive, function()
+        local n = reviveLocalAC()
+        acOut.Text = "Возвращено скриптов: " .. n
+    end)
+
+    local bNoise = btn(pgs[3], "ШУМ В АНТИ-ЧИТ: OFF", false)
+    click(bNoise, function()
+        STATE.noise = not STATE.noise
+        tog(bNoise, STATE.noise, "ШУМ В АНТИ-ЧИТ")
+        if STATE.noise then stat("af_noise", 1) end
+    end)
+
+    numRow("Интервал шума, мс", function() return CFG.noiseMs end, function(v) CFG.noiseMs = v end, 30, 600, 10)
+
+    local bBurst = btn(pgs[3], "ЗАЛИВ 40 ПАКЕТОВ", true)
+    click(bBurst, function()
+        local n = burst(40)
+        acOut.Text = n == 0 and "Нет ремоутов для залива." or ("Отправлено мусора: " .. n .. ", всего " .. sent)
+    end)
+
     for _, t in ipairs({
         { "Молоток", "Hammer", 2 }, { "Вентиль", "Valve", 3 }, { "Генератор", "GenFixPart", 4 },
         { "Электросеть", "FixGridPart", 4 }, { "Дверь", "FixDoorPart", 3 }, { "Выход", "EndTrigger", 2 },
@@ -1046,6 +1220,8 @@ local okBuild, errBuild = pcall(function()
 
     local ROWS = {
         { "Нажатий", function() return tostring(presses) end },
+        { "Мусора", function() return tostring(sent) end },
+        { "Барьеров откл.", function() return tostring(barCount) end },
         { "Найдено", function()
               return "г" .. #allNamed("GenFixPart") .. " т" .. #pipeList()
                   .. " э" .. #allNamed("FixGridPart") .. " м" .. #allNamed("Hammer")
@@ -1117,6 +1293,7 @@ local okBuild, errBuild = pcall(function()
     click(CB, function()
         for inst in pairs(espActive) do clearHL(inst) end
         STATE.autoRepair = false
+        STATE.noise = false
         for _, cn in ipairs(conns) do
             if cn.Connected then pcall(function() cn:Disconnect() end) end
         end
@@ -1164,14 +1341,33 @@ end)
 
 task.spawn(function()
     while SG and SG.Parent do
-        task.wait(1.5)
+        task.wait(CFG.noiseMs / 1000)
+        if STATE.noise then
+            local list = acRemotes()
+            if #list == 0 then
+                for _, r in ipairs({ REP_GEN, REP_PIPE, REP_GRID }) do
+                    if r then list[#list + 1] = r end
+                end
+            end
+            if #list > 0 then fireJunk(list[math.random(#list)]) end
+        end
+    end
+end)
+
+task.spawn(function()
+    while SG and SG.Parent do
+        task.wait(1.2)
         if STATE.barriers then applyBarriers() end
     end
 end)
 
+bind(workspace.DescendantAdded, function(d)
+    if STATE.barriers and isBarrier(d) then setBarrier(d, true) end
+end)
+
 bind(LP.CharacterAdded, function()
     task.wait(1)
-    applyBarriers()
+    if STATE.barriers then applyBarriers() end
 end)
 
 task.spawn(function()
