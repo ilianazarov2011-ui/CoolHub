@@ -1193,35 +1193,31 @@ local function buildProfile()
 
 	-- Лидерборд топ-10
 	local LBBg = mk("Frame", { Size = UDim2.new(1, 0, 1, 0), BackgroundColor3 = Color3.new(0,0,0), BackgroundTransparency = 0.6, Visible = false, ZIndex = 310 }, Main)
-	local LB = mk("Frame", { Size = UDim2.fromOffset(340, 330), Position = UDim2.new(0.5, 0, 0.5, 0), AnchorPoint = Vector2.new(0.5, 0.5), BackgroundColor3 = Color3.fromRGB(7,7,8), ZIndex = 311 }, LBBg, 16, Color3.fromRGB(232,50,58), 1.6)
-
-	mk("TextLabel", { Size = UDim2.new(1, -60, 0, 18), Position = UDim2.fromOffset(14, 12), BackgroundTransparency = 1, Text = "ЛИДЕРБОРД", Font = Enum.Font.GothamBlack, TextSize = 13, TextColor3 = Color3.new(1,1,1), TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 312 }, LB)
-	mk("TextLabel", { Size = UDim2.new(1, -60, 0, 12), Position = UDim2.fromOffset(14, 28), BackgroundTransparency = 1, Text = "ТОП-10 ПО ОЧКАМ", Font = Enum.Font.GothamBold, TextSize = 8, TextColor3 = Color3.fromRGB(130,134,142), TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 312 }, LB)
+	local LB = mk("Frame", { Size = UDim2.fromOffset(340, 310), Position = UDim2.new(0.5, 0, 0.5, 0), AnchorPoint = Vector2.new(0.5, 0.5), BackgroundColor3 = Color3.fromRGB(7,7,8), ZIndex = 311 }, LBBg, 16, Color3.fromRGB(232,50,58), 1.6)
+	mk("TextLabel", { Size = UDim2.new(1, -50, 0, 18), Position = UDim2.new(0, 14, 0, 12), BackgroundTransparency = 1, Text = "ЛИДЕРБОРД", Font = Enum.Font.GothamBlack, TextSize = 13, TextColor3 = Color3.new(1,1,1), TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 312 }, LB)
+	mk("TextLabel", { Size = UDim2.new(1, -50, 0, 12), Position = UDim2.new(0, 14, 0, 28), BackgroundTransparency = 1, Text = "ТОП-10 ПО ОЧКАМ", Font = Enum.Font.GothamBold, TextSize = 8, TextColor3 = Color3.fromRGB(130,134,142), TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 312 }, LB)
 	local lbClose = mk("TextButton", { Size = UDim2.fromOffset(24, 24), Position = UDim2.new(1, -34, 0, 10), Text = "X", Font = Enum.Font.GothamBlack, TextSize = 11, BackgroundColor3 = Color3.fromRGB(30,16,18), TextColor3 = Color3.fromRGB(255,120,130), AutoButtonColor = false, ZIndex = 312 }, LB, 6, Color3.fromRGB(232,80,90), 1.2)
 
-	local lbScroll = mk("ScrollingFrame", { Size = UDim2.new(1, -24, 0, 224), Position = UDim2.fromOffset(12, 50), BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 3, ScrollBarImageColor3 = Color3.fromRGB(90,94,102), CanvasSize = UDim2.new(0,0,0,0), ZIndex = 312 }, LB)
+	local lbScroll = mk("ScrollingFrame", { Size = UDim2.new(1, -24, 1, -86), Position = UDim2.fromOffset(12, 46), BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 3, ScrollBarImageColor3 = Color3.fromRGB(90,94,102), CanvasSize = UDim2.new(0,0,0,0), ZIndex = 312 }, LB)
 	local lbLay = Instance.new("UIListLayout", lbScroll)
 	lbLay.Padding = UDim.new(0, 4)
 	lbLay.SortOrder = Enum.SortOrder.LayoutOrder
-	local lbPad = Instance.new("UIPadding", lbScroll)
-	lbPad.PaddingTop = UDim.new(0, 4)
-	lbPad.PaddingRight = UDim.new(0, 5)
-	lbPad.PaddingBottom = UDim.new(0, 4)
 
 	local lbRows = {}
 	for i = 1, 10 do
 		local bg = (i == 1 and Color3.fromRGB(255,199,0)) or (i == 2 and Color3.fromRGB(178,178,178)) or (i == 3 and Color3.fromRGB(168,102,62)) or Color3.fromRGB(18,19,22)
-		local txtCol = (i > 3) and Color3.fromRGB(225,228,235) or Color3.fromRGB(16,12,6)
+		local dark = (i > 3)
+		local txtCol = dark and Color3.fromRGB(225,228,235) or Color3.fromRGB(16,12,6)
 		local row = mk("Frame", { Size = UDim2.new(1, 0, 0, 24), LayoutOrder = i, BackgroundColor3 = bg, BorderSizePixel = 0, ZIndex = 312 }, lbScroll, 5, Color3.fromRGB(40,42,48), 1)
-		mk("TextLabel", { Size = UDim2.fromOffset(20, 24), Position = UDim2.fromOffset(4, 0), BackgroundTransparency = 1, Text = (i == 1 and "👑") or tostring(i), Font = Enum.Font.GothamBlack, TextSize = 9, TextColor3 = txtCol, ZIndex = 313 }, row)
-		local av = mk("ImageLabel", { Size = UDim2.fromOffset(18, 18), Position = UDim2.fromOffset(26, 3), BackgroundColor3 = Color3.fromRGB(30,32,36), Image = "", ZIndex = 313 }, row, 9)
-		local nm = mk("TextLabel", { Size = UDim2.new(1, -100, 0, 24), Position = UDim2.fromOffset(48, 0), BackgroundTransparency = 1, Text = "—", Font = Enum.Font.GothamBold, TextSize = 9, TextColor3 = txtCol, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 313 }, row)
-		local pts = mk("TextLabel", { Size = UDim2.new(0, 46, 0, 24), Position = UDim2.new(1, -50, 0, 0), BackgroundTransparency = 1, Text = "", Font = Enum.Font.GothamBlack, TextSize = 9, TextColor3 = txtCol, TextXAlignment = Enum.TextXAlignment.Right, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 313 }, row)
+		mk("TextLabel", { Size = UDim2.fromOffset(22, 24), BackgroundTransparency = 1, Text = (i == 1 and "👑") or tostring(i), Font = Enum.Font.GothamBlack, TextSize = 9, TextColor3 = txtCol, ZIndex = 313 }, row)
+		local av = mk("ImageLabel", { Size = UDim2.fromOffset(18, 18), Position = UDim2.fromOffset(24, 3), BackgroundColor3 = Color3.fromRGB(30,32,36), Image = "", ZIndex = 313 }, row, 9)
+		local nm = mk("TextLabel", { Size = UDim2.new(1, -110, 0, 24), Position = UDim2.fromOffset(48, 0), BackgroundTransparency = 1, Text = "—", Font = Enum.Font.GothamBold, TextSize = 9, TextColor3 = txtCol, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 313 }, row)
+		local pts = mk("TextLabel", { Size = UDim2.new(0, 54, 0, 24), Position = UDim2.new(1, -60, 0, 0), BackgroundTransparency = 1, Text = "", Font = Enum.Font.GothamBlack, TextSize = 9, TextColor3 = txtCol, TextXAlignment = Enum.TextXAlignment.Right, ZIndex = 313 }, row)
 		table.insert(lbRows, { row = row, nm = nm, pts = pts, av = av })
 	end
 
-	local lbNote = mk("TextLabel", { Size = UDim2.new(1, -24, 0, 13), Position = UDim2.fromOffset(12, 282), BackgroundTransparency = 1, Text = "", Font = Enum.Font.Gotham, TextSize = 8, TextColor3 = Color3.fromRGB(140,144,152), TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 312 }, LB)
-	local lbRefresh = mk("TextButton", { Size = UDim2.new(1, -24, 0, 20), Position = UDim2.fromOffset(12, 298), Text = "Обновить", Font = Enum.Font.GothamBold, TextSize = 9, BackgroundColor3 = Color3.fromRGB(24,25,29), TextColor3 = Color3.fromRGB(220,224,232), AutoButtonColor = false, ZIndex = 312 }, LB, 6, Color3.fromRGB(70,74,82), 1)
+	local lbNote = mk("TextLabel", { Size = UDim2.new(1, -24, 0, 14), Position = UDim2.new(0, 12, 1, -34), BackgroundTransparency = 1, Text = "", Font = Enum.Font.Gotham, TextSize = 8, TextColor3 = Color3.fromRGB(140,144,152), TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 312 }, LB)
+	local lbRefresh = mk("TextButton", { Size = UDim2.new(1, -24, 0, 20), Position = UDim2.new(0, 12, 1, -18), Text = "Обновить", Font = Enum.Font.GothamBold, TextSize = 9, BackgroundColor3 = Color3.fromRGB(24,25,29), TextColor3 = Color3.fromRGB(220,224,232), AutoButtonColor = false, ZIndex = 312 }, LB, 6, Color3.fromRGB(70,74,82), 1)
 
 	local function loadLB()
 		lbNote.Text = "Загрузка..."
@@ -1273,8 +1269,8 @@ local function buildProfile()
 		LBBg.Visible = true
 		LBBg.BackgroundTransparency = 1
 		tw(LBBg, 0.2, { BackgroundTransparency = 0.6 })
-		LB.Size = UDim2.fromOffset(300, 330)
-		tw(LB, 0.3, { Size = UDim2.fromOffset(340, 330) }, Enum.EasingStyle.Back)
+		LB.Size = UDim2.fromOffset(300, 310)
+		tw(LB, 0.3, { Size = UDim2.fromOffset(340, 310) }, Enum.EasingStyle.Back)
 		for _, r in ipairs(lbRows) do
 			r.nm.Text = "—"
 			r.pts.Text = ""
@@ -1287,7 +1283,7 @@ local function buildProfile()
 	bind(lbRefresh.MouseButton1Click, function() pressScale(lbRefresh, 0.96); loadLB() end)
 	bind(lbClose.MouseButton1Click, function()
 		pressScale(lbClose, 0.9)
-		tw(LB, 0.16, { Size = UDim2.fromOffset(320, 316) }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+		tw(LB, 0.16, { Size = UDim2.fromOffset(320, 296) }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
 		tw(LBBg, 0.18, { BackgroundTransparency = 1 })
 		task.delay(0.2, function() LBBg.Visible = false end)
 	end)
