@@ -19,6 +19,7 @@ local Lighting = game:GetService("Lighting")
 
 local LP = Players.LocalPlayer
 local REQ = (syn and syn.request) or http_request or request or (http and http.request)
+local genv = (type(getgenv) == "function" and getgenv()) or _G
 
 local MIRRORS = {
 	"https://raw.githubusercontent.com/%s/%s/%s",
@@ -89,10 +90,20 @@ local function httpJson(url, method, payload)
 	return false
 end
 
-local guiParent = (type(gethui) == "function" and gethui()) or CoreGui
+local containers = {}
+if type(gethui) == "function" then
+	local ok, h = pcall(gethui)
+	if ok and h then table.insert(containers, h) end
+end
+table.insert(containers, CoreGui)
+if LP:FindFirstChild("PlayerGui") then table.insert(containers, LP.PlayerGui) end
+for _, c in ipairs(containers) do
+	for _, g in ipairs(c:GetChildren()) do
+		if g:IsA("ScreenGui") and g.Name == "CoolHub_Loader" then pcall(function() g:Destroy() end) end
+	end
+end
+local guiParent = containers[1]
 if not pcall(function() return guiParent.Name end) then guiParent = LP:WaitForChild("PlayerGui") end
-local old = guiParent:FindFirstChild("CoolHub_Loader")
-if old then old:Destroy() end
 
 local conns = {}
 local function bind(sig, fn)
@@ -253,6 +264,7 @@ end
 
 --==================== Данные ====================
 local SAVE = "CoolHub/stats.json"
+if makefolder and isfolder and not isfolder("CoolHub") then pcall(makefolder, "CoolHub") end
 local function defaults()
 	return {
 		minutesTotal = 0, runsTotal = 0, runsSfoth = 0, runsAftermath = 0, runsResidence = 0,
@@ -467,7 +479,7 @@ local function toast(title, kind)
 	end)
 end
 
-local refreshAch, refreshFrames, refreshProfile
+local refreshAch, refreshFrames, refreshProfile, placeIcon, syncFirebase
 
 local function checkAchievements()
 	local changed = false
@@ -493,11 +505,11 @@ _G.CoolHub_AddStat = function(k, v)
 	if type(Stats[k]) == "number" then Stats[k] += (v or 1) elseif type(Stats[k]) == "boolean" then Stats[k] = true end
 	checkAchievements()
 end
-getgenv().CoolHub_AddStat = _G.CoolHub_AddStat
+genv.CoolHub_AddStat = _G.CoolHub_AddStat
 _G.CoolHub_SetMax = function(k, v)
 	if type(Stats[k]) == "number" and (v or 0) > Stats[k] then Stats[k] = v; checkAchievements() end
 end
-getgenv().CoolHub_SetMax = _G.CoolHub_SetMax
+genv.CoolHub_SetMax = _G.CoolHub_SetMax
 
 --==================== Окно ====================
 local W, H, TOP, SIDE = 640, 360, 44, 136
@@ -948,7 +960,7 @@ local function isHere(item)
 end
 
 local uniCache = {}
-local function placeIcon(placeId, img)
+function placeIcon(placeId, img)
 	local uni = uniCache[placeId]
 	if not uni then
 		local ok, res = httpJson("https://apis.roblox.com/universes/v1/places/" .. placeId .. "/universe")
@@ -973,7 +985,7 @@ local function launch(item)
 		if Stats.runsSfoth > 0 and Stats.runsAftermath > 0 then Stats.dualScript = true end
 		saveStats()
 		checkAchievements()
-		syncFirebase()
+		if syncFirebase then syncFirebase() end
 	end)
 	if CONFIG.collapseOnLaunch then pcall(collapse) end
 	if not ok then
@@ -1192,13 +1204,13 @@ local function buildProfile()
 	refreshFrames = function() for _, r in ipairs(frameRows) do paint(r) end end
 
 	-- Лидерборд топ-10
-	local LBBg = mk("Frame", { Size = UDim2.new(1, 0, 1, 0), BackgroundColor3 = Color3.new(0,0,0), BackgroundTransparency = 0.6, Visible = false, ZIndex = 310 }, Main)
+	local LBBg = mk("Frame", { Size = UDim2.new(1, 0, 1, 0), BackgroundColor3 = Color3.new(0,0,0), BackgroundTransparency = 0.6, Visible = false, Active = true, ZIndex = 310 }, Main)
 	local LB = mk("Frame", { Size = UDim2.fromOffset(340, 310), Position = UDim2.new(0.5, 0, 0.5, 0), AnchorPoint = Vector2.new(0.5, 0.5), BackgroundColor3 = Color3.fromRGB(7,7,8), ZIndex = 311 }, LBBg, 16, Color3.fromRGB(232,50,58), 1.6)
 	mk("TextLabel", { Size = UDim2.new(1, -50, 0, 18), Position = UDim2.new(0, 14, 0, 12), BackgroundTransparency = 1, Text = "ЛИДЕРБОРД", Font = Enum.Font.GothamBlack, TextSize = 13, TextColor3 = Color3.new(1,1,1), TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 312 }, LB)
 	mk("TextLabel", { Size = UDim2.new(1, -50, 0, 12), Position = UDim2.new(0, 14, 0, 28), BackgroundTransparency = 1, Text = "ТОП-10 ПО ОЧКАМ", Font = Enum.Font.GothamBold, TextSize = 8, TextColor3 = Color3.fromRGB(130,134,142), TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 312 }, LB)
 	local lbClose = mk("TextButton", { Size = UDim2.fromOffset(24, 24), Position = UDim2.new(1, -34, 0, 10), Text = "X", Font = Enum.Font.GothamBlack, TextSize = 11, BackgroundColor3 = Color3.fromRGB(30,16,18), TextColor3 = Color3.fromRGB(255,120,130), AutoButtonColor = false, ZIndex = 312 }, LB, 6, Color3.fromRGB(232,80,90), 1.2)
 
-	local lbScroll = mk("ScrollingFrame", { Size = UDim2.new(1, -24, 1, -86), Position = UDim2.fromOffset(12, 46), BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 3, ScrollBarImageColor3 = Color3.fromRGB(90,94,102), CanvasSize = UDim2.new(0,0,0,0), ZIndex = 312 }, LB)
+	local lbScroll = mk("ScrollingFrame", { Size = UDim2.new(1, -24, 1, -84), Position = UDim2.fromOffset(12, 46), BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 3, ScrollBarImageColor3 = Color3.fromRGB(90,94,102), CanvasSize = UDim2.new(0,0,0,0), ZIndex = 312 }, LB)
 	local lbLay = Instance.new("UIListLayout", lbScroll)
 	lbLay.Padding = UDim.new(0, 4)
 	lbLay.SortOrder = Enum.SortOrder.LayoutOrder
@@ -1209,6 +1221,7 @@ local function buildProfile()
 		local dark = (i > 3)
 		local txtCol = dark and Color3.fromRGB(225,228,235) or Color3.fromRGB(16,12,6)
 		local row = mk("Frame", { Size = UDim2.new(1, 0, 0, 24), LayoutOrder = i, BackgroundColor3 = bg, BorderSizePixel = 0, ZIndex = 312 }, lbScroll, 5, Color3.fromRGB(40,42,48), 1)
+		row:FindFirstChildOfClass("UIStroke").Transparency = 1
 		mk("TextLabel", { Size = UDim2.fromOffset(22, 24), BackgroundTransparency = 1, Text = (i == 1 and "👑") or tostring(i), Font = Enum.Font.GothamBlack, TextSize = 9, TextColor3 = txtCol, ZIndex = 313 }, row)
 		local av = mk("ImageLabel", { Size = UDim2.fromOffset(18, 18), Position = UDim2.fromOffset(24, 3), BackgroundColor3 = Color3.fromRGB(30,32,36), Image = "", ZIndex = 313 }, row, 9)
 		local nm = mk("TextLabel", { Size = UDim2.new(1, -110, 0, 24), Position = UDim2.fromOffset(48, 0), BackgroundTransparency = 1, Text = "—", Font = Enum.Font.GothamBold, TextSize = 9, TextColor3 = txtCol, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 313 }, row)
@@ -1216,8 +1229,8 @@ local function buildProfile()
 		table.insert(lbRows, { row = row, nm = nm, pts = pts, av = av })
 	end
 
-	local lbNote = mk("TextLabel", { Size = UDim2.new(1, -24, 0, 14), Position = UDim2.new(0, 12, 1, -34), BackgroundTransparency = 1, Text = "", Font = Enum.Font.Gotham, TextSize = 8, TextColor3 = Color3.fromRGB(140,144,152), TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 312 }, LB)
-	local lbRefresh = mk("TextButton", { Size = UDim2.new(1, -24, 0, 20), Position = UDim2.new(0, 12, 1, -18), Text = "Обновить", Font = Enum.Font.GothamBold, TextSize = 9, BackgroundColor3 = Color3.fromRGB(24,25,29), TextColor3 = Color3.fromRGB(220,224,232), AutoButtonColor = false, ZIndex = 312 }, LB, 6, Color3.fromRGB(70,74,82), 1)
+	local lbNote = mk("TextLabel", { Size = UDim2.new(1, -24, 0, 14), Position = UDim2.new(0, 12, 1, -38), BackgroundTransparency = 1, Text = "", Font = Enum.Font.Gotham, TextSize = 8, TextColor3 = Color3.fromRGB(140,144,152), TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 312 }, LB)
+	local lbRefresh = mk("TextButton", { Size = UDim2.new(1, -24, 0, 20), Position = UDim2.new(0, 12, 1, -24), Text = "Обновить", Font = Enum.Font.GothamBold, TextSize = 9, BackgroundColor3 = Color3.fromRGB(24,25,29), TextColor3 = Color3.fromRGB(220,224,232), AutoButtonColor = false, ZIndex = 312 }, LB, 6, Color3.fromRGB(70,74,82), 1)
 
 	local function loadLB()
 		lbNote.Text = "Загрузка..."
@@ -1275,6 +1288,7 @@ local function buildProfile()
 			r.nm.Text = "—"
 			r.pts.Text = ""
 			r.av.Image = ""
+			r.row:FindFirstChildOfClass("UIStroke").Transparency = 1
 		end
 		loadLB()
 	end
@@ -1411,7 +1425,8 @@ local function buildSettings()
 	end)
 
 	row("Синхронизация", "Отправить", function()
-		toast(syncFirebase() and "Профиль отправлен" or "Не удалось отправить", "СИНХРО")
+		local ok = syncFirebase and syncFirebase()
+		toast(ok and "Профиль отправлен" or "Не удалось отправить", "СИНХРО")
 	end)
 
 	row("Сбросить прогресс", "Сброс", function()
@@ -1420,6 +1435,7 @@ local function buildSettings()
 			Stats.unlocked = {}
 			saveStats()
 			applyTheme()
+			paintThemes()
 			if refreshAch then refreshAch() end
 			if refreshFrames then refreshFrames() end
 			if refreshProfile then refreshProfile() end
@@ -1428,9 +1444,12 @@ local function buildSettings()
 	end)
 
 	row("Перезагрузить лоадер", "Reload", function()
+		local ok, code = pcall(getRepoFile, "Loader.lua")
+		if not ok then toast("Не удалось скачать лоадер", "ОШИБКА") return end
+		local fn = compile(code)
+		if not fn then toast("Файл битый", "ОШИБКА") return end
 		SG:Destroy()
-		local fn = compile(getRepoFile("Loader.lua"))
-		if fn then fn() else error("не удалось перезагрузить") end
+		task.defer(fn)
 	end)
 end
 local okS, errS = pcall(buildSettings)
@@ -1439,7 +1458,7 @@ if not okS then warn("[CoolHub] настройки: " .. tostring(errS)) end
 --==================== Firebase ====================
 function syncFirebase()
 	if not LP.UserId or LP.UserId == 0 then return false end
-	return httpJson(CONFIG.firebase .. "/users/" .. LP.UserId .. ".json", "PUT", {
+	local ok = httpJson(CONFIG.firebase .. "/users/" .. LP.UserId .. ".json", "PUT", {
 		userId = LP.UserId,
 		name = LP.DisplayName,
 		points = countUnlocked() * 10 + Stats.runsTotal + math.floor(Stats.minutesTotal / 5),
@@ -1448,6 +1467,7 @@ function syncFirebase()
 		ach = countUnlocked(),
 		seen = os.time(),
 	})
+	return ok
 end
 
 --==================== Цикл ====================
