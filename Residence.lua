@@ -1,4 +1,6 @@
+--[[ RESIDENCE MASSACRE — ESP, авто-режимы, стамина ]]
 local P, CG, RS, Run, Lighting, UIS, VIM = game:GetService("Players"), game:GetService("CoreGui"), game:GetService("ReplicatedStorage"), game:GetService("RunService"), game:GetService("Lighting"), game:GetService("UserInputService"), game:GetService("VirtualInputManager")
+local TweenService = game:GetService("TweenService")
 
 local LP = P.LocalPlayer
 local PID = game.PlaceId
@@ -62,178 +64,123 @@ bind(SG.Destroying, function()
 	table.clear(conns)
 end)
 
-local Main = Instance.new("Frame", SG)
-Main.Size = UDim2.new(0, 300, 0, 400)
-Main.Position = UDim2.new(0.03, 0, 0.2, 0)
-Main.BackgroundColor3 = Color3.fromRGB(13, 13, 13)
-Main.Active = true
-Instance.new("UICorner", Main).CornerRadius = UDim.new(0, 12)
-local Stroke = Instance.new("UIStroke", Main)
-Stroke.Color = Color3.fromRGB(245, 245, 245)
-Stroke.Thickness = 1.5
+--==================== Стиль ====================
+local W, H, HEAD, NAV = 360, 400, 34, 96
+local BG, SURF, SURF2, DIM = Color3.fromRGB(13,13,13), Color3.fromRGB(20,20,20), Color3.fromRGB(28,28,28), Color3.fromRGB(140,140,140)
+
+local function mk(cls, props, parent, rad, col, thick)
+	local o = Instance.new(cls)
+	for k, v in pairs(props or {}) do o[k] = v end
+	if rad then Instance.new("UICorner", o).CornerRadius = UDim.new(0, rad) end
+	if col then
+		local s = Instance.new("UIStroke", o)
+		s.Color, s.Thickness = col, thick or 1
+		s.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	end
+	if parent then o.Parent = parent end
+	return o
+end
+
+local function tw(o, t, props, style, dir)
+	local a = TweenService:Create(o, TweenInfo.new(t, style or Enum.EasingStyle.Quint, dir or Enum.EasingDirection.Out), props)
+	a:Play()
+	return a
+end
+
+local function press(o)
+	local base = o.Size
+	tw(o, 0.07, { Size = UDim2.new(base.X.Scale * 0.97, base.X.Offset * 0.97, base.Y.Scale * 0.97, base.Y.Offset * 0.97) }, Enum.EasingStyle.Quad)
+	task.delay(0.09, function() tw(o, 0.2, { Size = base }, Enum.EasingStyle.Back, Enum.EasingDirection.Out) end)
+end
+
+local Main = mk("Frame", { Size = UDim2.fromOffset(W, H), Position = UDim2.new(0.03, 0, 0.2, 0), BackgroundColor3 = BG, Active = true }, SG, 12, Color3.fromRGB(245,245,245), 1.5)
 
 local scObj = Instance.new("UIScale", Main)
 local cam = workspace.CurrentCamera
-if cam and cam.ViewportSize.Y < 460 then scObj.Scale = math.clamp(cam.ViewportSize.Y / 400, 0.7, 1) end
+if cam and cam.ViewportSize.Y < 460 then scObj.Scale = math.clamp(cam.ViewportSize.Y / 400, 0.72, 1) end
 
-local Head = Instance.new("Frame", Main)
-Head.Size = UDim2.new(1, 0, 0, 34)
-Head.BackgroundColor3 = Color3.fromRGB(20, 20, 20)
-Head.BorderSizePixel = 0
-Instance.new("UICorner", Head).CornerRadius = UDim.new(0, 12)
+local Head = mk("Frame", { Size = UDim2.new(1, 0, 0, HEAD), BackgroundColor3 = SURF, BorderSizePixel = 0 }, Main, 12)
+mk("Frame", { Size = UDim2.new(1, 0, 0, 12), Position = UDim2.new(0, 0, 0, HEAD - 12), BackgroundColor3 = SURF, BorderSizePixel = 0 }, Head, 0)
 
-local Title = Instance.new("TextLabel", Head)
-Title.Size = UDim2.new(1, -78, 1, 0)
-Title.Position = UDim2.new(0, 12, 0, 0)
-Title.BackgroundTransparency = 1
-Title.Text = placeNames[PID] or "COOLHUB // RESIDENCE MASSACRE"
-Title.TextColor3 = Color3.new(1, 1, 1)
-Title.Font = Enum.Font.GothamBlack
-Title.TextSize = 11
-Title.TextXAlignment = Enum.TextXAlignment.Left
-Title.TextTruncate = Enum.TextTruncate.AtEnd
+local Title = mk("TextLabel", { Size = UDim2.new(1, -84, 1, 0), Position = UDim2.fromOffset(12, 0), BackgroundTransparency = 1, Text = placeNames[PID] or "COOLHUB // RESIDENCE MASSACRE", TextColor3 = Color3.new(1,1,1), Font = Enum.Font.GothamBlack, TextSize = 10.5, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd }, Head)
 
-local MinBtn = Instance.new("TextButton", Head)
-MinBtn.Size = UDim2.new(0, 24, 0, 24)
-MinBtn.Position = UDim2.new(1, -56, 0, 5)
-MinBtn.Text = "—"
-MinBtn.Font = Enum.Font.GothamBold
-MinBtn.TextSize = 12
-MinBtn.BackgroundColor3 = Color3.fromRGB(38, 38, 38)
-MinBtn.TextColor3 = Color3.new(1, 1, 1)
-Instance.new("UICorner", MinBtn).CornerRadius = UDim.new(0, 6)
-
-local Close = Instance.new("TextButton", Head)
-Close.Size = UDim2.new(0, 24, 0, 24)
-Close.Position = UDim2.new(1, -28, 0, 5)
-Close.Text = "X"
-Close.Font = Enum.Font.GothamBold
-Close.TextSize = 12
-Close.BackgroundColor3 = Color3.fromRGB(240, 240, 240)
-Close.TextColor3 = Color3.fromRGB(12, 12, 12)
-Instance.new("UICorner", Close).CornerRadius = UDim.new(0, 6)
+local MinBtn = mk("TextButton", { Size = UDim2.fromOffset(24, 24), Position = UDim2.new(1, -56, 0, 5), Text = "—", Font = Enum.Font.GothamBold, TextSize = 12, BackgroundColor3 = SURF2, TextColor3 = Color3.new(1,1,1), AutoButtonColor = false }, Head, 6)
+local Close = mk("TextButton", { Size = UDim2.fromOffset(24, 24), Position = UDim2.new(1, -28, 0, 5), Text = "X", Font = Enum.Font.GothamBlack, TextSize = 12, BackgroundColor3 = Color3.fromRGB(245,245,245), TextColor3 = Color3.fromRGB(12,12,12), AutoButtonColor = false }, Head, 6)
 bind(Close.MouseButton1Click, function() SG:Destroy() end)
 
-local drag, dIn, dStart, dragAbs
-bind(Title.InputBegan, function(i)
-	if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then
-		drag = true dStart = i.Position dragAbs = Main.AbsolutePosition
+local Body = mk("Frame", { Size = UDim2.new(1, 0, 1, -HEAD), Position = UDim2.fromOffset(0, HEAD), BackgroundTransparency = 1 }, Main)
+
+local Nav = mk("Frame", { Size = UDim2.new(0, NAV, 1, -16), Position = UDim2.fromOffset(8, 8), BackgroundTransparency = 1 }, Body)
+local Pages = mk("Frame", { Size = UDim2.new(1, -NAV - 22, 1, -16), Position = UDim2.new(0, NAV + 14, 0, 8), BackgroundTransparency = 1 }, Body)
+
+local objLbl = mk("TextLabel", { Size = UDim2.new(1, 0, 0, 26), BackgroundColor3 = SURF, TextColor3 = Color3.fromRGB(255,215,70), Font = Enum.Font.GothamBold, TextSize = 9, TextWrapped = true, TextTruncate = Enum.TextTruncate.AtEnd, Text = "Статус: готов", LayoutOrder = 1 }, Nav, 6)
+local navLay = Instance.new("UIListLayout", Nav)
+navLay.Padding = UDim.new(0, 5)
+navLay.SortOrder = Enum.SortOrder.LayoutOrder
+
+local pageList, navBtns = {}, {}
+
+local function newPage(name)
+	local sc = mk("ScrollingFrame", { Size = UDim2.new(1, 0, 1, 0), BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 3, ScrollBarImageColor3 = Color3.fromRGB(245,245,245), CanvasSize = UDim2.new(0,0,0,0), AutomaticCanvasSize = Enum.AutomaticSize.Y, Visible = #pageList == 0 }, Pages)
+	local lay = Instance.new("UIListLayout", sc)
+	lay.Padding = UDim.new(0, 5)
+	mk("UIPadding", sc).PaddingBottom = UDim.new(0, 6)
+	table.insert(pageList, sc)
+
+	local i = #pageList
+	local nb = mk("TextButton", { Size = UDim2.new(1, 0, 0, 24), LayoutOrder = i + 1, Text = name, Font = Enum.Font.GothamBold, TextSize = 9, BackgroundColor3 = SURF, TextColor3 = DIM, AutoButtonColor = false }, Nav, 6, Color3.fromRGB(45,45,45), 1)
+	table.insert(navBtns, nb)
+	nb.MouseButton1Click:Connect(function()
+		press(nb)
+		for k, p in ipairs(pageList) do p.Visible = (k == i) end
+		for k, b in ipairs(navBtns) do
+			local on = k == i
+			b.BackgroundColor3 = on and Color3.fromRGB(245,245,245) or SURF
+			b.TextColor3 = on and Color3.fromRGB(12,12,12) or DIM
+			b:FindFirstChildOfClass("UIStroke").Color = on and Color3.new(1,1,1) or Color3.fromRGB(45,45,45)
+		end
+	end)
+	if i == 1 then
+		nb.BackgroundColor3 = Color3.fromRGB(245,245,245)
+		nb.TextColor3 = Color3.fromRGB(12,12,12)
+		nb:FindFirstChildOfClass("UIStroke").Color = Color3.new(1,1,1)
 	end
-end)
-bind(Title.InputChanged, function(i) if i.UserInputType == Enum.UserInputType.MouseMovement or i.UserInputType == Enum.UserInputType.Touch then dIn = i end end)
-bind(UIS.InputChanged, function(i)
-	if not drag or i ~= dIn then return end
-	local vp, sz = workspace.CurrentCamera.ViewportSize, Main.AbsoluteSize
-	local d = i.Position - dStart
-	Main.Position = UDim2.fromOffset(
-		math.clamp(dragAbs.X + d.X, 0, math.max(0, vp.X - sz.X)),
-		math.clamp(dragAbs.Y + d.Y, 0, math.max(0, vp.Y - sz.Y))
-	)
-end)
-bind(UIS.InputEnded, function(i)
-	if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then drag = false end
-end)
-
-local Body = Instance.new("Frame", Main)
-Body.Size = UDim2.new(1, 0, 1, -34)
-Body.Position = UDim2.new(0, 0, 0, 34)
-Body.BackgroundTransparency = 1
-local minimized = false
-bind(MinBtn.MouseButton1Click, function()
-	minimized = not minimized
-	Body.Visible = not minimized
-	Main.Size = minimized and UDim2.new(0, 300, 0, 34) or UDim2.new(0, 300, 0, 400)
-	MinBtn.Text = minimized and "+" or "—"
-end)
-
-local objLbl = Instance.new("TextLabel", Body)
-objLbl.Size = UDim2.new(1, -20, 0, 28)
-objLbl.Position = UDim2.new(0, 10, 0, 6)
-objLbl.BackgroundColor3 = Color3.fromRGB(22, 22, 22)
-objLbl.TextColor3 = Color3.fromRGB(255, 215, 70)
-objLbl.Font = Enum.Font.GothamBold
-objLbl.TextSize = 10
-objLbl.TextWrapped = true
-objLbl.TextTruncate = Enum.TextTruncate.AtEnd
-objLbl.Text = "Статус: готов к работе"
-Instance.new("UICorner", objLbl).CornerRadius = UDim.new(0, 6)
-
-local Scroll = Instance.new("ScrollingFrame", Body)
-Scroll.Size = UDim2.new(1, -14, 1, -46)
-Scroll.Position = UDim2.new(0, 7, 0, 40)
-Scroll.BackgroundTransparency = 1
-Scroll.BorderSizePixel = 0
-Scroll.ScrollBarThickness = 3
-Scroll.ScrollBarImageColor3 = Color3.fromRGB(245, 245, 245)
-Scroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
-Scroll.CanvasSize = UDim2.new(0, 0, 0, 0)
-local Lay = Instance.new("UIListLayout", Scroll)
-Lay.Padding = UDim.new(0, 5)
-local scPad = Instance.new("UIPadding", Scroll)
-scPad.PaddingRight = UDim.new(0, 4)
-scPad.PaddingBottom = UDim.new(0, 6)
-
-local function addSection(text)
-	local l = Instance.new("TextLabel", Scroll)
-	l.Size = UDim2.new(1, 0, 0, 18)
-	l.BackgroundTransparency = 1
-	l.Text = text
-	l.TextColor3 = Color3.fromRGB(140, 140, 140)
-	l.Font = Enum.Font.GothamBlack
-	l.TextSize = 9
-	l.TextXAlignment = Enum.TextXAlignment.Left
-	Instance.new("UIPadding", l).PaddingLeft = UDim.new(0, 2)
-	return l
+	return sc
 end
 
-local function addToggle(label, cb)
-	local on = false
-	local btn = Instance.new("TextButton", Scroll)
-	btn.Size = UDim2.new(1, 0, 0, 32)
-	btn.BackgroundColor3 = Color3.fromRGB(22, 22, 22)
-	btn.TextColor3 = Color3.fromRGB(225, 225, 225)
-	btn.Font = Enum.Font.GothamBold
-	btn.TextSize = 10.5
-	btn.TextXAlignment = Enum.TextXAlignment.Left
-	btn.TextTruncate = Enum.TextTruncate.AtEnd
-	btn.Text = label .. ": ВЫКЛ"
-	Instance.new("UICorner", btn).CornerRadius = UDim.new(0, 8)
-	local st = Instance.new("UIStroke", btn)
-	st.Color = Color3.fromRGB(55, 55, 55)
-	Instance.new("UIPadding", btn).PaddingLeft = UDim.new(0, 11)
+local function addSection(page, text)
+	mk("TextLabel", { Size = UDim2.new(1, 0, 0, 16), BackgroundTransparency = 1, Text = text, TextColor3 = DIM, Font = Enum.Font.GothamBlack, TextSize = 9, TextXAlignment = Enum.TextXAlignment.Left }, page)
+end
 
+local function addToggle(page, label, cb)
+	local on = false
+	local btn = mk("TextButton", { Size = UDim2.new(1, 0, 0, 30), BackgroundColor3 = SURF, TextColor3 = Color3.fromRGB(225,225,225), Font = Enum.Font.GothamBold, TextSize = 10, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Text = label .. ": ВЫКЛ", AutoButtonColor = false }, page, 8, Color3.fromRGB(50,50,50), 1)
+	mk("UIPadding", btn).PaddingLeft = UDim.new(0, 10)
 	bind(btn.MouseButton1Click, function()
 		on = not on
-		btn.BackgroundColor3 = on and Color3.fromRGB(245, 245, 245) or Color3.fromRGB(22, 22, 22)
-		btn.TextColor3 = on and Color3.fromRGB(12, 12, 12) or Color3.fromRGB(225, 225, 225)
-		st.Color = on and Color3.new(1, 1, 1) or Color3.fromRGB(55, 55, 55)
+		press(btn)
+		btn.BackgroundColor3 = on and Color3.fromRGB(245,245,245) or SURF
+		btn.TextColor3 = on and Color3.fromRGB(12,12,12) or Color3.fromRGB(225,225,225)
+		btn:FindFirstChildOfClass("UIStroke").Color = on and Color3.new(1,1,1) or Color3.fromRGB(50,50,50)
 		btn.Text = label .. (on and ": ВКЛ" or ": ВЫКЛ")
 		cb(on)
 	end)
 	return btn
 end
 
-local function addAction(label, cb)
-	local btn = Instance.new("TextButton", Scroll)
-	btn.Size = UDim2.new(1, 0, 0, 30)
-	btn.BackgroundColor3 = Color3.fromRGB(28, 28, 28)
-	btn.TextColor3 = Color3.fromRGB(240, 240, 240)
-	btn.Font = Enum.Font.GothamSemibold
-	btn.TextSize = 10.5
-	btn.TextXAlignment = Enum.TextXAlignment.Left
-	btn.TextTruncate = Enum.TextTruncate.AtEnd
-	btn.Text = label
-	Instance.new("UICorner", btn).CornerRadius = UDim.new(0, 8)
-	Instance.new("UIStroke", btn).Color = Color3.fromRGB(65, 65, 65)
-	Instance.new("UIPadding", btn).PaddingLeft = UDim.new(0, 11)
+local function addAction(page, label, cb)
+	local btn = mk("TextButton", { Size = UDim2.new(1, 0, 0, 28), BackgroundColor3 = SURF2, TextColor3 = Color3.fromRGB(240,240,240), Font = Enum.Font.GothamSemibold, TextSize = 10, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Text = label, AutoButtonColor = false }, page, 8, Color3.fromRGB(58,58,58), 1)
+	mk("UIPadding", btn).PaddingLeft = UDim.new(0, 10)
 	bind(btn.MouseButton1Click, function()
-		btn.BackgroundColor3 = Color3.fromRGB(60, 60, 60)
-		task.delay(0.12, function() if btn.Parent then btn.BackgroundColor3 = Color3.fromRGB(28, 28, 28) end end)
+		press(btn)
+		tw(btn, 0.1, { BackgroundColor3 = Color3.fromRGB(70,70,70) })
+		task.delay(0.14, function() if btn.Parent then tw(btn, 0.16, { BackgroundColor3 = SURF2 }) end end)
 		cb(btn)
 	end)
 	return btn
 end
 
+--==================== Утилиты ====================
 local function markTarget(target, tag, label, color)
 	if not target or target:FindFirstChild("CH_ESP") then return end
 	local hl = Instance.new("Highlight")
@@ -677,15 +624,17 @@ local function runPaybackLogic()
 	end
 end
 
-local autoBunkerVent, lastUsedBed = false, nil
+local autoBunkerVent = false
 local espAnomaly, espObjects, fbOn = false, false, false
 
-addSection("⏱️ ВРЕМЯ И ВОДА")
-addToggle("ESP Аномалий и угроз", function(s) espAnomaly = s; if not s then clearEsp("anomaly") end end)
-addToggle("ESP Предметов, щитков и укрытий", function(s) espObjects = s; if not s then clearEsp("objects") end end)
+--==================== Страницы по местам ====================
+local pMain = newPage("Общее")
+addSection(pMain, "ESP")
+addToggle(pMain, "ESP аномалий и угроз", function(s) espAnomaly = s; if not s then clearEsp("anomaly") end end)
+addToggle(pMain, "ESP предметов и укрытий", function(s) espObjects = s; if not s then clearEsp("objects") end end)
 
 local lightSnap
-addToggle("Яркий свет (Fullbright)", function(s)
+addToggle(pMain, "Яркий свет (Fullbright)", function(s)
 	fbOn = s
 	if s then
 		if not lightSnap then
@@ -697,49 +646,85 @@ addToggle("Яркий свет (Fullbright)", function(s)
 end)
 
 if PID == 14896802601 or PID == 16667550979 or PID == 140260816701736 or PID == 124095328182831 or PID == 100255403764514 then
-	addToggle("Бесконечная стамина и батарейки", function(s)
+	addToggle(pMain, "Бесконечная стамина и батарейки", function(s)
 		infStaminaLight = s
 		if s then lastStamScan = 0; collectStamina() end
 	end)
 end
 
 if PID == 14896802601 then
-	addSection("🏠 НОЧЬ 1: ДОМ")
-	addToggle("Авто-отгон Ларри светом в комнате", function(s) autoRepelLarryOn = s end)
-	addToggle("Авто-починка щитка (ключ + искры)", function(s) autoFixFuseN1 = s end)
-	addAction("ТП к Щитку / Генератору", function() tpToModel(workspace:FindFirstChild("FuseBox") or workspace:FindFirstChild("Generator")) end)
-	addAction("ТП в Шкаф (Укрытие)", function() local c = workspace:FindFirstChild("Closets"); tpToModel(c and c:FindFirstChildWhichIsA("Model")) end)
+	local p = newPage("Ночь 1")
+	addSection(p, "ДОМ")
+	addToggle(p, "Авто-отгон Ларри светом", function(s) autoRepelLarryOn = s end)
+	addToggle(p, "Авто-починка щитка", function(s) autoFixFuseN1 = s end)
+	addAction(p, "ТП к Щитку / Генератору", function() tpToModel(workspace:FindFirstChild("FuseBox") or workspace:FindFirstChild("Generator")) end)
+	addAction(p, "ТП в Шкаф", function() local c = workspace:FindFirstChild("Closets"); tpToModel(c and c:FindFirstChildWhichIsA("Model")) end)
 elseif PID == 16667550979 then
-	addSection("🏭 НОЧЬ 2: ЗАВОД")
-	addToggle("Авто-отгон Ларри кнопкой у окна", function(s) autoRepelLarryOn = s end)
-	addToggle("Авто-радио от Песта + ремонт вышки", function(s) autoN2PestRadio = s end)
-	addToggle("Авто-запитка энергии (PowerCell)", function(s) autoN2Power = s end)
-	addToggle("Авто-сброс панелей давления", function(s) autoN2Pressure = s end)
-	addAction("ТП к Генератору / Радиовышке", function() tpToModel(workspace:FindFirstChild("Generator") or workspace:FindFirstChild("RadioTower")) end)
+	local p = newPage("Ночь 2")
+	addSection(p, "ЗАВОД")
+	addToggle(p, "Авто-отгон Ларри кнопкой", function(s) autoRepelLarryOn = s end)
+	addToggle(p, "Авто-радио и ремонт вышки", function(s) autoN2PestRadio = s end)
+	addToggle(p, "Авто-запитка энергии", function(s) autoN2Power = s end)
+	addToggle(p, "Авто-сброс панелей давления", function(s) autoN2Pressure = s end)
+	addAction(p, "ТП к Генератору / Радиовышке", function() tpToModel(workspace:FindFirstChild("Generator") or workspace:FindFirstChild("RadioTower")) end)
 elseif PID == 140260816701736 then
-	addSection("🏕️ НОЧЬ 3: ЛАГЕРЬ")
-	addToggle("Авто-уворот от прыжка Головы", function(s) autoDodgeN3 = s end)
-	addToggle("Авто-прятки под кровать при прорыве", function(s) autoHideN3 = s end)
-	addToggle("Экономный авто-выстрел в Голову", function(s) autoShootN3 = s end)
-	addAction("ТП в безопасную кабину", function()
+	local p = newPage("Ночь 3")
+	addSection(p, "ЛАГЕРЬ")
+	addToggle(p, "Авто-уворот от прыжка", function(s) autoDodgeN3 = s end)
+	addToggle(p, "Авто-прятки под кровать", function(s) autoHideN3 = s end)
+	addToggle(p, "Экономный авто-выстрел", function(s) autoShootN3 = s end)
+	addAction(p, "ТП в безопасную кабину", function()
 		local c = workspace:FindFirstChild("Cabins")
 		if c then for _, cab in ipairs(c:GetChildren()) do local u = cab:FindFirstChild("Unsafe"); if not u or u.Value == false then tpToModel(cab:FindFirstChild("Floor") or cab) return end end end
 	end)
 elseif PID == 14908286297 then
-	addSection("🌙 PAYBACK")
-	addToggle("Авто-лампа, будильник и шкаф", function(s) autoPaybackRoom = s end)
-	addToggle("Авто-кровать и мини-игра (QTE)", function(s) autoPaybackBed = s; if not s then releaseHeldKey() end end)
+	local p = newPage("Payback")
+	addSection(p, "PAYBACK")
+	addToggle(p, "Авто-лампа, будильник и шкаф", function(s) autoPaybackRoom = s end)
+	addToggle(p, "Авто-кровать и QTE", function(s) autoPaybackBed = s; if not s then releaseHeldKey() end end)
 elseif PID == 124095328182831 then
-	addSection("🏚️ MANSION")
-	addAction("ТП к Батарейкам / Вазе конфет", function() tpToModel(workspace:FindFirstChild("BatteryCrate") or workspace:FindFirstChild("CandyBowl")) end)
-	addAction("ТП в Шкаф / Кровать", function() tpToModel(workspace:FindFirstChild("Closet") or workspace:FindFirstChild("Bed")) end)
+	local p = newPage("Mansion")
+	addSection(p, "MANSION")
+	addAction(p, "ТП к Батарейкам / Вазу", function() tpToModel(workspace:FindFirstChild("BatteryCrate") or workspace:FindFirstChild("CandyBowl")) end)
+	addAction(p, "ТП в Шкаф / Кровать", function() tpToModel(workspace:FindFirstChild("Closet") or workspace:FindFirstChild("Bed")) end)
 elseif PID == 100255403764514 then
-	addSection("🕳️ БУНКЕР")
-	addToggle("Авто-прочистка вентиляции", function(s) autoBunkerVent = s end)
-	addAction("ТП к Генератору / Вентиляции", function() tpToModel(workspace:FindFirstChild("Generator") or workspace:FindFirstChild("Ventilation")) end)
-	addAction("ТП к финальному Радио (6 AM)", function() tpToModel(workspace:FindFirstChild("Radio")) end)
+	local p = newPage("Бункер")
+	addSection(p, "БУНКЕР")
+	addToggle(p, "Авто-прочистка вентиляции", function(s) autoBunkerVent = s end)
+	addAction(p, "ТП к Генератору / Вентиляции", function() tpToModel(workspace:FindFirstChild("Generator") or workspace:FindFirstChild("Ventilation")) end)
+	addAction(p, "ТП к финальному Радио", function() tpToModel(workspace:FindFirstChild("Radio")) end)
 end
 
+--==================== Окно ====================
+local minimized = false
+bind(MinBtn.MouseButton1Click, function()
+	minimized = not minimized
+	Body.Visible = not minimized
+	Main.Size = UDim2.fromOffset(W, minimized and HEAD or H)
+	MinBtn.Text = minimized and "+" or "—"
+end)
+
+local drag, dIn, dStart, dragAbs
+bind(Title.InputBegan, function(i)
+	if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then
+		drag = true dStart = i.Position dragAbs = Main.AbsolutePosition
+	end
+end)
+bind(Title.InputChanged, function(i) if i.UserInputType == Enum.UserInputType.MouseMovement or i.UserInputType == Enum.UserInputType.Touch then dIn = i end end)
+bind(UIS.InputChanged, function(i)
+	if not drag or i ~= dIn then return end
+	local vp, sz = workspace.CurrentCamera.ViewportSize, Main.AbsoluteSize
+	local d = i.Position - dStart
+	Main.Position = UDim2.fromOffset(
+		math.clamp(dragAbs.X + d.X, 0, math.max(0, vp.X - sz.X)),
+		math.clamp(dragAbs.Y + d.Y, 0, math.max(0, vp.Y - sz.Y))
+	)
+end)
+bind(UIS.InputEnded, function(i)
+	if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then drag = false end
+end)
+
+--==================== Цикл ====================
 local ignoreNpc = { Worker = true, Worker1 = true, Worker2 = true, Skeleton = true, Mom = true, StarterCharacter = true, Kid = true }
 local scanT = 0
 
@@ -764,11 +749,11 @@ bind(Run.Heartbeat, function(dt)
 		local san = sc and sc:FindFirstChild("Sanity")
 		local lmp = workspace:FindFirstChild("Lamp")
 		local ht = lmp and lmp:FindFirstChild("Heat")
-		objLbl.Text = string.format("Рассудок: %d%% | Нагрев лампы: %.1f/10", math.floor((san and san.Value or 100)), (ht and ht.Value or 0))
+		objLbl.Text = string.format("Рассудок: %d%% | Нагрев: %.1f/10", math.floor((san and san.Value or 100)), (ht and ht.Value or 0))
 	elseif PID == 124095328182831 then
 		local dm = workspace:FindFirstChild("DoorMonster")
 		local pr = dm and dm:FindFirstChild("Progress")
-		objLbl.Text = (pr and pr.Value > 0) and "ДВЕРЬ: ПЕСТ ЗА ДВЕРЬЮ (НЕ ОТКРЫВАТЬ)" or "Дверь: чисто / ребёнок"
+		objLbl.Text = (pr and pr.Value > 0) and "ДВЕРЬ: ПЕСТ ЗА ДВЕРЬЮ" or "Дверь: чисто"
 	end
 
 	local root = LP.Character and LP.Character:FindFirstChild("HumanoidRootPart")
@@ -803,16 +788,17 @@ bind(Run.Heartbeat, function(dt)
 			for _, ch in ipairs(workspace:GetChildren()) do if ch.Name == nm then markTarget(ch, "objects", string.upper(nm), Color3.fromRGB(75, 240, 145)) end end
 		end
 		local fc = workspace:FindFirstChild("FakeCandyBag")
-		if fc then markTarget(fc, "objects", "ЛОВУШКА (FAKE CANDY)", Color3.fromRGB(255, 60, 60)) end
+		if fc then markTarget(fc, "objects", "ЛОВУШКА", Color3.fromRGB(255, 60, 60)) end
 		for _, fName in ipairs({ "JerryCans", "JerryCans2" }) do
 			local jc = workspace:FindFirstChild(fName)
 			if jc then for _, c in ipairs(jc:GetChildren()) do markTarget(c, "objects", "КАНИСТРА", Color3.fromRGB(255, 195, 55)) end end
 		end
 		local ap = workspace:FindFirstChild("AmmoPiles")
 		if ap then for _, p in ipairs(ap:GetChildren()) do if p:FindFirstChild("Shells") then markTarget(p, "objects", "ПАТРОНЫ", Color3.fromRGB(255, 165, 65)) end end end
-		local cabs = workspace:FindFirstChild("Cabins")
-		if cabs then
-			for _, cab in ipairs(cabs:GetChildren()) do
+		local cabs = workspace:FindFirstChild("Cabs")
+		local cabs2 = workspace:FindFirstChild("Cabins")
+		if cabs2 then
+			for _, cab in ipairs(cabs2:GetChildren()) do
 				local u = cab:FindFirstChild("Unsafe")
 				local bad = (u and u.Value == true) or cab:FindFirstChild("BrokenFusebox")
 				markTarget(cab, "objects", bad and "КАБИНА (ОПАСНО)" or "КАБИНА (БЕЗОПАСНО)", bad and Color3.fromRGB(255, 65, 65) or Color3.fromRGB(70, 255, 130))
