@@ -1,17 +1,12 @@
 --[[ CoolHub | AFTERMATH
-     Карта:
-       Generator.GenFixPart + IsOn          -> RepairGenerator
-       Pipes.PipeN.Hole + IsBroken          -> RepairPipe
-       Powergrid.Powergrid_Base.FixGridPart -> RepairPowergrid
-       NoMovingBack.FixDoorPart + IsBroken  -> RepairPipe (дверь)
-       Hammer.ClickDetector                 -> подбор
-       KickBarriers / Barrier               -> CanTouch = false
-     Обход: скольжение с лимитом студов за кадр, ожидание приземления,
-     экипировка молотка, очередь с джиттером, повтор подхода при откате. ]]
+     Ремонт: RepairGenerator / RepairPipe / RepairPowergrid.
+     Сервер сверяет дистанцию, поэтому перед вызовом обязательный подход. ]]
 
-local P, CG, RS, Run, UIS = game:GetService("Players"), game:GetService("CoreGui"), game:GetService("ReplicatedStorage"), game:GetService("RunService"), game:GetService("UserInputService")
-local RF = game:GetService("ReplicatedFirst")
+local P, RS, Run, UIS = game:GetService("Players"), game:GetService("ReplicatedStorage"), game:GetService("RunService"), game:GetService("UserInputService")
+local CG, RF = game:GetService("CoreGui"), game:GetService("ReplicatedFirst")
 local LP = P.LocalPlayer
+
+print("[AF] старт")
 
 local WHITE = Color3.fromRGB(245, 245, 245)
 local INK = Color3.fromRGB(10, 10, 10)
@@ -20,21 +15,13 @@ local GREY = Color3.fromRGB(160, 160, 160)
 local EDGE = Color3.fromRGB(65, 65, 65)
 
 local CFG = {
-    approach = true,
-    mode = "glide",
-    range = 8,
-    step = 4,
-    settle = 0.22,
-    gap = 0.35,
-    jitter = 0.25,
-    equip = true,
-    returnBack = false,
-    quiet = false,
+    approach = true, mode = "glide", range = 8, step = 4,
+    settle = 0.22, gap = 0.35, jitter = 0.25,
+    equip = true, returnBack = false, quiet = false,
 }
 
 local STATE = {
-    autoRepair = false,
-    barriers = true,
+    autoRepair = false, barriers = true,
     esp = { gen = false, pipes = false, grid = false, valve = false, door = false, hammer = false, exit = false },
 }
 
@@ -44,40 +31,31 @@ local Events = RS:FindFirstChild("Events")
 if not Events then Events = RS:WaitForChild("Events", 5) end
 local GameConfig = RS:FindFirstChild("GameConfig")
 
-local function remote(name)
-    if not Events then return nil end
-    return Events:FindFirstChild(name)
+local function remote(n)
+    return Events and Events:FindFirstChild(n) or nil
 end
 
-local REP_GEN = remote("RepairGenerator")
-local REP_PIPE = remote("RepairPipe")
-local REP_GRID = remote("RepairPowergrid")
+local REP_GEN, REP_PIPE, REP_GRID = remote("RepairGenerator"), remote("RepairPipe"), remote("RepairPowergrid")
 
-local function stat(key, amount)
+local function stat(k, v)
     local f = _G.CoolHub_AddStat
-    if type(f) == "function" then pcall(f, key, amount or 1) end
+    if type(f) == "function" then pcall(f, k, v or 1) end
 end
 
-local function camera()
-    return workspace.CurrentCamera
-end
-
-local function ws(name)
-    return workspace:FindFirstChild(name)
-end
-
-local function char()
-    return LP.Character
-end
-
+local function ws(n) return workspace:FindFirstChild(n) end
+local function char() return LP.Character end
 local function hrp()
     local c = char()
     return c and c:FindFirstChild("HumanoidRootPart")
 end
-
 local function hum()
     local c = char()
     return c and c:FindFirstChildOfClass("Humanoid")
+end
+local function dist(part)
+    local b = hrp()
+    if not (b and part) then return math.huge end
+    return (b.Position - part.Position).Magnitude
 end
 
 local conns = {}
@@ -95,18 +73,20 @@ local function click(b, fn)
         if busy then return end
         busy = true
         presses += 1
+        print("[AF] нажатие #" .. presses)
         task.spawn(function() pcall(fn) end)
-        task.delay(0.18, function() busy = false end)
+        task.delay(0.2, function() busy = false end)
     end
+    b.MouseButton1Click:Connect(run)
     b.InputBegan:Connect(function(i)
         if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then
             run()
         end
     end)
-    b.MouseButton1Click:Connect(run)
+    pcall(function() b.TouchTap:Connect(run) end)
 end
 
--- ======================= кик-барьеры =======================
+-- ======================= барьеры =======================
 
 local function eachBarrier(cb)
     local f = ws("KickBarriers")
@@ -122,9 +102,7 @@ end
 
 local function applyBarriers()
     local off = STATE.barriers
-    eachBarrier(function(p)
-        p.CanTouch = not off
-    end)
+    eachBarrier(function(p) p.CanTouch = not off end)
 end
 
 -- ======================= ESP =======================
@@ -195,13 +173,9 @@ local function syncESP()
             end
         end
     end
-
     for inst in pairs(espActive) do
-        if not wanted[inst] or not inst.Parent then
-            clearHL(inst)
-        end
+        if not wanted[inst] or not inst.Parent then clearHL(inst) end
     end
-
     for inst, g in pairs(wanted) do
         if inst.Parent then
             local h = espActive[inst]
@@ -238,10 +212,10 @@ end)
 -- ======================= перемещение =======================
 
 local function groundAt(pos)
-    local params = RaycastParams.new()
-    params.FilterType = Enum.RaycastFilterType.Exclude
-    params.FilterDescendantsInstances = { char() }
-    local r = workspace:Raycast(pos + Vector3.new(0, 8, 0), Vector3.new(0, -30, 0), params)
+    local pr = RaycastParams.new()
+    pr.FilterType = Enum.RaycastFilterType.Exclude
+    pr.FilterDescendantsInstances = { char() }
+    local r = workspace:Raycast(pos + Vector3.new(0, 8, 0), Vector3.new(0, -30, 0), pr)
     if r then return r.Position end
     return pos
 end
@@ -249,15 +223,21 @@ end
 local function settleDown(limit)
     local body = hrp()
     local t = os.clock()
-    local max = limit or 0.9
-    while os.clock() - t < max do
+    while os.clock() - t < (limit or 0.9) do
         if not body or not body.Parent then break end
         if body.AssemblyLinearVelocity.Magnitude < 2.5 then break end
         Run.Heartbeat:Wait()
     end
-    if body and body.Parent then
-        body.AssemblyLinearVelocity = Vector3.zero
-    end
+    if body and body.Parent then body.AssemblyLinearVelocity = Vector3.zero end
+end
+
+local function spotNear(part, r)
+    local body = hrp()
+    if not body then return nil end
+    local flat = body.Position - part.Position
+    flat = Vector3.new(flat.X, 0, flat.Z)
+    if flat.Magnitude < 0.1 then flat = Vector3.new(0, 0, 1) end
+    return groundAt(part.Position + flat.Unit * r) + Vector3.new(0, 3, 0)
 end
 
 local function travelTo(target)
@@ -265,11 +245,8 @@ local function travelTo(target)
     if not (body and humanoid and target) then return false end
     if humanoid.Sit then humanoid.Sit = false end
 
-    local flat = body.Position - target.Position
-    flat = Vector3.new(flat.X, 0, flat.Z)
-    if flat.Magnitude < 0.1 then flat = Vector3.new(0, 0, 1) end
-    local dir = flat.Unit
-    local dest = groundAt(target.Position + dir * CFG.range) + Vector3.new(0, 3, 0)
+    local dest = spotNear(target, CFG.range)
+    if not dest then return false end
     local look = CFrame.lookAt(dest, Vector3.new(target.Position.X, dest.Y, target.Position.Z))
 
     if CFG.mode == "instant" then
@@ -298,13 +275,34 @@ local function travelTo(target)
             body.CFrame = look
             break
         end
-        local nextPos = body.Position + delta.Unit * CFG.step
-        body.CFrame = CFrame.new(nextPos, nextPos + delta.Unit)
+        local np = body.Position + delta.Unit * CFG.step
+        body.CFrame = CFrame.new(np, np + delta.Unit)
         body.AssemblyLinearVelocity = Vector3.zero
         Run.Heartbeat:Wait()
     end
     body.AssemblyLinearVelocity = Vector3.zero
     return true
+end
+
+local function ensureNear(part)
+    if dist(part) <= CFG.range then return true end
+
+    for _ = 1, 2 do
+        travelTo(part)
+        settleDown(0.6)
+        if dist(part) <= CFG.range then return true end
+    end
+
+    local body = hrp()
+    if body then
+        local spot = spotNear(part, math.min(CFG.range, 6))
+        if spot then
+            body.CFrame = CFrame.new(spot)
+            body.AssemblyLinearVelocity = Vector3.zero
+            settleDown(0.5)
+        end
+    end
+    return dist(part) <= CFG.range + 3
 end
 
 local function equipHammer()
@@ -314,9 +312,7 @@ local function equipHammer()
     if c:FindFirstChild("Hammer") then return true end
     local bp = LP:FindFirstChild("Backpack")
     local tool = bp and bp:FindFirstChild("Hammer")
-    if tool then
-        pcall(function() humanoid:EquipTool(tool) end)
-    end
+    if tool then pcall(function() humanoid:EquipTool(tool) end) end
     return true
 end
 
@@ -347,19 +343,17 @@ end)
 
 local lastFire = {}
 
-local function cooled(key, sec)
+local function cooled(k, s)
     local t = os.clock()
-    if lastFire[key] and t - lastFire[key] < sec then return false end
-    lastFire[key] = t
+    if lastFire[k] and t - lastFire[k] < s then return false end
+    lastFire[k] = t
     return true
 end
 
 local function fire(rem, obj)
     if not rem then return false end
     local ok = pcall(function() rem:FireServer(obj) end)
-    if not ok then
-        pcall(function() rem:FireServer() end)
-    end
+    if not ok then pcall(function() rem:FireServer() end) end
     return true
 end
 
@@ -372,24 +366,19 @@ local function job(rem, part, tag)
         local prev = body.CFrame
         local moved = false
 
-        local function needMove()
-            local b = hrp()
-            return b and (b.Position - part.Position).Magnitude > CFG.range * 1.1
-        end
-
-        if CFG.approach and not CFG.quiet and needMove() then
-            moved = travelTo(part)
-            settleDown()
+        if CFG.approach and not CFG.quiet then
+            moved = ensureNear(part)
         end
 
         equipHammer()
         task.wait(CFG.settle + math.random() * 0.12)
 
-        if needMove() then
-            travelTo(part)
-            settleDown()
+        if dist(part) > CFG.range then
+            ensureNear(part)
+            task.wait(0.15)
         end
 
+        print("[AF] вызов ремоута, дистанция " .. math.floor(dist(part)))
         fire(rem, part)
         if tag then stat(tag, 1) end
 
@@ -436,9 +425,7 @@ local function repairPipes()
             local hole = pipe:FindFirstChild("Hole")
             local target = hole and hole:FindFirstChildWhichIsA("BasePart")
             target = target or pipe:FindFirstChildWhichIsA("BasePart")
-            if target and enqueue(job(REP_PIPE, target, "af_pipe")) then
-                n += 1
-            end
+            if target and enqueue(job(REP_PIPE, target, "af_pipe")) then n += 1 end
         end
     end
     return n
@@ -464,17 +451,22 @@ local function repairDoor()
     local part = d and d:FindFirstChild("FixDoorPart")
     if not part or not doorBroken() then return false end
     if not cooled("door", 1.8) then return false end
-    local cd = part:FindFirstChildOfClass("ClickDetector")
-    if cd then pcall(function() fireclickdetector(cd) end) end
-    return enqueue(job(REP_PIPE, part, "af_door"))
+    return enqueue(function()
+        ensureNear(part)
+        equipHammer()
+        task.wait(0.2)
+        local cd = part:FindFirstChildOfClass("ClickDetector")
+        if cd then pcall(function() fireclickdetector(cd) end) end
+        fire(REP_PIPE, part)
+        stat("af_door", 1)
+    end)
 end
 
 local function hasHammer()
     local c = char()
     if c and c:FindFirstChild("Hammer") then return true end
     local bp = LP:FindFirstChild("Backpack")
-    if bp and bp:FindFirstChild("Hammer") then return true end
-    return false
+    return bp ~= nil and bp:FindFirstChild("Hammer") ~= nil
 end
 
 local function pickHammer()
@@ -483,12 +475,7 @@ local function pickHammer()
     local cd = h and h:FindFirstChildOfClass("ClickDetector")
     if not cd then return false end
     enqueue(function()
-        local b = hrp()
-        if not b then return end
-        if (b.Position - h.Position).Magnitude > 7 then
-            travelTo(h)
-            settleDown()
-        end
+        ensureNear(h)
         pcall(function() fireclickdetector(cd) end)
         stat("af_hammer", 1)
     end)
@@ -502,24 +489,19 @@ local function repairAll()
     repairDoor()
 end
 
--- ======================= ТП =======================
-
 local function tpTo(inst, up)
     local body = hrp()
     if not (body and inst) then return end
     local base = inst:IsA("BasePart") and inst or inst:FindFirstChildWhichIsA("BasePart")
     if not base then return end
-    local spot = groundAt(base.Position) + Vector3.new(0, up or 3, 0)
-    body.CFrame = CFrame.new(spot)
+    body.CFrame = CFrame.new(groundAt(base.Position) + Vector3.new(0, up or 3, 0))
     body.AssemblyLinearVelocity = Vector3.zero
 end
 
-local function tpToName(name, up)
-    local inst = ws(name)
-    if inst then tpTo(inst, up) end
+local function tpToName(n, up)
+    local i = ws(n)
+    if i then tpTo(i, up) end
 end
-
--- ======================= сканер =======================
 
 local AC_WORDS = {
     "anticheat", "anti_cheat", "anti-cheat", "antiexploit", "exploit",
@@ -528,8 +510,7 @@ local AC_WORDS = {
 
 local function scanAC()
     local hits = {}
-    local roots = { LP:FindFirstChild("PlayerScripts"), LP:FindFirstChild("PlayerGui"), RS, workspace, RF }
-    for _, root in ipairs(roots) do
+    for _, root in ipairs({ LP:FindFirstChild("PlayerScripts"), LP:FindFirstChild("PlayerGui"), RS, workspace, RF }) do
         if root then
             for _, d in ipairs(root:GetDescendants()) do
                 if d:IsA("Script") or d:IsA("LocalScript") or d:IsA("ModuleScript") then
@@ -549,536 +530,503 @@ end
 
 -- ======================= интерфейс =======================
 
-local guiParent = (type(gethui) == "function" and gethui()) or CG
-if not pcall(function() return guiParent.Name end) then guiParent = LP:WaitForChild("PlayerGui") end
+local SG, M
 
--- зачистка старых окон AFTERMATH из всех контейнеров
-for _, root in ipairs({ guiParent, CG, LP:FindFirstChild("PlayerGui") }) do
-    if root then
-        for _, g in ipairs(root:GetChildren()) do
-            if g:IsA("ScreenGui") and string.find(g.Name:lower(), "aftermath") then
-                pcall(function() g:Destroy() end)
+local okBuild, errBuild = pcall(function()
+
+    for _, root in ipairs({ LP:FindFirstChild("PlayerGui"), CG }) do
+        if root then
+            for _, g in ipairs(root:GetChildren()) do
+                if g:IsA("ScreenGui") and string.find(g.Name:lower(), "aftermath") then
+                    pcall(function() g:Destroy() end)
+                end
             end
         end
     end
-end
 
-local SG = Instance.new("ScreenGui", guiParent)
-SG.Name = "CoolHub_AFTERMATH_" .. tostring(math.random(1000, 9999))
-SG.ResetOnSpawn = false
-SG.IgnoreGuiInset = false
-SG.DisplayOrder = 999999
-SG.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+    SG = Instance.new("ScreenGui")
+    SG.Name = "CoolHub_AFTERMATH"
+    SG.ResetOnSpawn = false
+    SG.IgnoreGuiInset = false
+    SG.DisplayOrder = 999999
+    SG.Enabled = true
+    SG.Parent = LP:WaitForChild("PlayerGui")
 
-local TOP_INSET, BOTTOM_GAP = 34, 96
+    local W, H = 320, 340
+    local vp = workspace.CurrentCamera and workspace.CurrentCamera.ViewportSize or Vector2.new(1280, 720)
 
-local M = Instance.new("Frame", SG)
-M.Size = UDim2.new(0, 485, 0, 305)
-M.Position = UDim2.new(0.5, 0, 0.5, 0)
-M.BackgroundColor3 = Color3.fromRGB(11, 11, 11)
-M.Active = true
-Instance.new("UICorner", M).CornerRadius = UDim.new(0, 12)
+    M = Instance.new("Frame", SG)
+    M.Size = UDim2.fromOffset(W, H)
+    M.Position = UDim2.fromOffset(math.max(8, (vp.X - W) / 2), math.max(40, (vp.Y - H) / 2))
+    M.BackgroundColor3 = Color3.fromRGB(11, 11, 11)
+    M.Active = true
+    Instance.new("UICorner", M).CornerRadius = UDim.new(0, 12)
+    local S = Instance.new("UIStroke", M)
+    S.Color = WHITE
+    S.Thickness = 1.5
 
-local scObj = Instance.new("UIScale", M)
-
-local function vpSize()
-    local cam = camera()
-    if cam then return cam.ViewportSize end
-    return Vector2.new(1280, 720)
-end
-
-local function clampPos(x, y)
-    local vp, sz = vpSize(), M.AbsoluteSize
-    local minX, maxX = 8, math.max(8, vp.X - sz.X - 8)
-    local minY, maxY = TOP_INSET, math.max(TOP_INSET, vp.Y - sz.Y - 8)
-    return math.clamp(x, minX, maxX), math.clamp(y, minY, maxY)
-end
-
-local function reclamp()
-    local p = M.AbsolutePosition
-    local x, y = clampPos(p.X, p.Y)
-    M.Position = UDim2.fromOffset(x, y)
-end
-
-local function computeScale()
-    local vp = vpSize()
-    local sx = (vp.X - 16) / 485
-    local sy = (vp.Y - TOP_INSET - BOTTOM_GAP) / 305
-    scObj.Scale = math.clamp(math.min(sx, sy), 0.55, 1)
-    task.defer(function() if M.Parent then reclamp() end end)
-end
-computeScale()
-if camera() then
-    bind(camera():GetPropertyChangedSignal("ViewportSize"), computeScale)
-end
-
-local S = Instance.new("UIStroke", M)
-S.Color = WHITE
-S.Thickness = 1.5
-
-local H = Instance.new("Frame", M)
-H.Size = UDim2.new(1, 0, 0, 40)
-H.BackgroundColor3 = Color3.fromRGB(20, 20, 20)
-H.BorderSizePixel = 0
-Instance.new("UICorner", H).CornerRadius = UDim.new(0, 12)
-
-local drag, dIn, dStart, dragAbs
-bind(H.InputBegan, function(i)
-    if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then
-        drag = true dStart = i.Position dragAbs = M.AbsolutePosition
+    local function clampPos()
+        local v = workspace.CurrentCamera and workspace.CurrentCamera.ViewportSize or vp
+        local sz = M.AbsoluteSize
+        local x = math.clamp(M.Position.X.Offset, 4, math.max(4, v.X - sz.X - 4))
+        local y = math.clamp(M.Position.Y.Offset, 36, math.max(36, v.Y - sz.Y - 4))
+        M.Position = UDim2.fromOffset(x, y)
     end
-end)
-bind(H.InputChanged, function(i)
-    if i.UserInputType == Enum.UserInputType.MouseMovement or i.UserInputType == Enum.UserInputType.Touch then dIn = i end
-end)
-bind(UIS.InputChanged, function(i)
-    if not drag or i ~= dIn then return end
-    local d = i.Position - dStart
-    local x, y = clampPos(dragAbs.X + d.X, dragAbs.Y + d.Y)
-    M.Position = UDim2.fromOffset(x, y)
-end)
-bind(UIS.InputEnded, function(i)
-    if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then drag = false end
-end)
 
-task.spawn(function()
-    task.wait(0.15)
-    if not M.Parent then return end
-    local vp, sz = vpSize(), M.AbsoluteSize
-    M.Position = UDim2.fromOffset(math.max(8, (vp.X - sz.X) / 2), math.max(TOP_INSET, (vp.Y - sz.Y) / 2))
-end)
+    local H2 = Instance.new("Frame", M)
+    H2.Size = UDim2.new(1, 0, 0, 36)
+    H2.BackgroundColor3 = Color3.fromRGB(20, 20, 20)
+    H2.BorderSizePixel = 0
+    Instance.new("UICorner", H2).CornerRadius = UDim.new(0, 12)
 
-local T = Instance.new("TextLabel", H)
-T.Size = UDim2.new(1, -90, 1, 0)
-T.Position = UDim2.new(0, 14, 0, 0)
-T.Text = "COOLHUB // AFTERMATH"
-T.TextColor3 = Color3.new(1, 1, 1)
-T.BackgroundTransparency = 1
-T.TextXAlignment = Enum.TextXAlignment.Left
-T.Font = Enum.Font.GothamBlack
-T.TextSize = 14
-local tPad = Instance.new("UIPadding", T)
-tPad.PaddingLeft = UDim.new(0, 4)
-
-local MB = Instance.new("TextButton", H)
-MB.Size = UDim2.new(0, 28, 0, 28)
-MB.Position = UDim2.new(1, -68, 0, 6)
-MB.Text = "—"
-MB.Font = Enum.Font.GothamBold
-MB.TextSize = 13
-MB.BackgroundColor3 = WHITE
-MB.TextColor3 = INK
-Instance.new("UICorner", MB).CornerRadius = UDim.new(0, 7)
-
-local CB = Instance.new("TextButton", H)
-CB.Size = UDim2.new(0, 28, 0, 28)
-CB.Position = UDim2.new(1, -34, 0, 6)
-CB.Text = "X"
-CB.Font = Enum.Font.GothamBold
-CB.TextSize = 13
-CB.BackgroundColor3 = WHITE
-CB.TextColor3 = INK
-Instance.new("UICorner", CB).CornerRadius = UDim.new(0, 7)
-
-local Body = Instance.new("Frame", M)
-Body.Size = UDim2.new(1, 0, 1, -40)
-Body.Position = UDim2.new(0, 0, 0, 40)
-Body.BackgroundTransparency = 1
-
-local min = false
-click(MB, function()
-    min = not min
-    Body.Visible = not min
-    M.Size = min and UDim2.new(0, 485, 0, 40) or UDim2.new(0, 485, 0, 305)
-    MB.Text = min and "+" or "—"
-    task.defer(reclamp)
-end)
-
-local Side = Instance.new("Frame", Body)
-Side.Size = UDim2.new(0, 128, 1, -14)
-Side.Position = UDim2.new(0, 8, 0, 7)
-Side.BackgroundColor3 = Color3.fromRGB(16, 16, 16)
-Instance.new("UICorner", Side).CornerRadius = UDim.new(0, 10)
-Instance.new("UIListLayout", Side).Padding = UDim.new(0, 5)
-local sPad = Instance.new("UIPadding", Side)
-sPad.PaddingTop = UDim.new(0, 7)
-sPad.PaddingLeft = UDim.new(0, 6)
-sPad.PaddingRight = UDim.new(0, 6)
-
-local Cont = Instance.new("Frame", Body)
-Cont.Size = UDim2.new(1, -150, 1, -14)
-Cont.Position = UDim2.new(0, 142, 0, 7)
-Cont.BackgroundTransparency = 1
-
-local tabs, pgs = {}, {}
-local function switch(idx)
-    for j = 1, 5 do
-        pgs[j].Visible = (j == idx)
-        tabs[j].BackgroundColor3 = (j == idx) and WHITE or PANEL
-        tabs[j].TextColor3 = (j == idx) and INK or Color3.fromRGB(215, 215, 215)
-    end
-end
-
-for i, n in ipairs({ "ESP", "РЕМОНТ", "БАЙПАС", "ТП", "ИНФО" }) do
-    local tb = Instance.new("TextButton", Side)
-    tb.Size = UDim2.new(1, 0, 0, 30)
-    tb.Text = n
-    tb.Font = Enum.Font.GothamBold
-    tb.TextSize = 11
-    tb.BackgroundColor3 = PANEL
-    tb.TextColor3 = Color3.fromRGB(215, 215, 215)
-    tb.AutoButtonColor = false
-    Instance.new("UICorner", tb).CornerRadius = UDim.new(0, 7)
-    tabs[i] = tb
-
-    local sc = Instance.new("ScrollingFrame", Cont)
-    sc.Size = UDim2.new(1, 0, 1, 0)
-    sc.BackgroundTransparency = 1
-    sc.BorderSizePixel = 0
-    sc.ScrollBarThickness = 3
-    sc.ScrollBarImageColor3 = WHITE
-    sc.AutomaticCanvasSize = Enum.AutomaticSize.Y
-    sc.CanvasSize = UDim2.new(0, 0, 0, 0)
-    sc.Visible = false
-    Instance.new("UIListLayout", sc).Padding = UDim.new(0, 5)
-    Instance.new("UIPadding", sc).PaddingRight = UDim.new(0, 6)
-    pgs[i] = sc
-
-    click(tb, function() switch(i) end)
-end
-switch(1)
-
-local function btn(p, t, w)
-    local b = Instance.new("TextButton", p)
-    b.Size = UDim2.new(1, 0, 0, 30)
-    b.Text = t
-    b.Font = Enum.Font.GothamSemibold
-    b.TextSize = 11
-    b.BackgroundColor3 = w and WHITE or PANEL
-    b.TextColor3 = w and INK or Color3.fromRGB(240, 240, 240)
-    b.AutoButtonColor = false
-    Instance.new("UICorner", b).CornerRadius = UDim.new(0, 7)
-    local st = Instance.new("UIStroke", b)
-    st.Color = w and Color3.new(1, 1, 1) or EDGE
-    st.Thickness = 1
-    return b
-end
-
-local function tog(b, s, t)
-    b.Text = t .. (s and ": ON" or ": OFF")
-    b.BackgroundColor3 = s and WHITE or PANEL
-    b.TextColor3 = s and INK or Color3.fromRGB(240, 240, 240)
-end
-
--- ESP
-for i, g in ipairs(ESP_GROUPS) do
-    local b = btn(pgs[1], g.name .. ": OFF", false)
-    click(b, function()
-        STATE.esp[g.id] = not STATE.esp[g.id]
-        tog(b, STATE.esp[g.id], g.name)
-        syncESP()
-        stat("af_esp", 1)
+    local drag, dStart, dBase
+    bind(H2.InputBegan, function(i)
+        if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then
+            drag = true
+            dStart = i.Position
+            dBase = M.AbsolutePosition
+        end
     end)
-end
-
--- РЕМОНТ
-local bAuto = btn(pgs[2], "АВТО-РЕМОНТ: OFF", true)
-click(bAuto, function()
-    STATE.autoRepair = not STATE.autoRepair
-    tog(bAuto, STATE.autoRepair, "АВТО-РЕМОНТ")
-    if STATE.autoRepair then stat("af_auto", 1) end
-end)
-
-local bAll = btn(pgs[2], "ПОЧИНИТЬ ВСЁ", false)
-click(bAll, function() repairAll() end)
-
-local bGen = btn(pgs[2], "Генератор", false)
-click(bGen, function() repairGenerator() end)
-
-local bPipe = btn(pgs[2], "Все трубы", false)
-click(bPipe, function() repairPipes() end)
-
-local bGrid = btn(pgs[2], "Электросеть", false)
-click(bGrid, function() repairGrid() end)
-
-local bDoor = btn(pgs[2], "Дверь", false)
-click(bDoor, function() repairDoor() end)
-
-local bHam = btn(pgs[2], "Взять молоток", false)
-click(bHam, function() pickHammer() end)
-
--- БАЙПАС
-local bBar = btn(pgs[3], "УБРАТЬ КИК-БАРЬЕРЫ: ON", true)
-click(bBar, function()
-    STATE.barriers = not STATE.barriers
-    tog(bBar, STATE.barriers, "УБРАТЬ КИК-БАРЬЕРЫ")
-    applyBarriers()
-end)
-
-local bEquip = btn(pgs[3], "Экипировать молоток: ON", true)
-click(bEquip, function()
-    CFG.equip = not CFG.equip
-    tog(bEquip, CFG.equip, "Экипировать молоток")
-end)
-
-local bRet = btn(pgs[3], "Возврат после ремонта: OFF", false)
-click(bRet, function()
-    CFG.returnBack = not CFG.returnBack
-    tog(bRet, CFG.returnBack, "Возврат после ремонта")
-end)
-
-local bQuiet = btn(pgs[3], "Тихий режим: OFF", false)
-click(bQuiet, function()
-    CFG.quiet = not CFG.quiet
-    tog(bQuiet, CFG.quiet, "Тихий режим")
-    syncESP()
-end)
-
-local modeHead = Instance.new("TextLabel", pgs[3])
-modeHead.Size = UDim2.new(1, 0, 0, 18)
-modeHead.BackgroundTransparency = 1
-modeHead.Text = "РЕЖИМ ПЕРЕМЕЩЕНИЯ"
-modeHead.TextColor3 = Color3.fromRGB(200, 200, 200)
-modeHead.Font = Enum.Font.GothamBlack
-modeHead.TextSize = 10
-modeHead.TextXAlignment = Enum.TextXAlignment.Left
-
-local modeRow = Instance.new("Frame", pgs[3])
-modeRow.Size = UDim2.new(1, 0, 0, 30)
-modeRow.BackgroundTransparency = 1
-local modeLay = Instance.new("UIListLayout", modeRow)
-modeLay.FillDirection = Enum.FillDirection.Horizontal
-modeLay.Padding = UDim.new(0, 4)
-
-local modeBtns = {}
-local MODES = { { "walk", "ПЕШКОМ" }, { "glide", "СКОЛЬЖЕНИЕ" }, { "instant", "РЫВОК" } }
-
-local function paintModes()
-    for id, b in pairs(modeBtns) do
-        b.BackgroundColor3 = CFG.mode == id and WHITE or PANEL
-        b.TextColor3 = CFG.mode == id and INK or Color3.fromRGB(240, 240, 240)
-    end
-end
-
-for _, m in ipairs(MODES) do
-    local b = Instance.new("TextButton", modeRow)
-    b.Size = UDim2.new(1 / 3, -3, 1, 0)
-    b.Text = m[2]
-    b.Font = Enum.Font.GothamBold
-    b.TextSize = 9
-    b.BackgroundColor3 = PANEL
-    b.TextColor3 = Color3.fromRGB(240, 240, 240)
-    b.AutoButtonColor = false
-    Instance.new("UICorner", b).CornerRadius = UDim.new(0, 7)
-    local st = Instance.new("UIStroke", b)
-    st.Color = EDGE
-    st.Thickness = 1
-    modeBtns[m[1]] = b
-    click(b, function()
-        CFG.mode = m[1]
-        paintModes()
+    bind(UIS.InputChanged, function(i)
+        if not drag then return end
+        if i.UserInputType == Enum.UserInputType.MouseMovement or i.UserInputType == Enum.UserInputType.Touch then
+            local d = i.Position - dStart
+            M.Position = UDim2.fromOffset(dBase.X + d.X, dBase.Y + d.Y)
+        end
     end)
-end
-paintModes()
-
-local function numRow(text, get, set, minV, maxV, step)
-    local row = Instance.new("Frame", pgs[3])
-    row.Size = UDim2.new(1, 0, 0, 32)
-    row.BackgroundColor3 = PANEL
-    Instance.new("UICorner", row).CornerRadius = UDim.new(0, 7)
-    local st = Instance.new("UIStroke", row)
-    st.Color = EDGE
-    st.Thickness = 1
-
-    local lab = Instance.new("TextLabel", row)
-    lab.Size = UDim2.new(1, -104, 1, 0)
-    lab.Position = UDim2.new(0, 10, 0, 0)
-    lab.BackgroundTransparency = 1
-    lab.TextColor3 = Color3.fromRGB(235, 235, 235)
-    lab.Font = Enum.Font.GothamSemibold
-    lab.TextSize = 10
-    lab.TextXAlignment = Enum.TextXAlignment.Left
-    lab.TextTruncate = Enum.TextTruncate.AtEnd
-
-    local minus = Instance.new("TextButton", row)
-    minus.Size = UDim2.new(0, 30, 1, -8)
-    minus.Position = UDim2.new(1, -98, 0, 4)
-    minus.Text = "-"
-    minus.Font = Enum.Font.GothamBlack
-    minus.TextSize = 12
-    minus.BackgroundColor3 = Color3.fromRGB(36, 36, 36)
-    minus.TextColor3 = Color3.new(1, 1, 1)
-    minus.AutoButtonColor = false
-    Instance.new("UICorner", minus).CornerRadius = UDim.new(0, 7)
-
-    local val = Instance.new("TextBox", row)
-    val.Size = UDim2.new(0, 40, 1, -8)
-    val.Position = UDim2.new(1, -66, 0, 4)
-    val.BackgroundTransparency = 1
-    val.TextColor3 = WHITE
-    val.Font = Enum.Font.GothamBold
-    val.TextSize = 11
-    val.Text = tostring(get())
-
-    local plus = Instance.new("TextButton", row)
-    plus.Size = UDim2.new(0, 30, 1, -8)
-    plus.Position = UDim2.new(1, -32, 0, 4)
-    plus.Text = "+"
-    plus.Font = Enum.Font.GothamBlack
-    plus.TextSize = 12
-    plus.BackgroundColor3 = WHITE
-    plus.TextColor3 = INK
-    plus.AutoButtonColor = false
-    Instance.new("UICorner", plus).CornerRadius = UDim.new(0, 7)
-
-    local function paint()
-        local v = get()
-        local shown = v == math.floor(v) and tostring(math.floor(v)) or string.format("%.2f", v)
-        lab.Text = text .. ": " .. shown
-        val.Text = shown
-    end
-
-    click(minus, function()
-        set(math.clamp(get() - step, minV, maxV))
-        paint()
+    bind(UIS.InputEnded, function(i)
+        if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then
+            drag = false
+            clampPos()
+        end
     end)
-    click(plus, function()
-        set(math.clamp(get() + step, minV, maxV))
-        paint()
+
+    local T = Instance.new("TextLabel", H2)
+    T.Size = UDim2.new(1, -76, 1, 0)
+    T.Position = UDim2.new(0, 10, 0, 0)
+    T.BackgroundTransparency = 1
+    T.TextColor3 = Color3.new(1, 1, 1)
+    T.TextXAlignment = Enum.TextXAlignment.Left
+    T.Font = Enum.Font.GothamBlack
+    T.TextSize = 12
+    T.Text = "COOLHUB // AFTERMATH"
+    T.TextTruncate = Enum.TextTruncate.AtEnd
+
+    local MB = Instance.new("TextButton", H2)
+    MB.Size = UDim2.new(0, 26, 0, 26)
+    MB.Position = UDim2.new(1, -58, 0, 5)
+    MB.Text = "—"
+    MB.Font = Enum.Font.GothamBold
+    MB.TextSize = 12
+    MB.BackgroundColor3 = WHITE
+    MB.TextColor3 = INK
+    Instance.new("UICorner", MB).CornerRadius = UDim.new(0, 6)
+
+    local CB = Instance.new("TextButton", H2)
+    CB.Size = UDim2.new(0, 26, 0, 26)
+    CB.Position = UDim2.new(1, -30, 0, 5)
+    CB.Text = "X"
+    CB.Font = Enum.Font.GothamBold
+    CB.TextSize = 12
+    CB.BackgroundColor3 = WHITE
+    CB.TextColor3 = INK
+    Instance.new("UICorner", CB).CornerRadius = UDim.new(0, 6)
+
+    local Body = Instance.new("Frame", M)
+    Body.Size = UDim2.new(1, 0, 1, -36)
+    Body.Position = UDim2.fromOffset(0, 36)
+    Body.BackgroundTransparency = 1
+
+    local min = false
+    click(MB, function()
+        min = not min
+        Body.Visible = not min
+        M.Size = min and UDim2.fromOffset(W, 36) or UDim2.fromOffset(W, H)
+        MB.Text = min and "+" or "—"
+        clampPos()
     end)
-    bind(val.FocusLost, function()
-        set(math.clamp(tonumber(val.Text) or get(), minV, maxV))
-        paint()
-    end)
-    paint()
-end
 
-numRow("Дистанция", function() return CFG.range end, function(v) CFG.range = v end, 4, 20, 1)
-numRow("Шаг за кадр", function() return CFG.step end, function(v) CFG.step = v end, 2, 14, 1)
-numRow("Пауза", function() return CFG.gap end, function(v) CFG.gap = v end, 0.15, 1.5, 0.05)
+    local Side = Instance.new("Frame", Body)
+    Side.Size = UDim2.new(0, 104, 1, -12)
+    Side.Position = UDim2.fromOffset(6, 6)
+    Side.BackgroundColor3 = Color3.fromRGB(16, 16, 16)
+    Instance.new("UICorner", Side).CornerRadius = UDim.new(0, 9)
+    Instance.new("UIListLayout", Side).Padding = UDim.new(0, 4)
+    local sp = Instance.new("UIPadding", Side)
+    sp.PaddingTop = UDim.new(0, 6)
+    sp.PaddingLeft = UDim.new(0, 5)
+    sp.PaddingRight = UDim.new(0, 5)
 
-local bScan = btn(pgs[3], "СКАНЕР АНТИ-ЧИТА", true)
-local acOut = Instance.new("TextLabel", pgs[3])
-acOut.Size = UDim2.new(1, 0, 0, 0)
-acOut.AutomaticSize = Enum.AutomaticSize.Y
-acOut.BackgroundTransparency = 1
-acOut.Font = Enum.Font.Code
-acOut.TextSize = 9
-acOut.TextColor3 = GREY
-acOut.TextWrapped = true
-acOut.TextXAlignment = Enum.TextXAlignment.Left
-acOut.Text = ""
+    local Cont = Instance.new("Frame", Body)
+    Cont.Size = UDim2.new(1, -118, 1, -12)
+    Cont.Position = UDim2.fromOffset(118, 6)
+    Cont.BackgroundTransparency = 1
+    Cont.ClipsDescendants = true
 
-click(bScan, function()
-    local hits = scanAC()
-    if #hits == 0 then
-        acOut.Text = "По именам ничего. Проверки скорее в серверных скриптах."
-        return
-    end
-    local shown = {}
-    for i = 1, math.min(#hits, 6) do
-        shown[#shown + 1] = hits[i]
-    end
-    acOut.Text = "Найдено " .. #hits .. ":\n" .. table.concat(shown, "\n")
-end)
-
--- ТП
-local TP_LIST = {
-    { "Молоток", "Hammer", 2 },
-    { "Вентиль", "Valve", 3 },
-    { "Генератор", "Generator", 4 },
-    { "Электросеть", "Powergrid", 4 },
-    { "Дверь", "NoMovingBack", 3 },
-    { "Выход", "EndTrigger", 2 },
-}
-
-for _, t in ipairs(TP_LIST) do
-    local b = btn(pgs[4], t[1], false)
-    click(b, function() tpToName(t[2], t[3]) end)
-end
-
--- ИНФО
-local infoLabels = {}
-
-local function cfgValue(name)
-    if not GameConfig then return "-" end
-    local v = GameConfig:FindFirstChild(name)
-    if not v then return "-" end
-    return tostring(v.Value)
-end
-
-local function boolMark(name)
-    if not GameConfig then return "-" end
-    local v = GameConfig:FindFirstChild(name)
-    if not v then return "-" end
-    return v.Value and "ДА" or "нет"
-end
-
-local INFO_ROWS = {
-    { "Нажатий", function() return tostring(presses) end },
-    { "Время", function() return cfgValue("GameTime") end },
-    { "Вода", function() return cfgValue("WaterLevel") end },
-    { "Блэкаут", function() return boolMark("BlackoutActive") end },
-    { "Кроволуние", function() return boolMark("IsBloodmoon") end },
-    { "Рост", function() return boolMark("IsGrowth") end },
-    { "Потоп", function() return boolMark("IsBetterFlooding") end },
-    { "Концовка", function() return boolMark("GameEnding") end },
-    { "Генератор", function()
-          local g = ws("Generator")
-          local on = g and g:FindFirstChild("IsOn")
-          if not on then return "-" end
-          return on.Value and "ВКЛ" or "СЛОМАН"
-      end },
-    { "Трубы", function()
-          local f = ws("Pipes")
-          if not f then return "-" end
-          local broken, total = 0, 0
-          for _, p in ipairs(f:GetChildren()) do
-              total += 1
-              if pipeBroken(p) then broken += 1 end
-          end
-          return broken .. "/" .. total
-      end },
-    { "Дверь", function()
-          local d = ws("NoMovingBack")
-          if not d then return "-" end
-          return doorBroken() and "СЛОМАНА" or "цела"
-      end },
-    { "Вентиль", function()
-          local v = ws("Valve")
-          local m = v and v:FindFirstChild("Valve")
-          local cd = m and m:FindFirstChild("Cd")
-          if not cd then return "-" end
-          return tostring(cd.Value)
-      end },
-    { "Молоток", function() return hasHammer() and "в руках" or "на карте" end },
-    { "Очередь", function() return tostring(#queue) end },
-}
-
-for i, row in ipairs(INFO_ROWS) do
-    local line = Instance.new("TextLabel", pgs[5])
-    line.Size = UDim2.new(1, 0, 0, 18)
-    line.BackgroundTransparency = 1
-    line.Font = Enum.Font.Code
-    line.TextSize = 11
-    line.TextColor3 = WHITE
-    line.TextXAlignment = Enum.TextXAlignment.Left
-    line.Text = row[1] .. ": -"
-    infoLabels[i] = { line = line, get = row[2] }
-end
-
-task.spawn(function()
-    while SG.Parent do
-        task.wait(0.35)
-        for _, entry in ipairs(infoLabels) do
-            local ok, v = pcall(entry.get)
-            entry.line.Text = entry.line.Text:gsub(":.*$", "") .. ": " .. (ok and tostring(v) or "-")
+    local tabs, pgs = {}, {}
+    local function switch(idx)
+        for j = 1, 5 do
+            pgs[j].Visible = (j == idx)
+            tabs[j].BackgroundColor3 = (j == idx) and WHITE or PANEL
+            tabs[j].TextColor3 = (j == idx) and INK or Color3.fromRGB(215, 215, 215)
         end
     end
+
+    for i, n in ipairs({ "ESP", "РЕМОНТ", "БАЙПАС", "ТП", "ИНФО" }) do
+        local tb = Instance.new("TextButton", Side)
+        tb.Size = UDim2.new(1, 0, 0, 28)
+        tb.Text = n
+        tb.Font = Enum.Font.GothamBold
+        tb.TextSize = 10
+        tb.BackgroundColor3 = PANEL
+        tb.TextColor3 = Color3.fromRGB(215, 215, 215)
+        tb.AutoButtonColor = false
+        Instance.new("UICorner", tb).CornerRadius = UDim.new(0, 6)
+        tabs[i] = tb
+
+        local pg = Instance.new("Frame", Cont)
+        pg.Size = UDim2.new(1, 0, 1, 0)
+        pg.BackgroundTransparency = 1
+        pg.Visible = false
+        Instance.new("UIListLayout", pg).Padding = UDim.new(0, 4)
+        local pp = Instance.new("UIPadding", pg)
+        pp.PaddingLeft = UDim.new(0, 2)
+        pp.PaddingRight = UDim.new(0, 6)
+        pp.PaddingTop = UDim.new(0, 2)
+        pgs[i] = pg
+
+        click(tb, function() switch(i) end)
+    end
+    switch(1)
+
+    local function btn(p, t, w)
+        local b = Instance.new("TextButton", p)
+        b.Size = UDim2.new(1, 0, 0, 26)
+        b.Text = t
+        b.Font = Enum.Font.GothamSemibold
+        b.TextSize = 10
+        b.BackgroundColor3 = w and WHITE or PANEL
+        b.TextColor3 = w and INK or Color3.fromRGB(240, 240, 240)
+        b.AutoButtonColor = false
+        b.TextTruncate = Enum.TextTruncate.AtEnd
+        Instance.new("UICorner", b).CornerRadius = UDim.new(0, 6)
+        local st = Instance.new("UIStroke", b)
+        st.Color = w and Color3.new(1, 1, 1) or EDGE
+        st.Thickness = 1
+        return b
+    end
+
+    local function tog(b, s, t)
+        b.Text = t .. (s and ": ON" or ": OFF")
+        b.BackgroundColor3 = s and WHITE or PANEL
+        b.TextColor3 = s and INK or Color3.fromRGB(240, 240, 240)
+    end
+
+    for _, g in ipairs(ESP_GROUPS) do
+        local b = btn(pgs[1], g.name .. ": OFF", false)
+        click(b, function()
+            STATE.esp[g.id] = not STATE.esp[g.id]
+            tog(b, STATE.esp[g.id], g.name)
+            syncESP()
+            stat("af_esp", 1)
+        end)
+    end
+
+    local bAuto = btn(pgs[2], "АВТО-РЕМОНТ: OFF", true)
+    click(bAuto, function()
+        STATE.autoRepair = not STATE.autoRepair
+        tog(bAuto, STATE.autoRepair, "АВТО-РЕМОНТ")
+        if STATE.autoRepair then stat("af_auto", 1) end
+    end)
+
+    local bAll = btn(pgs[2], "ПОЧИНИТЬ ВСЁ", false)
+    click(bAll, function() repairAll() end)
+    local bGen = btn(pgs[2], "Генератор", false)
+    click(bGen, function() repairGenerator() end)
+    local bPipe = btn(pgs[2], "Все трубы", false)
+    click(bPipe, function() repairPipes() end)
+    local bGrid = btn(pgs[2], "Электросеть", false)
+    click(bGrid, function() repairGrid() end)
+    local bDoor = btn(pgs[2], "Дверь", false)
+    click(bDoor, function() repairDoor() end)
+    local bHam = btn(pgs[2], "Взять молоток", false)
+    click(bHam, function() pickHammer() end)
+
+    local bBar = btn(pgs[3], "УБРАТЬ КИК-БАРЬЕРЫ: ON", true)
+    click(bBar, function()
+        STATE.barriers = not STATE.barriers
+        tog(bBar, STATE.barriers, "УБРАТЬ КИК-БАРЬЕРЫ")
+        applyBarriers()
+    end)
+
+    local bEquip = btn(pgs[3], "Экипировать молоток: ON", true)
+    click(bEquip, function()
+        CFG.equip = not CFG.equip
+        tog(bEquip, CFG.equip, "Экипировать молоток")
+    end)
+
+    local bRet = btn(pgs[3], "Возврат после ремонта: OFF", false)
+    click(bRet, function()
+        CFG.returnBack = not CFG.returnBack
+        tog(bRet, CFG.returnBack, "Возврат после ремонта")
+    end)
+
+    local bQuiet = btn(pgs[3], "Тихий режим: OFF", false)
+    click(bQuiet, function()
+        CFG.quiet = not CFG.quiet
+        tog(bQuiet, CFG.quiet, "Тихий режим")
+        syncESP()
+    end)
+
+    local modeHead = Instance.new("TextLabel", pgs[3])
+    modeHead.Size = UDim2.new(1, 0, 0, 14)
+    modeHead.BackgroundTransparency = 1
+    modeHead.Text = "РЕЖИМ ПЕРЕМЕЩЕНИЯ"
+    modeHead.TextColor3 = Color3.fromRGB(200, 200, 200)
+    modeHead.Font = Enum.Font.GothamBlack
+    modeHead.TextSize = 9
+    modeHead.TextXAlignment = Enum.TextXAlignment.Left
+
+    local modeRow = Instance.new("Frame", pgs[3])
+    modeRow.Size = UDim2.new(1, 0, 0, 26)
+    modeRow.BackgroundTransparency = 1
+    local ml = Instance.new("UIListLayout", modeRow)
+    ml.FillDirection = Enum.FillDirection.Horizontal
+    ml.Padding = UDim.new(0, 3)
+
+    local modeBtns = {}
+    local function paintModes()
+        for id, b in pairs(modeBtns) do
+            b.BackgroundColor3 = CFG.mode == id and WHITE or PANEL
+            b.TextColor3 = CFG.mode == id and INK or Color3.fromRGB(240, 240, 240)
+        end
+    end
+
+    for _, m in ipairs({ { "walk", "ПЕШКОМ" }, { "glide", "СКОЛЬЖЕНИЕ" }, { "instant", "РЫВОК" } }) do
+        local b = Instance.new("TextButton", modeRow)
+        b.Size = UDim2.new(1 / 3, -2, 1, 0)
+        b.Text = m[2]
+        b.Font = Enum.Font.GothamBold
+        b.TextSize = 8
+        b.BackgroundColor3 = PANEL
+        b.TextColor3 = Color3.fromRGB(240, 240, 240)
+        b.AutoButtonColor = false
+        Instance.new("UICorner", b).CornerRadius = UDim.new(0, 6)
+        local st = Instance.new("UIStroke", b)
+        st.Color = EDGE
+        st.Thickness = 1
+        modeBtns[m[1]] = b
+        click(b, function()
+            CFG.mode = m[1]
+            paintModes()
+        end)
+    end
+    paintModes()
+
+    local function numRow(text, get, set, minV, maxV, step)
+        local row = Instance.new("Frame", pgs[3])
+        row.Size = UDim2.new(1, 0, 0, 26)
+        row.BackgroundColor3 = PANEL
+        Instance.new("UICorner", row).CornerRadius = UDim.new(0, 6)
+        local st = Instance.new("UIStroke", row)
+        st.Color = EDGE
+        st.Thickness = 1
+
+        local lab = Instance.new("TextLabel", row)
+        lab.Size = UDim2.new(1, -86, 1, 0)
+        lab.Position = UDim2.fromOffset(8, 0)
+        lab.BackgroundTransparency = 1
+        lab.TextColor3 = Color3.fromRGB(235, 235, 235)
+        lab.Font = Enum.Font.GothamSemibold
+        lab.TextSize = 9
+        lab.TextXAlignment = Enum.TextXAlignment.Left
+        lab.TextTruncate = Enum.TextTruncate.AtEnd
+
+        local minus = Instance.new("TextButton", row)
+        minus.Size = UDim2.new(0, 24, 1, -6)
+        minus.Position = UDim2.new(1, -80, 0, 3)
+        minus.Text = "-"
+        minus.Font = Enum.Font.GothamBlack
+        minus.TextSize = 11
+        minus.BackgroundColor3 = Color3.fromRGB(36, 36, 36)
+        minus.TextColor3 = Color3.new(1, 1, 1)
+        minus.AutoButtonColor = false
+        Instance.new("UICorner", minus).CornerRadius = UDim.new(0, 6)
+
+        local val = Instance.new("TextBox", row)
+        val.Size = UDim2.new(0, 34, 1, -6)
+        val.Position = UDim2.new(1, -54, 0, 3)
+        val.BackgroundTransparency = 1
+        val.TextColor3 = WHITE
+        val.Font = Enum.Font.GothamBold
+        val.TextSize = 10
+        val.Text = tostring(get())
+
+        local plus = Instance.new("TextButton", row)
+        plus.Size = UDim2.new(0, 24, 1, -6)
+        plus.Position = UDim2.new(1, -26, 0, 3)
+        plus.Text = "+"
+        plus.Font = Enum.Font.GothamBlack
+        plus.TextSize = 11
+        plus.BackgroundColor3 = WHITE
+        plus.TextColor3 = INK
+        plus.AutoButtonColor = false
+        Instance.new("UICorner", plus).CornerRadius = UDim.new(0, 6)
+
+        local function paint()
+            local v = get()
+            local shown = v == math.floor(v) and tostring(math.floor(v)) or string.format("%.2f", v)
+            lab.Text = text .. ": " .. shown
+            val.Text = shown
+        end
+
+        click(minus, function()
+            set(math.clamp(get() - step, minV, maxV))
+            paint()
+        end)
+        click(plus, function()
+            set(math.clamp(get() + step, minV, maxV))
+            paint()
+        end)
+        bind(val.FocusLost, function()
+            set(math.clamp(tonumber(val.Text) or get(), minV, maxV))
+            paint()
+        end)
+        paint()
+    end
+
+    numRow("Дистанция", function() return CFG.range end, function(v) CFG.range = v end, 4, 20, 1)
+    numRow("Шаг за кадр", function() return CFG.step end, function(v) CFG.step = v end, 2, 14, 1)
+    numRow("Пауза", function() return CFG.gap end, function(v) CFG.gap = v end, 0.15, 1.5, 0.05)
+
+    local bScan = btn(pgs[3], "СКАНЕР АНТИ-ЧИТА", true)
+    local acOut = Instance.new("TextLabel", pgs[3])
+    acOut.Size = UDim2.new(1, 0, 0, 0)
+    acOut.AutomaticSize = Enum.AutomaticSize.Y
+    acOut.BackgroundTransparency = 1
+    acOut.Font = Enum.Font.Code
+    acOut.TextSize = 9
+    acOut.TextColor3 = GREY
+    acOut.TextWrapped = true
+    acOut.TextXAlignment = Enum.TextXAlignment.Left
+    acOut.Text = ""
+
+    click(bScan, function()
+        local hits = scanAC()
+        if #hits == 0 then
+            acOut.Text = "По именам ничего. Проверки скорее в серверных скриптах."
+            return
+        end
+        local shown = {}
+        for i = 1, math.min(#hits, 6) do
+            shown[#shown + 1] = hits[i]
+        end
+        acOut.Text = "Найдено " .. #hits .. ":\n" .. table.concat(shown, "\n")
+    end)
+
+    for _, t in ipairs({
+        { "Молоток", "Hammer", 2 }, { "Вентиль", "Valve", 3 }, { "Генератор", "Generator", 4 },
+        { "Электросеть", "Powergrid", 4 }, { "Дверь", "NoMovingBack", 3 }, { "Выход", "EndTrigger", 2 },
+    }) do
+        local b = btn(pgs[4], t[1], false)
+        click(b, function() tpToName(t[2], t[3]) end)
+    end
+
+    local infoLabels = {}
+
+    local function cfgValue(name)
+        if not GameConfig then return "-" end
+        local v = GameConfig:FindFirstChild(name)
+        if not v then return "-" end
+        return tostring(v.Value)
+    end
+
+    local function boolMark(name)
+        if not GameConfig then return "-" end
+        local v = GameConfig:FindFirstChild(name)
+        if not v then return "-" end
+        return v.Value and "ДА" or "нет"
+    end
+
+    local ROWS = {
+        { "Нажатий", function() return tostring(presses) end },
+        { "Дист. до генератора", function()
+              local g = ws("Generator")
+              local p = g and g:FindFirstChild("GenFixPart")
+              if not p then return "-" end
+              return tostring(math.floor(dist(p)))
+          end },
+        { "Время", function() return cfgValue("GameTime") end },
+        { "Вода", function() return cfgValue("WaterLevel") end },
+        { "Блэкаут", function() return boolMark("BlackoutActive") end },
+        { "Кроволуние", function() return boolMark("IsBloodmoon") end },
+        { "Концовка", function() return boolMark("GameEnding") end },
+        { "Генератор", function()
+              local g = ws("Generator")
+              local on = g and g:FindFirstChild("IsOn")
+              if not on then return "-" end
+              return on.Value and "ВКЛ" or "СЛОМАН"
+          end },
+        { "Трубы", function()
+              local f = ws("Pipes")
+              if not f then return "-" end
+              local br, tot = 0, 0
+              for _, p in ipairs(f:GetChildren()) do
+                  tot += 1
+                  if pipeBroken(p) then br += 1 end
+              end
+              return br .. "/" .. tot
+          end },
+        { "Дверь", function()
+              local d = ws("NoMovingBack")
+              if not d then return "-" end
+              return doorBroken() and "СЛОМАНА" or "цела"
+          end },
+        { "Молоток", function() return hasHammer() and "в руках" or "на карте" end },
+        { "Очередь", function() return tostring(#queue) end },
+    }
+
+    for i, row in ipairs(ROWS) do
+        local line = Instance.new("TextLabel", pgs[5])
+        line.Size = UDim2.new(1, 0, 0, 16)
+        line.BackgroundTransparency = 1
+        line.Font = Enum.Font.Code
+        line.TextSize = 10
+        line.TextColor3 = WHITE
+        line.TextXAlignment = Enum.TextXAlignment.Left
+        line.Text = row[1] .. ": -"
+        infoLabels[i] = { line = line, get = row[2] }
+    end
+
+    task.spawn(function()
+        while SG and SG.Parent do
+            task.wait(0.35)
+            for _, entry in ipairs(infoLabels) do
+                local okv, v = pcall(entry.get)
+                entry.line.Text = entry.line.Text:gsub(":.*$", "") .. ": " .. (okv and tostring(v) or "-")
+            end
+        end
+    end)
+
+    click(CB, function()
+        for inst in pairs(espActive) do clearHL(inst) end
+        STATE.autoRepair = false
+        for _, cn in ipairs(conns) do
+            if cn.Connected then pcall(function() cn:Disconnect() end) end
+        end
+        if SG then SG:Destroy() end
+    end)
+
+    clampPos()
+    print("[AF] интерфейс собран")
 end)
 
+if not okBuild then
+    print("[AF] ОШИБКА СБОРКИ: " .. tostring(errBuild))
+end
+
 task.spawn(function()
-    while SG.Parent do
+    while SG and SG.Parent do
         task.wait(CFG.quiet and 1.2 or 0.7)
         if STATE.autoRepair and #queue < 3 then
             repairGenerator()
@@ -1096,7 +1044,7 @@ task.spawn(function()
 end)
 
 task.spawn(function()
-    while SG.Parent do
+    while SG and SG.Parent do
         task.wait(1.5)
         if STATE.barriers then applyBarriers() end
     end
@@ -1109,7 +1057,7 @@ end)
 
 task.spawn(function()
     local fired = false
-    while SG.Parent and not fired do
+    while SG and SG.Parent and not fired do
         task.wait(0.5)
         local body = hrp()
         local e = ws("EndTrigger")
@@ -1120,16 +1068,5 @@ task.spawn(function()
     end
 end)
 
-click(CB, function()
-    for inst in pairs(espActive) do
-        clearHL(inst)
-    end
-    STATE.autoRepair = false
-    for _, cn in ipairs(conns) do
-        if cn.Connected then pcall(function() cn:Disconnect() end) end
-    end
-    SG:Destroy()
-end)
-
 applyBarriers()
-task.defer(reclamp)
+print("[AF] готово")
