@@ -465,6 +465,7 @@ local toastBody = mk("TextLabel", { Size = UDim2.new(1, -26, 0, 30), Position = 
 
 local toastQueue, toastBusy = {}, false
 local function toast(title, kind)
+	if #toastQueue >= 6 then table.remove(toastQueue, 1) end
 	table.insert(toastQueue, { t = title, k = kind or "ДОСТИЖЕНИЕ" })
 	if toastBusy then return end
 	toastBusy = true
@@ -506,13 +507,25 @@ local function checkAchievements()
 	end
 end
 
+local achQueued = false
+local function queueCheck()
+	if achQueued then return end
+	achQueued = true
+	task.delay(0.25, function()
+		achQueued = false
+		if SG.Parent then checkAchievements() end
+	end)
+end
+
 _G.CoolHub_AddStat = function(k, v)
+	if not SG.Parent then return end
 	if type(Stats[k]) == "number" then Stats[k] += (v or 1) elseif type(Stats[k]) == "boolean" then Stats[k] = true end
-	checkAchievements()
+	queueCheck()
 end
 genv.CoolHub_AddStat = _G.CoolHub_AddStat
 _G.CoolHub_SetMax = function(k, v)
-	if type(Stats[k]) == "number" and (v or 0) > Stats[k] then Stats[k] = v; checkAchievements() end
+	if not SG.Parent then return end
+	if type(Stats[k]) == "number" and (v or 0) > Stats[k] then Stats[k] = v; queueCheck() end
 end
 genv.CoolHub_SetMax = _G.CoolHub_SetMax
 
@@ -1092,6 +1105,84 @@ local function buildUtils()
 		{ "💡 Полная яркость", function() Lighting.Brightness = 2.4; Lighting.ClockTime = 14; Lighting.Ambient = Color3.fromRGB(150,150,150) end },
 		{ "♻️ Сбросить персонажа", function() Stats.resets += 1; if LP.Character then LP.Character:BreakJoints() end end },
 		{ "🛰️ Инфо о сервере", function() toast("JobId: " .. string.sub(game.JobId, 1, 12), "СЕРВЕР") end },
+		{ "🔍 Умный дамп карты в буфер", function()
+			local MAX_LINES, MAX_DEPTH = 4000, 3
+			local out, seen, total = {}, {}, 0
+			local junk = { Script = true, LocalScript = true, ModuleScript = true, Camera = true, Terrain = true, Sound = true, ParticleEmitter = true, Beam = true, Trail = true, Attachment = true }
+
+			local function attrs(o)
+				local ok, list = pcall(function() return o:GetAttributes() end)
+				if not ok or type(list) ~= "table" then return "" end
+				local parts = {}
+				for k, v in pairs(list) do table.insert(parts, tostring(k) .. "=" .. tostring(v)) end
+				if #parts == 0 then return "" end
+				table.sort(parts)
+				return " {" .. table.concat(parts, ", ") .. "}"
+			end
+
+			local function extra(o)
+				local s = attrs(o)
+				if o:IsA("ValueBase") then s = s .. " = " .. tostring(o.Value) end
+				if o:IsA("BasePart") then
+					local p = o.Position
+					s = s .. string.format(" @%.0f,%.0f,%.0f", p.X, p.Y, p.Z)
+				elseif o:IsA("Model") and o.PrimaryPart then
+					local p = o.PrimaryPart.Position
+					s = s .. string.format(" @%.0f,%.0f,%.0f", p.X, p.Y, p.Z)
+				end
+				return s
+			end
+
+			local function scan(root, dep, lim)
+				if dep > lim or total >= MAX_LINES then return end
+				local kids = root:GetChildren()
+				table.sort(kids, function(a, b) return a.Name < b.Name end)
+				for _, ch in ipairs(kids) do
+					if total >= MAX_LINES then
+						table.insert(out, string.rep("  ", dep) .. "... лимит строк достигнут")
+						return
+					end
+					if not junk[ch.ClassName] then
+						local key = ch.ClassName .. "/" .. ch.Name
+						seen[key] = (seen[key] or 0) + 1
+						if seen[key] <= 2 then
+							table.insert(out, string.rep("  ", dep) .. ch.Name .. " [" .. ch.ClassName .. "]" .. extra(ch))
+							total += 1
+							if #ch:GetChildren() > 0 then scan(ch, dep + 1, lim) end
+						elseif seen[key] == 3 then
+							table.insert(out, string.rep("  ", dep) .. "... и ещё копии: " .. ch.Name)
+							total += 1
+						end
+					end
+				end
+			end
+
+			table.insert(out, "=== COOLHUB DUMP " .. os.date("%Y-%m-%d %H:%M:%S") .. " ===")
+			table.insert(out, "Place: " .. game.PlaceId .. " | JobId: " .. game.JobId)
+			local hrp = LP.Character and LP.Character:FindFirstChild("HumanoidRootPart")
+			table.insert(out, "Игроков: " .. #Players:GetPlayers() .. (hrp and string.format(" | Позиция: %.0f,%.0f,%.0f", hrp.Position.X, hrp.Position.Y, hrp.Position.Z) or " | персонажа нет"))
+			table.insert(out, "--- ИГРОКИ ---")
+			for _, p in ipairs(Players:GetPlayers()) do
+				table.insert(out, "  " .. p.Name .. " (" .. p.DisplayName .. ") id=" .. p.UserId)
+			end
+			table.insert(out, "--- WORKSPACE ---")
+			scan(workspace, 0, MAX_DEPTH)
+			table.insert(out, "--- REPLICATED STORAGE ---")
+			scan(game:GetService("ReplicatedStorage"), 0, MAX_DEPTH)
+			table.insert(out, "--- PLAYER GUI ---")
+			if LP:FindFirstChild("PlayerGui") then scan(LP.PlayerGui, 0, MAX_DEPTH) end
+			table.insert(out, "=== КОНЕЦ ===")
+
+			local res = table.concat(out, "\n")
+			local copied = false
+			if setclipboard then copied = pcall(setclipboard, res) end
+			if copied then
+				toast("Дамп: " .. #out .. " строк в буфере", "УТИЛИТА")
+			else
+				print(res)
+				toast("Дамп: " .. #out .. " строк в F9", "УТИЛИТА")
+			end
+		end },
 		{ "🧹 Убрать хаб", function() SG:Destroy() end },
 	}
 
@@ -1246,17 +1337,22 @@ local function buildProfile()
 	local lbNote = mk("TextLabel", { Size = UDim2.new(1, -24, 0, 14), Position = UDim2.new(0, 12, 1, -38), BackgroundTransparency = 1, Text = "", Font = Enum.Font.Gotham, TextSize = 8, TextColor3 = Color3.fromRGB(140,144,152), TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 312 }, LB)
 	local lbRefresh = mk("TextButton", { Size = UDim2.new(1, -24, 0, 20), Position = UDim2.new(0, 12, 1, -24), Text = "Обновить", Font = Enum.Font.GothamBold, TextSize = 9, BackgroundColor3 = Color3.fromRGB(24,25,29), TextColor3 = Color3.fromRGB(220,224,232), AutoButtonColor = false, ZIndex = 312 }, LB, 6, Color3.fromRGB(70,74,82), 1)
 
+	local lbGen = 0
 	local function loadLB()
+		lbGen += 1
+		local gen = lbGen
 		lbNote.Text = "Загрузка..."
 		task.spawn(function()
 			local ok, body = httpJson(CONFIG.firebase .. "/users.json")
+			if gen ~= lbGen then return end
 			if not ok or type(body) ~= "string" then
 				lbNote.Text = "Не удалось загрузить."
 				return
 			end
 			local ok2, data = pcall(function() return HttpService:JSONDecode(body) end)
+			if gen ~= lbGen then return end
 			if not ok2 or type(data) ~= "table" then
-				lbNote.Text = "Пока пусто."
+				lbNote.Text = "Ошибка данных."
 				return
 			end
 			local list = {}
@@ -1486,8 +1582,8 @@ end
 local acc, minuteAcc, airTime = 0, 0, 0
 
 local function attachTag(ch)
-	local head = ch:FindFirstChild("Head") or ch:WaitForChild("Head")
-	if head:FindFirstChild("CoolHub_UserTag") then return end
+	local head = ch:FindFirstChild("Head") or ch:WaitForChild("Head", 10)
+	if not head or head:FindFirstChild("CoolHub_UserTag") then return end
 	local tag = Instance.new("BillboardGui")
 	tag.Name = "CoolHub_UserTag"
 	tag.Size = UDim2.new(0, 120, 0, 20)
@@ -1523,7 +1619,7 @@ bind(RunService.Heartbeat, function(dt)
 		if hum.FloorMaterial == Enum.Material.Air then
 			airTime = (airTime or 0) + dt
 		else
-			if airTime > Stats.maxAirStreak then Stats.maxAirStreak = airTime; checkAchievements() end
+			if airTime > Stats.maxAirStreak then Stats.maxAirStreak = airTime; queueCheck() end
 			airTime = 0
 		end
 	end
