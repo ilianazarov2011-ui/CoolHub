@@ -1,4 +1,6 @@
---[[ CoolHub // Studlands FE  build: studlands-final ]]
+--[[ CoolHub // Studlands FE  build: 2026-12-09-4 ]]
+
+local BUILD = "2026-12-09-4"
 
 local P, CG, RS, Run, UIS = game:GetService("Players"), game:GetService("CoreGui"), game:GetService("ReplicatedStorage"), game:GetService("RunService"), game:GetService("UserInputService")
 local SGui, Light, Tween = game:GetService("StarterGui"), game:GetService("Lighting"), game:GetService("TweenService")
@@ -12,6 +14,8 @@ end
 local function notify(txt)
 	pcall(function() SGui:SetCore("SendNotification", { Title = "Studlands", Text = tostring(txt), Duration = 3 }) end)
 end
+
+notify("Studlands " .. BUILD)
 
 local conns = {}
 local function bind(sig, fn)
@@ -1068,7 +1072,8 @@ task.spawn(function()
 			end
 			if resTarget and resHits >= 10 then
 				badRes[resTarget] = true
-				task.delay(45, function() badRes[resTarget] = nil end)
+				local banned = resTarget
+				task.delay(45, function() badRes[banned] = nil end)
 				resTarget, resHits, resCat, resTier = nil, 0, nil, nil
 			end
 			if not resTarget then
