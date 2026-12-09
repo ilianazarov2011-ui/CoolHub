@@ -322,7 +322,7 @@ local SAVE = "CoolHub/stats.json"
 if makefolder then pcall(makefolder, "CoolHub") end
 local function defaults()
 	return {
-		minutesTotal = 0, runsTotal = 0, runsSfoth = 0, runsAftermath = 0, runsResidence = 0,
+		minutesTotal = 0, runsTotal = 0, runsSfoth = 0, runsAftermath = 0, runsResidence = 0, runsStudlands = 0,
 		genRepairs = 0, repairs = 0, maxHubPeers = 0, utilClicks = 0, sessions = 0,
 		maxAirStreak = 0, teleports = 0, resets = 0, framesUsed = 0, copied = 0,
 		themesUsed = 0, dualScript = false, usedGojo = false, usedBigJoin = false,
@@ -405,6 +405,9 @@ A("res5", "🩸 Пять рейдов", "Запустить Residence 5 раз",
 A("res10", "🧱 Десять рейдов", "Запустить Residence 10 раз", "runsResidence", 10)
 A("res25", "🏚️ Хозяин особняка", "Запустить Residence 25 раз", "runsResidence", 25)
 A("res50", "🕯️ Полсотни рейдов", "Запустить Residence 50 раз", "runsResidence", 50)
+A("st1", "🏝️ Первый шаг", "Запустить Studlands", "runsStudlands", 1)
+A("st10", "🧭 Путешественник", "Запустить Studlands 10 раз", "runsStudlands", 10)
+A("st25", "🗺️ Исследователь", "Запустить Studlands 25 раз", "runsStudlands", 25)
 A("gen1", "💡 Искра", "Починить генератор", "genRepairs", 1)
 A("gen5", "🔌 Проводник", "Починить 5 генераторов", "genRepairs", 5)
 A("gen10", "⚡ Электрик", "Починить 10 генераторов", "genRepairs", 10)
@@ -1071,6 +1074,7 @@ local scripts = {
 	{ id = "sfoth", name = "Dark SFOTH", desc = "360° хитбокс, пресеты образов и авто-сбор мечей", file = "DarkSFOTH.lua", placeIds = { 114899836055363, 487316, 1215581239 } },
 	{ id = "aftermath", name = "Aftermath", desc = "ESP игроков и генераторов, авто-починка и анти-инфекция", file = "Aftermath.lua", placeIds = { 100915453230971, 112900328111176, 13967662135 } },
 	{ id = "residence", name = "Residence Massacre", desc = "ESP аномалий и генераторов, авто-ремонт и яркий свет", file = "Residence.lua", placeIds = { 14437001043, 14896802601, 16667550979 } },
+	{ id = "studlands", name = "Studlands", desc = "ESP зон, ресурсов и сундуков, телепорты и авто-фарм", file = "Studlands.lua", placeIds = { 12337261447 } },
 }
 
 local function isHere(item)
@@ -1111,7 +1115,10 @@ local function launch(item)
 		lastLaunch[item.id] = os.clock()
 		pcall(function()
 			Stats.runsTotal += 1
-			if item.id == "sfoth" then Stats.runsSfoth += 1 elseif item.id == "aftermath" then Stats.runsAftermath += 1 elseif item.id == "residence" then Stats.runsResidence += 1 end
+			if item.id == "sfoth" then Stats.runsSfoth += 1
+			elseif item.id == "aftermath" then Stats.runsAftermath += 1
+			elseif item.id == "residence" then Stats.runsResidence += 1
+			elseif item.id == "studlands" then Stats.runsStudlands += 1 end
 			if Stats.runsSfoth > 0 and Stats.runsAftermath > 0 then Stats.dualScript = true end
 			saveStats()
 			checkAchievements()
