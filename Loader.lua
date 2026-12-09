@@ -140,6 +140,16 @@ local function bind(sig, fn)
 	return c
 end
 
+--==================== Клик ====================
+local PRESS_SLOP = 12
+
+local pressState = nil
+
+local function rectHit(g, pos)
+	local a, s = g.AbsolutePosition, g.AbsoluteSize
+	return pos.X >= a.X - 2 and pos.Y >= a.Y - 2 and pos.X <= a.X + s.X + 2 and pos.Y <= a.Y + s.Y + 2
+end
+
 local function click(b, fn)
 	b.Active = true
 	b.Selectable = true
@@ -150,14 +160,40 @@ local function click(b, fn)
 		task.spawn(function() pcall(fn) end)
 		task.delay(0.2, function() busy = false end)
 	end
-	b.MouseButton1Click:Connect(run)
+
 	b.InputBegan:Connect(function(i)
-		if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then
-			run()
-		end
+		if i.UserInputType ~= Enum.UserInputType.MouseButton1 and i.UserInputType ~= Enum.UserInputType.Touch then return end
+		if pressState then return end
+		pressState = {
+			btn = b,
+			fn = run,
+			inp = i,
+			pos = Vector2.new(i.Position.X, i.Position.Y),
+			moved = false,
+		}
+		local self = pressState
+		task.delay(3, function()
+			if pressState == self then pressState = nil end
+		end)
 	end)
-	pcall(function() b.TouchTap:Connect(run) end)
 end
+
+bind(UserInputService.InputChanged, function(i)
+	if not pressState or i ~= pressState.inp then return end
+	if i.UserInputType ~= Enum.UserInputType.MouseMovement and i.UserInputType ~= Enum.UserInputType.Touch then return end
+	local d = Vector2.new(i.Position.X, i.Position.Y) - pressState.pos
+	if d.Magnitude > PRESS_SLOP then pressState.moved = true end
+end)
+
+bind(UserInputService.InputEnded, function(i)
+	if not pressState or i ~= pressState.inp then return end
+	local st = pressState
+	pressState = nil
+	if st.moved then return end
+	if not st.btn.Parent or not st.btn.Visible then return end
+	if not rectHit(st.btn, Vector2.new(i.Position.X, i.Position.Y)) then return end
+	st.fn()
+end)
 
 local SG = Instance.new("ScreenGui")
 SG.Name = "CoolHub_Loader"
@@ -168,7 +204,7 @@ SG.Enabled = true
 SG.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 local okParent = pcall(function() SG.Parent = guiParent end)
 if not okParent then SG.Parent = LP:WaitForChild("PlayerGui") end
-bind(SG.Destroying, function() for _, c in ipairs(conns) do pcall(function() c:Disconnect() end) end end)
+bind(SG.Destroying, function() for _, c in ipairs(conns) do pcall(function() c:Disconnect() end) end; pressState = nil end)
 
 local paintStroke, paintGrad, paintFill, paintGlow = {}, {}, {}, {}
 local cardParts = {}
