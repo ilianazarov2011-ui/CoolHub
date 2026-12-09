@@ -9,6 +9,11 @@ local CONFIG = {
 }
 CONFIG.syncInterval = math.max(15, tonumber(CONFIG.syncInterval) or 60)
 
+-- настройки слоя загрузки
+local ONLY_RAW = true   -- true = только GitHub; false = включить jsDelivr-резервы
+local RETRIES = 2
+local VERBOSE = true
+
 local Players = game:GetService("Players")
 local CoreGui = game:GetService("CoreGui")
 local UserInputService = game:GetService("UserInputService")
@@ -22,40 +27,86 @@ local LP = Players.LocalPlayer
 local REQ = (syn and syn.request) or http_request or request or (http and http.request)
 local genv = (type(getgenv) == "function" and getgenv()) or _G
 
-local MIRRORS = {
+--==================== Источники ====================
+-- Порядок источников фиксированный: раньше здесь был shuffle, из-за него
+-- каждый файл тянулся со случайного зеркала и результат плавал.
+local SOURCES = {
 	"https://raw.githubusercontent.com/%s/%s/%s",
 	"https://cdn.jsdelivr.net/gh/%s@%s/%s",
-	"https://fastly.jsdelivr.net/gh/%s@%s/%s",
 	"https://gcore.jsdelivr.net/gh/%s@%s/%s",
-	"https://testingcf.jsdelivr.net/gh/%s@%s/%s",
 }
 
-local function shuffle(t)
-	for i = #t, 2, -1 do
-		local j = math.random(i)
-		t[i], t[j] = t[j], t[i]
-	end
-	return t
+local CACHE_DIR = "CoolHub/cache"
+if makefolder then pcall(makefolder, CACHE_DIR) end
+
+local function log(...)
+	if VERBOSE then warn("[CoolHub] " .. table.concat({ ... }, " ")) end
 end
 
-local function httpGet(url)
-	local ok, body = pcall(function() return game:HttpGet(url, true) end)
-	if ok and type(body) == "string" then return body end
-	if REQ then
-		local ok2, res = pcall(function() return REQ({ Url = url, Method = "GET", Headers = { ["Cache-Control"] = "no-cache" } }) end)
-		if ok2 and res and type(res.Body or res.body) == "string" then return res.Body or res.body end
-	end
-	return nil
-end
+local BAD_MARKERS = {
+	"<!doctype", "<html", "<head", "<body", "<title",
+	"404: not found", "403: forbidden", "429: too many requests",
+	"couldn't find the requested file", "rate limit", "too many requests",
+	"\"message\":", "\"error\":",
+}
 
 local function looksLikeCode(s)
 	if type(s) ~= "string" or #s < 40 then return false end
-	local head = string.lower(string.sub(s, 1, 300))
-	if string.find(head, "<!doctype", 1, true) or string.find(head, "<html", 1, true) then return false end
-	if string.find(head, "404: not found", 1, true) then return false end
-	if string.sub(head, 1, 1) == "{" or head == "null" then return false end
-	if string.find(head, "\"message\":", 1, true) or string.find(head, "\"error\":", 1, true) then return false end
+	local head = string.lower(string.sub(s, 1, 400))
+	for i = 1, #BAD_MARKERS do
+		if string.find(head, BAD_MARKERS[i], 1, true) then return false end
+	end
+	local first = string.sub(head, 1, 1)
+	if first == "{" or first == "[" or head == "null" then return false end
+	local lua = string.find(s, "function", 1, true)
+		or string.find(s, "local ", 1, true)
+		or string.find(s, "return", 1, true)
+		or string.find(s, "--", 1, true)
+	if not lua then return false end
 	return true
+end
+
+local function cachePath(name) return CACHE_DIR .. "/" .. name end
+
+local function writeCache(name, body)
+	if not writefile then return end
+	pcall(writefile, cachePath(name), body)
+end
+
+local function readCache(name)
+	if not (isfile and readfile) then return nil end
+	local ok, body = pcall(readfile, cachePath(name))
+	if ok and looksLikeCode(body) then return body end
+	return nil
+end
+
+local function requestOnce(url)
+	local opts = {
+		Url = url,
+		Method = "GET",
+		Headers = { ["Cache-Control"] = "no-cache", ["User-Agent"] = "CoolHub-Loader" },
+	}
+	if REQ then
+		local ok, res = pcall(REQ, opts)
+		if ok and res then
+			local body = res.Body or res.body
+			local code = tonumber(res.StatusCode or res.Status or 200) or 200
+			if type(body) == "string" and code < 400 then return body end
+			log(url, "-> HTTP", tostring(code))
+		end
+	end
+	local ok2, body2 = pcall(function() return game:HttpGet(url, true) end)
+	if ok2 and type(body2) == "string" then return body2 end
+	return nil
+end
+
+local function httpGet(url)
+	for attempt = 1, RETRIES do
+		local body = requestOnce(url)
+		if looksLikeCode(body) then return body end
+		if attempt < RETRIES then task.wait(0.3 * attempt) end
+	end
+	return nil
 end
 
 local function nameVariants(name)
@@ -78,21 +129,36 @@ local function getRepoFile(name, fresh)
 		local hit = fileCache[name]
 		if hit then return hit end
 	end
+
+	local limit = ONLY_RAW and 1 or #SOURCES
 	local lastErr = "файл не найден: " .. name
-	local order = {}
-	for i = 1, #MIRRORS do order[i] = i end
+	local tried = {}
+
 	for _, variant in ipairs(nameVariants(name)) do
-		shuffle(order)
-		for _, idx in ipairs(order) do
-			local url = string.format(MIRRORS[idx], CONFIG.repo, CONFIG.branch, variant) .. "?t=" .. tostring(os.time())
-			local body = httpGet(url)
-			if looksLikeCode(body) then
-				fileCache[name] = body
-				return body
+		for si = 1, limit do
+			local url = string.format(SOURCES[si], CONFIG.repo, CONFIG.branch, variant)
+			if si == 1 then url = url .. "?t=" .. tostring(os.time()) end
+			if not tried[url] then
+				tried[url] = true
+				log("GET", url)
+				local body = httpGet(url)
+				if body then
+					fileCache[name] = body
+					writeCache(name, body)
+					return body
+				end
+				lastErr = "не удалось получить " .. variant .. " из " .. SOURCES[si]
 			end
-			lastErr = "не удалось получить " .. variant
 		end
 	end
+
+	local disk = readCache(name)
+	if disk then
+		warn("[CoolHub] сеть недоступна, " .. name .. " взят из локального кэша")
+		fileCache[name] = disk
+		return disk
+	end
+
 	error(lastErr, 0)
 end
 
