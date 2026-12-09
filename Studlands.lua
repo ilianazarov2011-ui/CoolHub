@@ -1,6 +1,4 @@
---[[ Studlands.lua — CoolHub · FE
-     BUILD: 2026-12-09 · studlands-base
-     Карта: workspace.Areas / TeleportWaypoints / ResourceSpawns ]]
+--[[ CoolHub // Studlands FE  build: studlands-tools ]]
 
 local P, CG, RS, Run, UIS = game:GetService("Players"), game:GetService("CoreGui"), game:GetService("ReplicatedStorage"), game:GetService("RunService"), game:GetService("UserInputService")
 local SGui, Light, Tween = game:GetService("StarterGui"), game:GetService("Lighting"), game:GetService("TweenService")
@@ -152,8 +150,9 @@ local function tog(b, s, t) b.Text = t .. (s and ": ON" or ": OFF") b.Background
 
 local st = {
 	enemies = true, resources = true, chests = true, npcs = false, portals = true, players = true,
-	hitbox = false, hitboxScale = 3, noCd = false, autoSwing = false,
-	autoChest = false, autoRes = false, autoFish = false,
+	hitbox = false, hitboxScale = 3, noCd = false, autoSwing = false, reach = false, reachRange = 60,
+	autoChest = false, autoRes = false, autoFish = false, autoCoco = false, autoKill = false,
+	killFilter = {}, raceSel = nil, raceAuto = false,
 	spd = false, noclip = false, fly = false, antiVoid = false, antiAfk = false, bright = false
 }
 
@@ -198,110 +197,427 @@ local function tagObj(o, cat, txt)
 	local pt = partOf(o)
 	if not pt then return end
 	local col = COL[cat] or Color3.new(1, 1, 1)
-	local hl = Instance.new("Highlight")
-	hl.Adornee = o hl.FillColor = col hl.FillTransparency = 0.65 hl.OutlineColor = col hl.OutlineTransparency = 0
-	hl.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+	local hl = Instance.new("Highlight") hl.Name = "CH_ESP" hl.Adornee = o hl.FillColor = col hl.FillTransparency = 0.65
+	hl.OutlineColor = col hl.OutlineTransparency = 0 hl.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
 	pcall(function() hl.Parent = o end)
-	local bb = Instance.new("BillboardGui")
-	bb.Size = UDim2.new(0, 150, 0, 22) bb.StudsOffset = Vector3.new(0, 2.4, 0) bb.AlwaysOnTop = true bb.MaxDistance = 3000
-	local tl = Instance.new("TextLabel", bb)
-	tl.Size = UDim2.new(1, 0, 1, 0) tl.BackgroundTransparency = 1 tl.Text = txt tl.TextScaled = true
-	tl.Font = Enum.Font.GothamBold tl.TextColor3 = col tl.TextStrokeTransparency = 0.5
+	local bb = Instance.new("BillboardGui") bb.Name = "CH_Tag" bb.Size = UDim2.new(0, 150, 0, 20) bb.StudsOffset = Vector3.new(0, 2.4, 0)
+	bb.AlwaysOnTop = true bb.MaxDistance = 3000
+	local tl = Instance.new("TextLabel", bb) tl.Size = UDim2.new(1, 0, 1, 0) tl.BackgroundTransparency = 1 tl.Text = txt
+	tl.TextScaled = true tl.Font = Enum.Font.GothamBold tl.TextColor3 = col tl.TextStrokeTransparency = 0.5
 	pcall(function() bb.Parent = pt end)
 	tagged[o] = { hl = hl, bb = bb, cat = cat }
 end
 
-local function gather(folder, out, cap, cat, labelFn)
-	if not folder or not folder.Parent then return end
+local function gatherFolder(folder, cat, cap, labelFn)
+	if not folder then return end
 	local n = 0
 	for _, inst in ipairs(folder:GetDescendants()) do
 		if n >= cap then break end
 		if inst:IsA("Model") or inst:IsA("BasePart") then
 			local pt = partOf(inst)
-			if pt then
-				local d = dist(pt.Position)
-				if d <= 4000 then out[#out + 1] = { obj = inst, cat = cat, d = d, l = labelFn(inst) } n += 1 end
-			end
+			if pt then tagObj(inst, cat, labelFn(inst)) n += 1 end
 		end
 	end
 end
 
-local function refreshEsp()
+local function espTick()
 	local list = {}
-	if st.enemies then
-		local areas = workspace:FindFirstChild("Areas")
-		if areas then for _, a in ipairs(areas:GetChildren()) do
-			local e = a:FindFirstChild("Enemies")
-			if e then gather(e, list, 40, "enemies", function(i)
+	local areas = workspace:FindFirstChild("Areas")
+	if st.enemies and areas then
+		for _, a in ipairs(areas:GetChildren()) do
+			gatherFolder(a:FindFirstChild("Enemies"), "enemies", 40, function(i)
 				local h = i:FindFirstChildOfClass("Humanoid")
 				return i.Name .. " [" .. tostring(h and math.floor(h.Health) or "?") .. "]"
-			end) end
-		end end
+			end)
+		end
 	end
 	if st.resources then
-		local s = workspace:FindFirstChild("ResourceSpawns")
-		if s then for _, a in ipairs(s:GetChildren()) do
-			if a.Name ~= "ALL CHESTS" then for _, r in ipairs(a:GetChildren()) do
-				local c = r:FindFirstChild("CurrentResources")
-				if c then gather(c, list, 60, "resources", function(i) return i.Name end) end
-			end end
-		end end
+		local sp = workspace:FindFirstChild("ResourceSpawns")
+		if sp then
+			for _, a in ipairs(sp:GetChildren()) do
+				if a.Name ~= "ALL CHESTS" then
+					for _, r in ipairs(a:GetChildren()) do
+						gatherFolder(r:FindFirstChild("CurrentResources"), "resources", 30, function(i) return i.Name end)
+					end
+				end
+			end
+		end
 	end
 	if st.chests then
-		local s = workspace:FindFirstChild("ResourceSpawns")
-		local c = s and s:FindFirstChild("ALL CHESTS")
-		if c then gather(c, list, 40, "chests", function() return "Сундук" end) end
+		local sp = workspace:FindFirstChild("ResourceSpawns")
+		gatherFolder(sp and sp:FindFirstChild("ALL CHESTS"), "chests", 20, function() return "Сундук" end)
 	end
-	if st.npcs then gather(workspace:FindFirstChild("NPCs"), list, 25, "npcs", function(i) return i.Name end) end
+	if st.npcs then gatherFolder(workspace:FindFirstChild("NPCs"), "npcs", 25, function(i) return i.Name end) end
 	if st.portals then
-		local p = workspace:FindFirstChild("Portals")
-		if p then for _, o in ipairs(p:GetChildren()) do
+		local po = workspace:FindFirstChild("Portals")
+		if po then for _, o in ipairs(po:GetChildren()) do
 			local pt = o:FindFirstChild("Portal")
-			if pt then list[#list + 1] = { obj = o, cat = "portals", d = dist(pt.Position), l = o.Name } end
+			if pt then tagObj(o, "portals", o.Name) end
 		end end
 	end
 	if st.players then
 		for _, pl in ipairs(P:GetPlayers()) do
 			if pl ~= LP and pl.Character then
 				local r = pl.Character:FindFirstChild("HumanoidRootPart")
-				if r then list[#list + 1] = { obj = pl.Character, cat = "players", d = dist(r.Position), l = pl.Name } end
+				if r then tagObj(pl.Character, "players", pl.Name .. "  " .. math.floor(dist(r.Position)) .. "м") end
 			end
 		end
 	end
-	table.sort(list, function(a, b) return a.d < b.d end)
 	local seen = {}
-	for _, it in ipairs(list) do
-		seen[it.obj] = true
-		pcall(tagObj, it.obj, it.cat, it.l .. "  " .. math.floor(it.d) .. "м")
+	for o in pairs(tagged) do
+		local ok = false
+		if o.Parent then
+			local cat = tagged[o].cat
+			if st[cat] then ok = true end
+			if ok and cat == "resources" then
+				local cur = o:FindFirstAncestorWhichIsA("Folder")
+				if not cur then ok = false end
+			end
+		end
+		if not ok then clearTag(o) else seen[o] = true end
 	end
-	for o in pairs(tagged) do if not seen[o] or not o.Parent then clearTag(o) end end
 end
 
--- === ВКЛАДКА 1: ESP ===
-local eB, rB, cB, nB, pB, plB = {}, {}, {}, {}, {}, {}
-local function espBtn(parent, text, key)
-	local b = btn(parent, text .. ": ON", true)
+--==================== Бой ====================
+local CD_FIELDS = { "Cooldown", "Cooldown2", "Endlag", "ChargeTime", "ReloadTime" }
+local HIT_CAP = 40
+
+local function applyCd(tool)
+	for _, f in ipairs(CD_FIELDS) do
+		local v = tool:FindFirstChild(f)
+		if v and v:IsA("NumberValue") then
+			if not v:GetAttribute("CH_Base") then v:SetAttribute("CH_Base", v.Value) end
+			local base = v:GetAttribute("CH_Base")
+			v.Value = st.noCd and 0 or base
+		end
+	end
+end
+
+local function applyHitbox(tool)
+	local hb = tool:FindFirstChild("HitBox") or tool:FindFirstChild("Hitbox") or tool:FindFirstChild("HitboxPart")
+	if not hb or not hb:IsA("BasePart") then return end
+	if not hb:GetAttribute("CH_Base") then
+		hb:SetAttribute("CH_Base", hb.Size)
+		local w0 = hb:FindFirstChildOfClass("Weld")
+		if w0 then w0:SetAttribute("CH_C0", w0.C0) end
+	end
+	local base = hb:GetAttribute("CH_Base")
+	local w = hb:FindFirstChildOfClass("Weld")
+	local c0 = w and w:GetAttribute("CH_C0")
+	if not st.hitbox then
+		hb.Size = base
+		if w and c0 then w.C0 = c0 end
+		return
+	end
+	local s = math.clamp(st.hitboxScale, 1, 20)
+	local crossF = math.min(HIT_CAP / math.max(math.max(base.X, base.Y), 0.1), s)
+	local lenF = math.min(HIT_CAP / math.max(base.Z, 0.1), 1 + (s - 1) * 0.35)
+	hb.Size = Vector3.new(base.X * crossF, base.Y * crossF, base.Z * lenF)
+	if w and c0 then w.C0 = c0 * CFrame.new(0, 0, -(hb.Size.Z - base.Z) / 2) end
+end
+
+local function applyCombat(tool)
+	if not tool then return end
+	pcall(applyCd, tool)
+	pcall(applyHitbox, tool)
+end
+
+local reachBusy = false
+local function strikeTarget(tgt)
+	local r, c = hrp(), char()
+	local tool = c and c:FindFirstChildOfClass("Tool")
+	if not r or not tool or reachBusy or not tgt then return false end
+	local back = r.CFrame
+	local dir = tgt.Position - r.Position
+	if dir.Magnitude < 0.1 then dir = Vector3.new(0, 0, -1) end
+	local spot = tgt.Position - dir.Unit * 3 + Vector3.new(0, 1, 0)
+	reachBusy = true
+	r.CFrame = CFrame.new(spot, Vector3.new(tgt.Position.X, spot.Y, tgt.Position.Z))
+	task.wait(0.04)
+	pcall(function() tool:Activate() end)
+	task.wait(0.04)
+	if r.Parent then r.CFrame = back end
+	reachBusy = false
+	return true
+end
+
+local function matchesFilter(name)
+	if next(st.killFilter) == nil then return true end
+	return st.killFilter[name] == true
+end
+
+local function nearestEnemy(maxR)
+	local areas = workspace:FindFirstChild("Areas")
+	if not areas then return nil end
+	local best, bd = nil, maxR or st.reachRange
+	for _, a in ipairs(areas:GetChildren()) do
+		local e = a:FindFirstChild("Enemies")
+		if e then
+			for _, m in ipairs(e:GetChildren()) do
+				local h = m:FindFirstChildOfClass("Humanoid")
+				local p = partOf(m)
+				if h and h.Health > 0 and p and matchesFilter(m.Name) then
+					local d = dist(p.Position)
+					if d < bd then best, bd = p, d end
+				end
+			end
+		end
+	end
+	return best, bd
+end
+
+--==================== Инструменты и ресурсы ====================
+local CATS = {
+	pick = { "pickaxe" },
+	axe = { "axe", "hatchet" },
+	shovel = { "shovel" },
+	scissors = { "scissors" }
+}
+
+local TIER_PREFIX = {
+	["wooden"] = 1, ["rusty"] = 1, ["stone"] = 1,
+	["copper"] = 2, ["tin"] = 2, ["zinc"] = 2, ["basalt"] = 2,
+	["steel"] = 3, ["iron"] = 3, ["silver"] = 3, ["obsidian"] = 3,
+	["gold"] = 4,
+	["platinum"] = 5,
+	["amethyst"] = 6, ["malachite"] = 6, ["radiant"] = 6,
+	["meteorite"] = 7, ["shroomium"] = 7, ["scarletsteel"] = 7,
+	["eternium"] = 8, ["mystical"] = 9
+}
+
+local RES_KEYWORDS = {
+	{ "golden coconut", "scissors", 1 },
+	{ "coconut", "scissors", 1 },
+	{ "scarletsteel", "pick", 7 },
+	{ "shroomium", "pick", 7 },
+	{ "meteorite", "pick", 7 },
+	{ "malachite", "pick", 6 },
+	{ "amethyst", "pick", 6 },
+	{ "platinum", "pick", 5 },
+	{ "gold", "pick", 4 },
+	{ "iron", "pick", 3 },
+	{ "obsidian", "pick", 3 },
+	{ "copper", "pick", 2 },
+	{ "tin", "pick", 2 },
+	{ "zinc", "pick", 2 },
+	{ "basalt", "pick", 2 },
+	{ "coal", "pick", 1 },
+	{ "stone", "pick", 1 },
+	{ "rock", "pick", 1 },
+	{ "ore", "pick", 2 },
+	{ "redwood", "axe", 2 },
+	{ "spruce", "axe", 1 },
+	{ "oak", "axe", 1 },
+	{ "log", "axe", 1 },
+	{ "wood", "axe", 1 },
+	{ "sand", "shovel", 1 },
+	{ "snow", "shovel", 1 },
+	{ "dirt", "shovel", 1 }
+}
+
+local function resRule(name)
+	local n = string.lower(name)
+	for _, r in ipairs(RES_KEYWORDS) do
+		if string.find(n, r[1], 1, true) then return r[2], r[3] end
+	end
+end
+
+local function toolTierOf(t)
+	local v = t:FindFirstChild("Tier")
+	if v and (v:IsA("NumberValue") or v:IsA("IntValue")) then return math.max(1, math.ceil(v.Value)) end
+	local n = string.lower(t.Name)
+	for pref, tv in pairs(TIER_PREFIX) do
+		if string.find(n, pref, 1, true) then return tv end
+	end
+	return 0
+end
+
+local function resTierOf(inst, def)
+	local v = inst:FindFirstChild("Tier")
+	if v and (v:IsA("NumberValue") or v:IsA("IntValue")) then return math.max(1, math.ceil(v.Value)) end
+	local attr = inst:GetAttribute("Tier")
+	if type(attr) == "number" then return math.max(1, math.ceil(attr)) end
+	return def or 1
+end
+
+local function toolsOfCat(cat)
+	local out, kws = {}, CATS[cat]
+	if not kws then return out end
+	local function scan(container)
+		if not container then return end
+		for _, t in ipairs(container:GetChildren()) do
+			if t:IsA("Tool") then
+				local n = string.lower(t.Name)
+				for _, kw in ipairs(kws) do
+					if string.find(n, kw, 1, true) then out[#out + 1] = t break end
+				end
+			end
+		end
+	end
+	scan(char())
+	scan(LP:FindFirstChild("Backpack"))
+	return out
+end
+
+local function bestTool(cat, minTier)
+	local best, bestT = nil, -1
+	for _, t in ipairs(toolsOfCat(cat)) do
+		local tv = toolTierOf(t)
+		if tv >= (minTier or 1) and tv > bestT then best, bestT = t, tv end
+	end
+	return best
+end
+
+local function equipToolObj(t)
+	if not t then return nil end
+	local c = char()
+	if not c then return nil end
+	if t.Parent == c then return t end
+	pcall(function() t.Parent = c end)
+	task.wait(0.16)
+	return c:FindFirstChild(t.Name) or t
+end
+
+local function findTool(sub)
+	local c = char()
+	if c then
+		for _, t in ipairs(c:GetChildren()) do
+			if t:IsA("Tool") and string.find(string.lower(t.Name), sub, 1, true) then return t end
+		end
+	end
+	local bp = LP:FindFirstChild("Backpack")
+	if bp then
+		for _, t in ipairs(bp:GetChildren()) do
+			if t:IsA("Tool") and string.find(string.lower(t.Name), sub, 1, true) then return t end
+		end
+	end
+	return nil
+end
+
+local cocoWarned = false
+local function activateScissors()
+	local t = equipToolObj(findTool("scissors"))
+	if t then
+		pcall(function() t:Activate() end)
+		return true
+	end
+	return false
+end
+
+local function nearestRes(filter)
+	local spawns = workspace:FindFirstChild("ResourceSpawns")
+	if not spawns then return nil end
+	local best, bestD, bestCat, bestTier = nil, math.huge, nil, nil
+	for _, area in ipairs(spawns:GetChildren()) do
+		if area.Name ~= "ALL CHESTS" then
+			for _, region in ipairs(area:GetChildren()) do
+				local cur = region:FindFirstChild("CurrentResources")
+				if cur then
+					for _, inst in ipairs(cur:GetDescendants()) do
+						if inst:IsA("Model") or inst:IsA("BasePart") then
+							local part = partOf(inst)
+							if part and (not filter or string.find(string.lower(inst.Name), filter, 1, true)) then
+								local cat, def = resRule(inst.Name)
+								if cat then
+									local tier = resTierOf(inst, def)
+									if bestTool(cat, tier) then
+										local d = dist(part.Position)
+										if d < bestD then best, bestD, bestCat, bestTier = part, d, cat, tier end
+									end
+								end
+							end
+						end
+					end
+				end
+			end
+		end
+	end
+	return best, bestD, bestCat, bestTier
+end
+
+local function nearestChest()
+	local sp = workspace:FindFirstChild("ResourceSpawns")
+	local chests = sp and sp:FindFirstChild("ALL CHESTS")
+	if not chests then return nil end
+	local best, bd = nil, math.huge
+	for _, inst in ipairs(chests:GetDescendants()) do
+		if inst:IsA("Model") or inst:IsA("BasePart") then
+			local p = partOf(inst)
+			if p then local d = dist(p.Position) if d < bd then best, bd = p, d end end
+		end
+	end
+	return best
+end
+
+--==================== Движение ====================
+local origLight, flyBV, flyBG
+local function applyMovement()
+	local h = hum()
+	if h then
+		h.WalkSpeed = st.spd and 42 or 16
+		if st.fly then h.PlatformStand = true else h.PlatformStand = false end
+	end
+	if st.bright then
+		origLight = origLight or { b = Light.Brightness, t = Light.ClockTime, a = Light.Ambient }
+		Light.Brightness = 2 Light.ClockTime = 14 Light.Ambient = Color3.fromRGB(160, 160, 160)
+	elseif origLight then
+		Light.Brightness = origLight.b Light.ClockTime = origLight.t Light.Ambient = origLight.a
+	end
+end
+
+local function setFly(on)
+	local r, h = hrp(), hum()
+	if on and r and h then
+		h.PlatformStand = true
+		flyBG = Instance.new("BodyGyro", r) flyBG.P = 9e4 flyBG.MaxTorque = Vector3.new(9e9, 9e9, 9e9) flyBG.CFrame = r.CFrame
+		flyBV = Instance.new("BodyVelocity", r) flyBV.Velocity = Vector3.zero flyBV.MaxForce = Vector3.new(9e9, 9e9, 9e9)
+	else
+		if flyBV then flyBV:Destroy() flyBV = nil end
+		if flyBG then flyBG:Destroy() flyBG = nil end
+		if h then h.PlatformStand = false end
+	end
+end
+
+--==================== Расы ====================
+local function applyRace(name)
+	if not name then return end
+	local cc = RS:FindFirstChild("CharacterCustomization")
+	local setCustom = cc and cc:FindFirstChild("SetCustomization")
+	local startCustom = cc and cc:FindFirstChild("StartCustomize")
+	pcall(function() if startCustom then startCustom:InvokeServer() end end)
+	task.wait(0.12)
+	pcall(function() if setCustom then setCustom:FireServer("Race", name) end end)
+	task.wait(0.12)
+	pcall(function() if setCustom then setCustom:FireServer(name) end end)
+	notify("Раса: " .. name)
+end
+
+--==================== ВКЛАДКА 1: ESP ====================
+local function espBtn(text, key)
+	local b = btn(pgs[1], text .. ": ON", true)
 	bind(b.MouseButton1Click, function()
 		st[key] = not st[key]
 		tog(b, st[key], text)
 		if not st[key] then clearCat(key) end
 	end)
-	return b
 end
-espBtn(pgs[1], "Враги", "enemies")
-espBtn(pgs[1], "Ресурсы", "resources")
-espBtn(pgs[1], "Сундуки", "chests")
-espBtn(pgs[1], "НПС", "npcs")
-espBtn(pgs[1], "Порталы", "portals")
-espBtn(pgs[1], "Игроки", "players")
+espBtn("Враги", "enemies")
+espBtn("Ресурсы", "resources")
+espBtn("Сундуки", "chests")
+espBtn("НПС", "npcs")
+espBtn("Порталы", "portals")
+espBtn("Игроки", "players")
 
--- === ВКЛАДКА 2: ФАРМ И БОЙ ===
+--==================== ВКЛАДКА 2: ФАРМ И БОЙ ====================
 local bSwing = btn(pgs[2], "Авто-удар: OFF", true)
+local bReach = btn(pgs[2], "Дальний удар: OFF", false)
 local bCd = btn(pgs[2], "Убрать кулдаун: OFF", false)
-local bHit = btn(pgs[2], "Хитбокс меча: OFF", false)
+local bHit = btn(pgs[2], "Хитбокс (визуал): OFF", false)
 local bChest = btn(pgs[2], "Авто-сундуки: OFF", false)
 local bRes = btn(pgs[2], "Авто-ресурсы: OFF", false)
-local bFish = btn(pgs[2], "Авто-рыбалка [тест]: OFF", false)
+local bFish = btn(pgs[2], "Авто-рыбалка: OFF", false)
+local bCoco = btn(pgs[2], "Авто-какосы (ножницы): OFF", false)
+local bKill = btn(pgs[2], "Авто-килл: OFF", false)
 
 local szRow = Instance.new("Frame", pgs[2])
 szRow.Size = UDim2.new(1, 0, 0, 32) szRow.BackgroundColor3 = Color3.fromRGB(24, 24, 24)
@@ -314,145 +630,139 @@ bMin.BackgroundColor3 = Color3.fromRGB(36, 36, 36) bMin.TextColor3 = Color3.new(
 Instance.new("UICorner", bMin).CornerRadius = UDim.new(0, 7)
 
 local szBox = Instance.new("TextBox", szRow)
-szBox.Size = UDim2.new(1, -142, 1, 0) szBox.Position = UDim2.new(0, 46, 0, 0) szBox.BackgroundTransparency = 1
+szBox.Size = UDim2.new(1, -100, 1, 0) szBox.Position = UDim2.new(0, 46, 0, 0) szBox.BackgroundTransparency = 1
 szBox.TextColor3 = Color3.fromRGB(245, 245, 245) szBox.Font = Enum.Font.GothamBold szBox.TextSize = 11
-szBox.Text = "x" .. st.hitboxScale szBox.PlaceholderText = "1 - 10"
+szBox.Text = "x" .. st.hitboxScale szBox.PlaceholderText = "1"
 
-local bMax = Instance.new("TextButton", szRow)
-bMax.Size = UDim2.new(0, 44, 1, 0) bMax.Position = UDim2.new(1, -92, 0, 0) bMax.Text = "x10" bMax.Font = Enum.Font.GothamBlack bMax.TextSize = 11
-bMax.BackgroundColor3 = Color3.fromRGB(45, 45, 45) bMax.TextColor3 = Color3.fromRGB(255, 215, 70)
-Instance.new("UICorner", bMax).CornerRadius = UDim.new(0, 7)
+local bPlus = Instance.new("TextButton", szRow)
+bPlus.Size = UDim2.new(0, 44, 1, 0) bPlus.Position = UDim2.new(1, -44, 0, 0) bPlus.Text = "+1" bPlus.Font = Enum.Font.GothamBlack bPlus.TextSize = 11
+bPlus.BackgroundColor3 = Color3.fromRGB(36, 36, 36) bPlus.TextColor3 = Color3.new(1, 1, 1)
+Instance.new("UICorner", bPlus).CornerRadius = UDim.new(0, 7)
 
-local bPls = Instance.new("TextButton", szRow)
-bPls.Size = UDim2.new(0, 44, 1, 0) bPls.Position = UDim2.new(1, -44, 0, 0) bPls.Text = "+1" bPls.Font = Enum.Font.GothamBlack bPls.TextSize = 11
-bPls.BackgroundColor3 = Color3.fromRGB(245, 245, 245) bPls.TextColor3 = Color3.fromRGB(10, 10, 10)
-Instance.new("UICorner", bPls).CornerRadius = UDim.new(0, 7)
-
-local function setScale(v)
-	st.hitboxScale = math.clamp(math.floor(tonumber(v) or st.hitboxScale), 1, 10)
+local function reHitbox()
+	local c = char()
+	local t = c and c:FindFirstChildOfClass("Tool")
+	if t then applyCombat(t) end
 	szBox.Text = "x" .. st.hitboxScale
 end
-bind(bMin.MouseButton1Click, function() setScale(st.hitboxScale - 1) end)
-bind(bPls.MouseButton1Click, function() setScale(st.hitboxScale + 1) end)
-bind(bMax.MouseButton1Click, function() setScale(10) end)
-bind(szBox.FocusLost, function() setScale((szBox.Text:gsub("x", ""))) end)
+
+bind(bMin.MouseButton1Click, function() st.hitboxScale = math.max(1, st.hitboxScale - 1) reHitbox() end)
+bind(bPlus.MouseButton1Click, function() st.hitboxScale = math.min(20, st.hitboxScale + 1) reHitbox() end)
+bind(szBox.FocusLost, function()
+	local n = tonumber((szBox.Text:gsub("[^%d%.]", "")))
+	if n then st.hitboxScale = math.clamp(n, 1, 20) end
+	reHitbox()
+end)
 
 bind(bSwing.MouseButton1Click, function() st.autoSwing = not st.autoSwing tog(bSwing, st.autoSwing, "Авто-удар") end)
-bind(bChest.MouseButton1Click, function() st.autoChest = not st.autoChest tog(bChest, st.autoChest, "Авто-сундуки") end)
-bind(bRes.MouseButton1Click, function() st.autoRes = not st.autoRes tog(bRes, st.autoRes, "Авто-ресурсы") end)
-bind(bFish.MouseButton1Click, function() st.autoFish = not st.autoFish tog(bFish, st.autoFish, "Авто-рыбалка [тест]") end)
-
-local hbBase, cdBase = setmetatable({}, { __mode = "k" }), setmetatable({}, { __mode = "k" })
-local CD_FIELDS = { "Cooldown", "Cooldown2", "Endlag", "ChargeTime", "ReloadTime" }
-
-local function hitboxOf(t) return t:FindFirstChild("HitBox") or t:FindFirstChild("Hitbox") or t:FindFirstChild("HitboxPart") end
-
-local function applyHit(t)
-	local hb = hitboxOf(t)
-	if not hb or not hb:IsA("BasePart") then return end
-	if not hbBase[hb] then hbBase[hb] = hb.Size end
-	pcall(function()
-		hb.Size = hbBase[hb] * st.hitboxScale
-		hb.CanCollide = false hb.CanTouch = true hb.Transparency = 0.85
-	end)
-end
-
-local function restoreHit(t)
-	local hb = hitboxOf(t)
-	if not hb then return end
-	if hbBase[hb] then pcall(function() hb.Size = hbBase[hb] end) hbBase[hb] = nil end
-end
-
-local function applyCd(t)
-	local store = cdBase[t]
-	if not store then store = {} cdBase[t] = store end
-	for _, f in ipairs(CD_FIELDS) do
-		local v = t:FindFirstChild(f)
-		if v and v:IsA("ValueBase") and type(v.Value) == "number" then
-			if store[f] == nil then store[f] = v.Value end
-			pcall(function() v.Value = 0 end)
-		end
-	end
-end
-
-local function restoreCd(t)
-	local store = cdBase[t]
-	if not store then return end
-	for f, v in pairs(store) do
-		local o = t:FindFirstChild(f)
-		if o and o:IsA("ValueBase") then pcall(function() o.Value = v end) end
-	end
-	cdBase[t] = nil
-end
-
+bind(bReach.MouseButton1Click, function() st.reach = not st.reach tog(bReach, st.reach, "Дальний удар") end)
 bind(bCd.MouseButton1Click, function()
 	st.noCd = not st.noCd tog(bCd, st.noCd, "Убрать кулдаун")
-	local c = char() local t = c and c:FindFirstChildOfClass("Tool")
-	if t then if st.noCd then applyCd(t) else restoreCd(t) end end
+	local c = char()
+	local t = c and c:FindFirstChildOfClass("Tool")
+	if t then applyCd(t) end
+end)
+bind(bHit.MouseButton1Click, function() st.hitbox = not st.hitbox tog(bHit, st.hitbox, "Хитбокс (визуал)") reHitbox() end)
+bind(bChest.MouseButton1Click, function() st.autoChest = not st.autoChest tog(bChest, st.autoChest, "Авто-сундуки") end)
+bind(bRes.MouseButton1Click, function() st.autoRes = not st.autoRes tog(bRes, st.autoRes, "Авто-ресурсы") end)
+bind(bFish.MouseButton1Click, function() st.autoFish = not st.autoFish tog(bFish, st.autoFish, "Авто-рыбалка") end)
+bind(bCoco.MouseButton1Click, function() st.autoCoco = not st.autoCoco tog(bCoco, st.autoCoco, "Авто-какосы (ножницы)") end)
+bind(bKill.MouseButton1Click, function() st.autoKill = not st.autoKill tog(bKill, st.autoKill, "Авто-килл") end)
+
+-- фильтр врагов
+local killHdr = Instance.new("TextLabel", pgs[2])
+killHdr.Size = UDim2.new(1, 0, 0, 16) killHdr.BackgroundTransparency = 1 killHdr.Text = "Кого бить (пусто = всех)"
+killHdr.Font = Enum.Font.GothamBold killHdr.TextSize = 10 killHdr.TextColor3 = Color3.fromRGB(170, 170, 170) killHdr.TextXAlignment = Enum.TextXAlignment.Left
+
+local killList = Instance.new("Frame", pgs[2])
+killList.Size = UDim2.new(1, 0, 0, 0) killList.AutomaticSize = Enum.AutomaticSize.Y killList.BackgroundTransparency = 1
+Instance.new("UIListLayout", killList).Padding = UDim.new(0, 3)
+
+local function buildKillList()
+	for _, c in ipairs(killList:GetChildren()) do if c:IsA("TextButton") then c:Destroy() end end
+	local et = RS:FindFirstChild("EnemyTypes")
+	if not et then return end
+	local n = 0
+	for _, e in ipairs(et:GetChildren()) do
+		if n >= 60 then break end
+		local b = btn(killList, e.Name .. (st.killFilter[e.Name] and " ✓" or ""), st.killFilter[e.Name] == true)
+		b.Size = UDim2.new(1, 0, 0, 22)
+		bind(b.MouseButton1Click, function()
+			if st.killFilter[e.Name] then st.killFilter[e.Name] = nil else st.killFilter[e.Name] = true end
+			local on = st.killFilter[e.Name] == true
+			b.Text = e.Name .. (on and " ✓" or "")
+			b.BackgroundColor3 = on and Color3.fromRGB(245, 245, 245) or Color3.fromRGB(24, 24, 24)
+			b.TextColor3 = on and Color3.fromRGB(10, 10, 10) or Color3.fromRGB(240, 240, 240)
+		end)
+		n += 1
+	end
+end
+
+local bKillRefresh = btn(pgs[2], "Обновить список врагов", false)
+bind(bKillRefresh.MouseButton1Click, buildKillList)
+
+-- расы
+local raceHdr = Instance.new("TextLabel", pgs[2])
+raceHdr.Size = UDim2.new(1, 0, 0, 16) raceHdr.BackgroundTransparency = 1 raceHdr.Text = "Раса"
+raceHdr.Font = Enum.Font.GothamBold raceHdr.TextSize = 10 raceHdr.TextColor3 = Color3.fromRGB(170, 170, 170) raceHdr.TextXAlignment = Enum.TextXAlignment.Left
+
+local raceList = Instance.new("Frame", pgs[2])
+raceList.Size = UDim2.new(1, 0, 0, 0) raceList.AutomaticSize = Enum.AutomaticSize.Y raceList.BackgroundTransparency = 1
+Instance.new("UIListLayout", raceList).Padding = UDim.new(0, 3)
+
+local bRaceApply = btn(pgs[2], "Получить выбранную расу", false)
+bind(bRaceApply.MouseButton1Click, function()
+	if st.raceSel then applyRace(st.raceSel) else notify("Раса не выбрана") end
 end)
 
-bind(bHit.MouseButton1Click, function()
-	st.hitbox = not st.hitbox tog(bHit, st.hitbox, "Хитбокс меча")
-	local c = char() local t = c and c:FindFirstChildOfClass("Tool")
-	if t then if st.hitbox then applyHit(t) else restoreHit(t) end end
-end)
+local function buildRaces()
+	for _, c in ipairs(raceList:GetChildren()) do if c:IsA("TextButton") then c:Destroy() end end
+	local cc = RS:FindFirstChild("CharacterCustomization")
+	local races = cc and cc:FindFirstChild("Races")
+	if not races then return end
+	for _, r in ipairs(races:GetChildren()) do
+		local b = btn(raceList, r.Name, st.raceSel == r.Name)
+		b.Size = UDim2.new(1, 0, 0, 22)
+		bind(b.MouseButton1Click, function()
+			st.raceSel = r.Name
+			for _, o in ipairs(raceList:GetChildren()) do
+				if o:IsA("TextButton") then
+					local on = o.Text == r.Name
+					o.BackgroundColor3 = on and Color3.fromRGB(245, 245, 245) or Color3.fromRGB(24, 24, 24)
+					o.TextColor3 = on and Color3.fromRGB(10, 10, 10) or Color3.fromRGB(240, 240, 240)
+				end
+			end
+		end)
+	end
+end
+buildRaces()
 
--- === ВКЛАДКА 3: ДВИЖЕНИЕ ===
-local bSpd = btn(pgs[3], "Скорость 40: OFF", true)
-local bNc = btn(pgs[3], "Сквозь стены: OFF", false)
+--==================== ВКЛАДКА 3: ДВИЖЕНИЕ ====================
+local bSpd = btn(pgs[3], "Скорость 42: OFF", true)
+local bNoclip = btn(pgs[3], "Ноклип: OFF", false)
 local bFly = btn(pgs[3], "Полёт: OFF", false)
-local bVoid = btn(pgs[3], "Защита от пустоты: OFF", false)
+local bVoid = btn(pgs[3], "Анти-пустота: OFF", false)
 local bAfk = btn(pgs[3], "Анти-АФК: OFF", false)
-local bLight = btn(pgs[3], "Яркая сцена: OFF", false)
+local bBright = btn(pgs[3], "Яркая сцена: OFF", false)
 
-local origLight = nil
-local flyBV, flyBG
-
-bind(bSpd.MouseButton1Click, function()
-	st.spd = not st.spd tog(bSpd, st.spd, "Скорость 40")
-	local h = hum() if h and not st.spd then h.WalkSpeed = 16 end
-end)
-bind(bNc.MouseButton1Click, function()
-	st.noclip = not st.noclip tog(bNc, st.noclip, "Сквозь стены")
-	if not st.noclip and char() then for _, v in ipairs(char():GetDescendants()) do if v:IsA("BasePart") then v.CanCollide = true end end end
-end)
+bind(bSpd.MouseButton1Click, function() st.spd = not st.spd tog(bSpd, st.spd, "Скорость 42") applyMovement() end)
+bind(bNoclip.MouseButton1Click, function() st.noclip = not st.noclip tog(bNoclip, st.noclip, "Ноклип") end)
+bind(bFly.MouseButton1Click, function() st.fly = not st.fly tog(bFly, st.fly, "Полёт") setFly(st.fly) end)
 bind(bVoid.MouseButton1Click, function()
-	st.antiVoid = not st.antiVoid tog(bVoid, st.antiVoid, "Защита от пустоты")
+	st.antiVoid = not st.antiVoid tog(bVoid, st.antiVoid, "Анти-пустота")
 	if st.antiVoid then pcall(function() workspace.FallenPartsDestroyHeight = -500 end) end
 end)
 bind(bAfk.MouseButton1Click, function() st.antiAfk = not st.antiAfk tog(bAfk, st.antiAfk, "Анти-АФК") end)
-bind(bLight.MouseButton1Click, function()
-	st.bright = not st.bright tog(bLight, st.bright, "Яркая сцена")
-	if st.bright then
-		origLight = origLight or { b = Light.Brightness, t = Light.ClockTime, a = Light.Ambient }
-		Light.Brightness = 2 Light.ClockTime = 14 Light.Ambient = Color3.fromRGB(160, 160, 160)
-	elseif origLight then
-		Light.Brightness = origLight.b Light.ClockTime = origLight.t Light.Ambient = origLight.a
-	end
-end)
-bind(bFly.MouseButton1Click, function()
-	st.fly = not st.fly tog(bFly, st.fly, "Полёт")
-	local c = char() local r = c and c:FindFirstChild("HumanoidRootPart") local h = c and c:FindFirstChildOfClass("Humanoid")
-	if st.fly and r and h then
-		h.PlatformStand = true
-		flyBG = Instance.new("BodyGyro", r) flyBG.P = 9e4 flyBG.MaxTorque = Vector3.new(9e9, 9e9, 9e9) flyBG.CFrame = r.CFrame
-		flyBV = Instance.new("BodyVelocity", r) flyBV.Velocity = Vector3.zero flyBV.MaxForce = Vector3.new(9e9, 9e9, 9e9)
-	else
-		if flyBV then flyBV:Destroy() flyBV = nil end
-		if flyBG then flyBG:Destroy() flyBG = nil end
-		if h then h.PlatformStand = false end
-	end
-end)
+bind(bBright.MouseButton1Click, function() st.bright = not st.bright tog(bBright, st.bright, "Яркая сцена") applyMovement() end)
 
--- === ВКЛАДКА 4: ТЕЛЕПОРТЫ ===
-local tpBtn = btn(pgs[4], "Обновить список точек", true)
+--==================== ВКЛАДКА 4: ТЕЛЕПОРТЫ ====================
+local bTpRefresh = btn(pgs[4], "Обновить точки", true)
 local tpList = Instance.new("Frame", pgs[4])
-tpList.Size = UDim2.new(1, 0, 0, 0)
-tpList.AutomaticSize = Enum.AutomaticSize.Y
-tpList.BackgroundTransparency = 1
-Instance.new("UIListLayout", tpList).Padding = UDim.new(0, 4)
+tpList.Size = UDim2.new(1, 0, 0, 0) tpList.AutomaticSize = Enum.AutomaticSize.Y tpList.BackgroundTransparency = 1
+Instance.new("UIListLayout", tpList).Padding = UDim.new(0, 3)
 
 local function buildDests()
+	for _, c in ipairs(tpList:GetChildren()) do if c:IsA("TextButton") then c:Destroy() end end
 	local list = {}
 	local wp = workspace:FindFirstChild("TeleportWaypoints")
 	if wp then for _, m in ipairs(wp:GetChildren()) do
@@ -461,150 +771,181 @@ local function buildDests()
 	end end
 	local ar = workspace:FindFirstChild("Areas")
 	if ar then for _, a in ipairs(ar:GetChildren()) do
-		local sm = a:FindFirstChild("Spawn")
-		local sp = sm and sm:FindFirstChild("Spawn")
+		local sp = a:FindFirstChild("Spawn") and a.Spawn:FindFirstChild("Spawn")
 		if sp and sp:IsA("BasePart") then list[#list + 1] = { n = a.Name, p = sp.Position, k = a:GetAttribute("CanWarp") and "зона" or "зона*" } end
 	end end
 	local po = workspace:FindFirstChild("Portals")
 	if po then for _, o in ipairs(po:GetChildren()) do
-		local p = o:FindFirstChild("Portal")
-		if p and p:IsA("BasePart") then list[#list + 1] = { n = o.Name, p = p.Position, k = "портал" } end
+		local pt = o:FindFirstChild("Portal")
+		if pt and pt:IsA("BasePart") then list[#list + 1] = { n = o.Name, p = pt.Position, k = "портал" } end
 	end end
 	table.sort(list, function(a, b) return a.n < b.n end)
-	return list
-end
-
-local function rebuildDests()
-	for _, c in ipairs(tpList:GetChildren()) do if c:IsA("TextButton") then c:Destroy() end end
-	local d = buildDests()
-	if #d == 0 then
-		local l = Instance.new("TextLabel", tpList)
-		l.Size = UDim2.new(1, 0, 0, 20) l.BackgroundTransparency = 1 l.Text = "Точки не найдены"
-		l.Font = Enum.Font.Gotham l.TextSize = 10 l.TextColor3 = Color3.fromRGB(150, 155, 165) l.TextXAlignment = Enum.TextXAlignment.Left
-		return
-	end
-	for _, e in ipairs(d) do
-		local b = Instance.new("TextButton", tpList)
-		b.Size = UDim2.new(1, 0, 0, 26) b.BackgroundColor3 = Color3.fromRGB(20, 20, 20) b.Text = ""
-		Instance.new("UICorner", b).CornerRadius = UDim.new(0, 6)
-		local l = Instance.new("TextLabel", b)
-		l.Size = UDim2.new(1, -60, 1, 0) l.Position = UDim2.new(0, 8, 0, 0) l.BackgroundTransparency = 1
-		l.Text = e.n l.Font = Enum.Font.GothamBold l.TextSize = 10 l.TextColor3 = Color3.fromRGB(235, 235, 235)
-		l.TextXAlignment = Enum.TextXAlignment.Left l.TextTruncate = Enum.TextTruncate.AtEnd
-		local k = Instance.new("TextLabel", b)
-		k.Size = UDim2.new(0, 52, 1, 0) k.Position = UDim2.new(1, -56, 0, 0) k.BackgroundTransparency = 1
-		k.Text = e.k k.Font = Enum.Font.Gotham k.TextSize = 9 k.TextColor3 = Color3.fromRGB(130, 136, 146)
-		k.TextXAlignment = Enum.TextXAlignment.Right
-		bind(b.MouseButton1Click, function() tp(e.p, e.n) end)
+	for _, d in ipairs(list) do
+		local b = btn(tpList, d.n .. "  [" .. d.k .. "]", false)
+		b.Size = UDim2.new(1, 0, 0, 22)
+		bind(b.MouseButton1Click, function() tp(d.p, d.n) end)
 	end
 end
-bind(tpBtn.MouseButton1Click, rebuildDests)
-rebuildDests()
+bind(bTpRefresh.MouseButton1Click, buildDests)
 
---==================== ЛОГИКА ====================
-local lastSafe = CFrame.new(0, 35, 0)
-local espT, farmT, fishT = 0, 0, 0
+--==================== Циклы ====================
+bind(CB.MouseButton1Click, function()
+	for _, c in ipairs(conns) do pcall(function() c:Disconnect() end) end
+	pcall(function() if flyBV then flyBV:Destroy() end end)
+	pcall(function() if flyBG then flyBG:Destroy() end end)
+	SG:Destroy()
+end)
 
-local function nearest(folder)
-	local best, bd = nil, math.huge
-	if not folder then return nil end
-	for _, i in ipairs(folder:GetDescendants()) do
-		if i:IsA("Model") or i:IsA("BasePart") then
-			local p = partOf(i)
-			if p then local d = dist(p.Position) if d < bd then best, bd = p, d end end
+task.spawn(function()
+	while SG.Parent do
+		if st.enemies or st.resources or st.chests or st.npcs or st.portals or st.players then
+			pcall(espTick)
+			task.wait(0.7)
+		else
+			task.wait(0.4)
 		end
-	end
-	return best, bd
-end
-
-local function nearestChest()
-	local s = workspace:FindFirstChild("ResourceSpawns")
-	return nearest(s and s:FindFirstChild("ALL CHESTS"))
-end
-
-local function nearestRes()
-	local s = workspace:FindFirstChild("ResourceSpawns")
-	if not s then return nil end
-	local best, bd = nil, math.huge
-	for _, a in ipairs(s:GetChildren()) do
-		if a.Name ~= "ALL CHESTS" then for _, r in ipairs(a:GetChildren()) do
-			local c = r:FindFirstChild("CurrentResources")
-			if c then local p, d = nearest(c) if p and d < bd then best, bd = p, d end end
-		end end
-	end
-	return best, bd
-end
-
-local function activate()
-	local c = char() if not c then return end
-	local t = c:FindFirstChildOfClass("Tool")
-	if not t then
-		local bp = LP:FindFirstChild("Backpack")
-		local bt = bp and bp:FindFirstChildOfClass("Tool")
-		if bt then local h = hum() if h then pcall(function() bt.Parent = c end) end t = bt end
-	end
-	if t then pcall(function() t:Activate() end) end
-end
-
-local remotes = RS:FindFirstChild("ClientRemotes")
-local catchFish = remotes and remotes:FindFirstChild("Character") and remotes.Character:FindFirstChild("CatchFish")
-
-local hbConn
-hbConn = bind(Run.Heartbeat, function(dt)
-	if not SG.Parent then hbConn:Disconnect() return end
-	local c, r, h = char(), hrp(), hum()
-	if not r or not h then return end
-
-	if h.FloorMaterial ~= Enum.Material.Air and r.Position.Y > 0 then lastSafe = r.CFrame end
-	if st.antiVoid and r.Position.Y < -20 then
-		r.AssemblyLinearVelocity = Vector3.zero
-		r.AssemblyAngularVelocity = Vector3.zero
-		r.CFrame = lastSafe + Vector3.new(0, 4, 0)
-	end
-
-	if st.spd and h.WalkSpeed < 40 then h.WalkSpeed = 40 end
-	if st.noclip then for _, v in ipairs(c:GetDescendants()) do if v:IsA("BasePart") then v.CanCollide = false end end end
-	if st.fly and flyBV and flyBG then
-		local cam = workspace.CurrentCamera flyBG.CFrame = cam.CFrame
-		flyBV.Velocity = (h.MoveDirection.Magnitude > 0) and (cam.CFrame.LookVector * 55) or Vector3.zero
-	end
-
-	for _, t in ipairs(c:GetChildren()) do
-		if t:IsA("Tool") then
-			if st.autoSwing then pcall(function() t:Activate() end) end
-			if st.hitbox then applyHit(t) end
-			if st.noCd then applyCd(t) end
-		end
-	end
-
-	espT = espT + dt
-	if espT >= 0.4 then
-		espT = 0
-		if st.enemies or st.resources or st.chests or st.npcs or st.portals or st.players then pcall(refreshEsp) end
-	end
-
-	farmT = farmT + dt
-	if farmT >= 1.2 then
-		farmT = 0
-		if st.autoChest then
-			local ch = nearestChest()
-			if ch then tp(ch.Position, nil) end
-		elseif st.autoRes then
-			local rs, d = nearestRes()
-			if rs then
-				if d and d > 12 then tp(rs.Position, nil) else activate() end
-			end
-		end
-	end
-
-	fishT = fishT + dt
-	if fishT >= 1.2 then
-		fishT = 0
-		if st.autoFish and catchFish then pcall(function() catchFish:FireServer() end) end
 	end
 end)
 
-bind(P.LocalPlayer.Idled, function()
+task.spawn(function()
+	while SG.Parent do
+		local c = char()
+		if c and st.noclip then
+			for _, p in ipairs(c:GetDescendants()) do
+				if p:IsA("BasePart") and p.CanCollide then p.CanCollide = false end
+			end
+		end
+		if st.autoSwing then
+			local t = c and c:FindFirstChildOfClass("Tool")
+			if t then pcall(function() t:Activate() end) end
+		end
+		task.wait(0.2)
+	end
+end)
+
+task.spawn(function()
+	while SG.Parent do
+		if st.reach or st.autoKill then
+			local tgt = nearestEnemy(st.autoKill and 400 or st.reachRange)
+			if tgt then
+				local ok = strikeTarget(tgt)
+				if ok then addHubStat("kills") end
+				task.wait(0.18)
+			else
+				task.wait(0.4)
+			end
+		else
+			task.wait(0.4)
+		end
+	end
+end)
+
+task.spawn(function()
+	while SG.Parent do
+		if st.autoChest then
+			local ch = nearestChest()
+			if ch then tp(ch.Position, nil) task.wait(1.3) else task.wait(2) end
+		else
+			task.wait(0.6)
+		end
+	end
+end)
+
+local noToolWarned = false
+task.spawn(function()
+	while SG.Parent do
+		if st.autoRes then
+			local res, d, cat, tier = nearestRes(nil)
+			if res and cat then
+				noToolWarned = false
+				local tool = bestTool(cat, tier)
+				if tool then
+					equipToolObj(tool)
+					if d > 12 then
+						tp(res.Position, nil)
+						task.wait(0.7)
+					else
+						pcall(function() tool:Activate() end)
+						task.wait(0.45)
+					end
+				else
+					task.wait(0.5)
+				end
+			else
+				if not noToolWarned then
+					noToolWarned = true
+					notify("Нет инструмента нужного типа/тира под ресурсы")
+				end
+				task.wait(1.5)
+			end
+		else
+			noToolWarned = false
+			task.wait(0.6)
+		end
+	end
+end)
+
+task.spawn(function()
+	local charRem = RS:FindFirstChild("ClientRemotes")
+	local ch = charRem and charRem:FindFirstChild("Character")
+	local catchFish = ch and ch:FindFirstChild("CatchFish")
+	while SG.Parent do
+		if st.autoFish and catchFish then
+			pcall(function() catchFish:FireServer() end)
+			task.wait(1.2)
+		else
+			task.wait(0.5)
+		end
+	end
+end)
+
+task.spawn(function()
+	while SG.Parent do
+		if st.autoCoco then
+			local bay = workspace:FindFirstChild("ResourceSpawns") and workspace.ResourceSpawns:FindFirstChild("Coconut Bay")
+			local target, d
+			if bay then
+				for _, region in ipairs(bay:GetChildren()) do
+					local cur = region:FindFirstChild("CurrentResources")
+					if cur then
+						for _, inst in ipairs(cur:GetDescendants()) do
+							if inst:IsA("Model") or inst:IsA("BasePart") then
+								local part = partOf(inst)
+								if part and string.find(string.lower(inst.Name), "golden coconut", 1, true) then
+									local dd = dist(part.Position)
+									if not d or dd < d then target, d = part, dd end
+								end
+							end
+						end
+					end
+				end
+			end
+			if not target then target, d = nearestRes("coconut") end
+
+			if target then
+				if d and d > 12 then
+					tp(target.Position, nil)
+				elseif activateScissors() then
+					cocoWarned = false
+				elseif not cocoWarned then
+					cocoWarned = true
+					notify("Нужны ножницы (Scissors) в рюкзаке")
+				end
+				task.wait(0.6)
+			else
+				local region = bay and bay:FindFirstChild("SpawnRegion")
+				if region and region:IsA("BasePart") and dist(region.Position) > 25 then
+					tp(region.Position, nil)
+				end
+				task.wait(1.5)
+			end
+		else
+			task.wait(0.6)
+		end
+	end
+end)
+
+bind(LP.Idled, function()
 	if st.antiAfk then
 		pcall(function()
 			local vu = game:GetService("VirtualUser")
@@ -615,21 +956,19 @@ bind(P.LocalPlayer.Idled, function()
 end)
 
 bind(LP.CharacterAdded, function(ch)
-	table.clear(hbBase)
 	task.wait(1)
-	local h = ch:FindFirstChildOfClass("Humanoid")
-	if h then h.WalkSpeed = st.spd and 40 or 16 end
-	bind(ch.ChildAdded, function(o) if o:IsA("Tool") then task.wait(0.1) if st.hitbox then applyHit(o) end if st.noCd then applyCd(o) end end end)
-	bind(ch.ChildRemoved, function(o) if o:IsA("Tool") then restoreHit(o) restoreCd(o) end end)
+	applyMovement()
+	bind(ch.ChildAdded, function(c)
+		if c:IsA("Tool") then
+			task.wait(0.1)
+			applyCombat(c)
+		end
+	end)
 end)
 
-bind(CB.MouseButton1Click, function()
-	for _, cn in ipairs(conns) do if cn.Connected then pcall(function() cn:Disconnect() end) end end
-	for o in pairs(tagged) do clearTag(o) end
-	if flyBV then flyBV:Destroy() end
-	if flyBG then flyBG:Destroy() end
-	if origLight then Light.Brightness = origLight.b Light.ClockTime = origLight.t Light.Ambient = origLight.a end
-	SG:Destroy()
-end)
-
-print("[CoolHub] Studlands · build studlands-base загружен")
+local cc = char()
+if cc then
+	for _, c in ipairs(cc:GetChildren()) do
+		if c:IsA("Tool") then pcall(applyCombat, c) end
+	end
+end
