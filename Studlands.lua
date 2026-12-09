@@ -1,6 +1,6 @@
---[[ CoolHub // Studlands FE  build: 2026-12-09-6 ]]
+--[[ CoolHub // Studlands FE  build: 2026-12-09-7 ]]
 
-local BUILD = "2026-12-09-6"
+local BUILD = "2026-12-09-7"
 
 local P, CG, RS, Run, UIS = game:GetService("Players"), game:GetService("CoreGui"), game:GetService("ReplicatedStorage"), game:GetService("RunService"), game:GetService("UserInputService")
 local SGui, Light, Tween = game:GetService("StarterGui"), game:GetService("Lighting"), game:GetService("TweenService")
@@ -158,7 +158,7 @@ local st = {
 	enemies = true, resources = true, chests = true, npcs = false, portals = true, players = true,
 	hitbox = false, hitboxScale = 3, noCd = false, autoSwing = false, reach = false, reachRange = 60,
 	autoChest = false, autoRes = false, autoFish = false, autoCoco = false, autoKill = false, autoBone = false,
-	boneGoal = 10,
+	boneGoal = 10, hold = false,
 	killFilter = {}, raceSel = nil, autoQuest = false,
 	spd = false, noclip = false, fly = false, antiVoid = false, antiAfk = false, bright = false
 }
@@ -384,7 +384,7 @@ end
 
 local badEnemy = {}
 
-local function nearestEnemy(maxR, boneMode)
+local function nearestEnemy(maxR, boneMode, minScore)
 	local areas = workspace:FindFirstChild("Areas")
 	if not areas then return nil end
 	local best, bd, bs = nil, maxR or st.reachRange, -1
@@ -396,7 +396,7 @@ local function nearestEnemy(maxR, boneMode)
 					local sc, pass = 0, false
 					if boneMode then
 						sc = boneScore(m.Name)
-						pass = sc > 0
+						pass = sc >= (minScore or 1)
 					else
 						pass = matchesFilter(m.Name)
 					end
@@ -720,14 +720,30 @@ local RACES = {
 	["Sea Dweller"] = { perk = "Lure +5%, Resilience +5%, 20% двойной улов", how = "Heart of the Sea на Water Pedestal, Coconut Bay" }
 }
 
+local function raceNameNow()
+	local pc = workspace:FindFirstChild("PlayerCharacters")
+	local me = pc and pc:FindFirstChild(LP.Name)
+	for _, root in ipairs({ me, char() }) do
+		if root then
+			local rm = root:FindFirstChild("RaceModel")
+			if rm then return rm.Name end
+			local rv = root:FindFirstChild("Race") or root:FindFirstChild("RaceName")
+			if rv and rv:IsA("StringValue") then return rv.Value end
+		end
+	end
+	return nil
+end
+
 local function raceSig()
 	local pc = workspace:FindFirstChild("PlayerCharacters")
 	local me = pc and pc:FindFirstChild(LP.Name)
 	local rm = me and me:FindFirstChild("RaceModel")
-	if not rm then return "nil" end
 	local parts = 0
-	for _, c in ipairs(rm:GetDescendants()) do parts += 1 end
-	return rm.Name .. ":" .. parts
+	if rm then
+		for _, c in ipairs(rm:GetDescendants()) do parts += 1 end
+		return rm.Name .. ":" .. parts
+	end
+	return tostring(raceNameNow()) .. ":" .. tostring(char() and #char():GetChildren())
 end
 
 local function guiPath(...)
@@ -737,6 +753,26 @@ local function guiPath(...)
 		node = node:FindFirstChild(n)
 	end
 	return node
+end
+
+local function raceUi()
+	return guiPath("MainUI", "Menus", "Customize")
+end
+
+local function deepBtn(root, words)
+	if not root then return nil end
+	local n = 0
+	for _, d in ipairs(root:GetDescendants()) do
+		n += 1
+		if n > 800 then break end
+		if d:IsA("TextButton") or d:IsA("ImageButton") then
+			local nm = string.lower(d.Name)
+			for _, w in ipairs(words) do
+				if w ~= "" and string.find(nm, w, 1, true) then return d end
+			end
+		end
+	end
+	return nil
 end
 
 local function customSpot()
@@ -751,49 +787,126 @@ local function customSpot()
 end
 
 local function hasBone()
-	return findTool("red bone") or findTool("strange bone") or findTool("bone")
+	local t = findTool("red bone") or findTool("strange bone")
+	if t then return t end
+	for _, cont in ipairs({ char(), LP:FindFirstChild("Backpack") }) do
+		if cont then
+			for _, x in ipairs(cont:GetChildren()) do
+				local nm = string.lower(x.Name)
+				if string.find(nm, "bone", 1, true) and not string.find(nm, "meal", 1, true) then return x end
+			end
+		end
+	end
+	return nil
 end
 
 local function applyRace(name)
 	if not name then return end
+	if st.hold then notify("Применение уже идёт") return false end
 
 	local spot = customSpot()
-	if not spot then
-		notify("Кастомайзер не найден")
-		return false
+	if not spot then notify("Кастомайзер не найден") return false end
+	if not hasBone() then notify("Нужна красная кость") return false end
+
+	local function finish(res, holdMs)
+		if holdMs then
+			task.delay(holdMs, function() st.hold = false end)
+		else
+			st.hold = false
+		end
+		return res
 	end
-	if dist(spot.Position) > 25 then
-		tp(spot.Position, "кастомайзер")
+
+	st.hold = true
+	exitLock(true)
+	tp(spot.Position, nil)
+	task.wait(1.3)
+	if dist(spot.Position) > 22 then
+		tp(spot.Position, nil)
 		task.wait(1)
 	end
 
-	if not hasBone() then
-		notify("Нужна красная кость")
-		return false
-	end
+	local before = raceSig()
 
 	local cc = RS:FindFirstChild("CharacterCustomization")
 	local startCustom = cc and cc:FindFirstChild("StartCustomize")
 	local setCustom = cc and cc:FindFirstChild("SetCustomization")
-	if not setCustom then notify("Нет ремота SetCustomization") return false end
 
-	local before = raceSig()
 	pcall(function() if startCustom then startCustom:InvokeServer() end end)
-	task.wait(0.6)
 
-	local variants = { { "Race", name }, { name }, { name, true } }
-	for _, v in ipairs(variants) do
-		pcall(function() setCustom:FireServer(table.unpack(v)) end)
-		task.wait(0.5)
-		local cont = guiPath("MainUI", "Menus", "Customize", "Continue")
-		if cont and cont.Visible then clickBtn(cont) task.wait(0.4) end
-		if raceSig() ~= before then
-			notify("Раса применена: " .. name)
-			return true
+	local ui
+	for _ = 1, 25 do
+		ui = raceUi()
+		if ui and ui.Visible then break end
+		task.wait(0.2)
+	end
+
+	if not ui then
+		local map = workspace:FindFirstChild("MAP")
+		local ccMap = map and map:FindFirstChild("CharacterCustomization")
+		local model = ccMap and ccMap:FindFirstChild("CustomizeCharacter")
+		if model then
+			for _, pr in ipairs(model:GetDescendants()) do
+				if pr:IsA("ProximityPrompt") then
+					pcall(function() pr:InputHoldBegin() end)
+					task.wait(0.3)
+					pcall(function() pr:InputHoldEnd() end)
+					break
+				end
+			end
+			for _ = 1, 15 do
+				ui = raceUi()
+				if ui and ui.Visible then break end
+				task.wait(0.2)
+			end
 		end
 	end
+
+	if not ui then
+		notify("Кастомизация не открылась")
+		return finish(false)
+	end
+
+	local key = string.lower(name)
+	local raceBtn = deepBtn(ui, { (string.gsub(key, "%s+", "")), key })
+	if raceBtn then
+		clickBtn(raceBtn)
+		task.wait(0.9)
+	end
+
+	local okBtn = deepBtn(ui, { "continue", "confirm", "apply", "done", "ok", "готово", "далее" })
+	if okBtn then
+		clickBtn(okBtn)
+		task.wait(0.9)
+	end
+
+	if raceSig() ~= before or raceNameNow() == name then
+		notify("Раса применена: " .. name)
+		return finish(true, 3000)
+	end
+
+	if setCustom then
+		local variants = { { "Race", name }, { name }, { name, true }, { { Race = name } } }
+		for _, v in ipairs(variants) do
+			pcall(function()
+				local ok = pcall(function() setCustom:InvokeServer(table.unpack(v)) end)
+				if not ok then setCustom:FireServer(table.unpack(v)) end
+			end)
+			task.wait(1.2)
+			local cont = deepBtn(raceUi() or ui, { "continue", "confirm", "apply", "done", "ok" })
+			if cont then
+				clickBtn(cont)
+				task.wait(0.7)
+			end
+			if raceSig() ~= before or raceNameNow() == name then
+				notify("Раса применена: " .. name)
+				return finish(true, 3000)
+			end
+		end
+	end
+
 	notify("Раса не применилась: " .. name)
-	return false
+	return finish(false)
 end
 
 --==================== Квесты ====================
@@ -970,7 +1083,7 @@ end
 
 local raceNote = Instance.new("TextLabel", pgs[3])
 raceNote.Size = UDim2.new(1, 0, 0, 40) raceNote.BackgroundTransparency = 1
-raceNote.Text = "Кнопка телепортирует к кастомайзеру (не к барберу), проверяет красную кость, открывает кастомизацию и сверяет модель расы до/после."
+raceNote.Text = "Кнопка ставит бой на паузу, телепортирует к кастомайзеру, открывает меню, выбирает расу кликом и подтверждает. Кость нужна в рюкзаке."
 raceNote.Font = Enum.Font.Gotham raceNote.TextSize = 9 raceNote.TextColor3 = Color3.fromRGB(150, 150, 150)
 raceNote.TextWrapped = true raceNote.TextXAlignment = Enum.TextXAlignment.Left
 
@@ -1029,7 +1142,6 @@ local function boneCount()
 	return n
 end
 
--- Точка входа в аметистовые пещеры, если Bonezo нигде не найден
 local function caveSpot()
 	local areas = workspace:FindFirstChild("Areas")
 	if not areas then return nil end
@@ -1168,7 +1280,7 @@ task.spawn(function()
 				if p:IsA("BasePart") and p.CanCollide then p.CanCollide = false end
 			end
 		end
-		if st.autoSwing then
+		if st.autoSwing and not st.hold then
 			local t = c and c:FindFirstChildOfClass("Tool")
 			if t then pcall(function() t:Activate() end) end
 		end
@@ -1179,7 +1291,7 @@ end)
 -- Бой: фиксация в цели, обнуление кд, возврат только после смерти
 task.spawn(function()
 	while SG.Parent do
-		local on = st.reach or st.autoKill or st.autoBone
+		local on = (st.reach or st.autoKill or st.autoBone) and not st.hold
 		if on then
 			if lockTarget then
 				local h = enemyValid(lockTarget)
@@ -1207,7 +1319,8 @@ task.spawn(function()
 			else
 				local p
 				if st.autoBone then
-					p = nearestEnemy(3000, true)
+					p = nearestEnemy(3000, true, 2)
+					if not p then p = nearestEnemy(3000, true, 1) end
 					if not p then
 						local cs = caveSpot()
 						if cs and dist(cs.Position) > 45 then
@@ -1228,8 +1341,8 @@ task.spawn(function()
 				end
 			end
 		else
-			if lockTarget then exitLock(false) end
-			task.wait(0.4)
+			if lockTarget and not st.hold then exitLock(false) end
+			task.wait(0.3)
 		end
 	end
 end)
@@ -1253,7 +1366,7 @@ end)
 
 task.spawn(function()
 	while SG.Parent do
-		if st.autoChest then
+		if st.autoChest and not st.hold then
 			local ch = nearestChest()
 			if ch then tp(ch.Position, nil) task.wait(1.3) else task.wait(2) end
 		else
@@ -1266,7 +1379,7 @@ local resTarget, resHits, resCat, resTier = nil, 0, nil, nil
 local noToolWarned = nil
 task.spawn(function()
 	while SG.Parent do
-		if st.autoRes then
+		if st.autoRes and not st.hold then
 			if resTarget and not resTarget.Parent then
 				resTarget, resHits, resCat, resTier = nil, 0, nil, nil
 			end
@@ -1370,7 +1483,7 @@ end)
 
 task.spawn(function()
 	while SG.Parent do
-		if st.autoCoco then
+		if st.autoCoco and not st.hold then
 			local bay = workspace:FindFirstChild("ResourceSpawns") and workspace.ResourceSpawns:FindFirstChild("Coconut Bay")
 			local target, d
 			if bay then
