@@ -1,6 +1,6 @@
---[[ CoolHub // Studlands FE  build: 2026-12-09-4 ]]
+--[[ CoolHub // Studlands FE  build: 2026-12-09-6 ]]
 
-local BUILD = "2026-12-09-4"
+local BUILD = "2026-12-09-6"
 
 local P, CG, RS, Run, UIS = game:GetService("Players"), game:GetService("CoreGui"), game:GetService("ReplicatedStorage"), game:GetService("RunService"), game:GetService("UserInputService")
 local SGui, Light, Tween = game:GetService("StarterGui"), game:GetService("Lighting"), game:GetService("TweenService")
@@ -157,7 +157,8 @@ local function tog(b, s, t) b.Text = t .. (s and ": ON" or ": OFF") b.Background
 local st = {
 	enemies = true, resources = true, chests = true, npcs = false, portals = true, players = true,
 	hitbox = false, hitboxScale = 3, noCd = false, autoSwing = false, reach = false, reachRange = 60,
-	autoChest = false, autoRes = false, autoFish = false, autoCoco = false, autoKill = false,
+	autoChest = false, autoRes = false, autoFish = false, autoCoco = false, autoKill = false, autoBone = false,
+	boneGoal = 10,
 	killFilter = {}, raceSel = nil, autoQuest = false,
 	spd = false, noclip = false, fly = false, antiVoid = false, antiAfk = false, bright = false
 }
@@ -313,15 +314,29 @@ local function isDummy(name)
 	return false
 end
 
-local function applyCd(tool)
+-- 2 = Bonezo, 1 = любой костяной враг, 0 = не то
+local function boneScore(name)
+	local n = string.lower(name)
+	if string.find(n, "bonezo", 1, true) then return 2 end
+	if string.find(n, "skelet", 1, true) then return 1 end
+	if string.find(n, "скелет", 1, true) then return 1 end
+	if string.find(n, "bone", 1, true) then return 1 end
+	return 0
+end
+
+local function applyCd(tool, force)
 	for _, f in ipairs(CD_FIELDS) do
 		local v = tool:FindFirstChild(f)
 		if v and v:IsA("NumberValue") then
 			if not v:GetAttribute("CH_Base") then v:SetAttribute("CH_Base", v.Value) end
 			local base = v:GetAttribute("CH_Base")
-			v.Value = st.noCd and 0 or base
+			v.Value = (st.noCd or force) and 0 or base
 		end
 	end
+end
+
+local function restoreCd(tool)
+	if tool then pcall(applyCd, tool, false) end
 end
 
 local function applyHitbox(tool)
@@ -353,25 +368,6 @@ local function applyCombat(tool)
 	pcall(applyHitbox, tool)
 end
 
-local reachBusy = false
-local function strikeTarget(tgt)
-	local r, c = hrp(), char()
-	local tool = c and c:FindFirstChildOfClass("Tool")
-	if not r or not tool or reachBusy or not tgt then return false end
-	local back = r.CFrame
-	local dir = tgt.Position - r.Position
-	if dir.Magnitude < 0.1 then dir = Vector3.new(0, 0, -1) end
-	local spot = tgt.Position - dir.Unit * 3 + Vector3.new(0, 1, 0)
-	reachBusy = true
-	r.CFrame = CFrame.new(spot, Vector3.new(tgt.Position.X, spot.Y, tgt.Position.Z))
-	task.wait(0.04)
-	pcall(function() tool:Activate() end)
-	task.wait(0.04)
-	if r.Parent then r.CFrame = back end
-	reachBusy = false
-	return true
-end
-
 local function matchesFilter(name)
 	if next(st.killFilter) == nil then return true end
 	return st.killFilter[name] == true
@@ -386,24 +382,76 @@ local function enemyValid(m)
 	return h
 end
 
-local function nearestEnemy(maxR)
+local badEnemy = {}
+
+local function nearestEnemy(maxR, boneMode)
 	local areas = workspace:FindFirstChild("Areas")
 	if not areas then return nil end
-	local best, bd = nil, maxR or st.reachRange
+	local best, bd, bs = nil, maxR or st.reachRange, -1
 	for _, a in ipairs(areas:GetChildren()) do
 		local e = a:FindFirstChild("Enemies")
 		if e then
 			for _, m in ipairs(e:GetChildren()) do
-				local h = enemyValid(m)
-				local p = partOf(m)
-				if h and p and matchesFilter(m.Name) then
-					local d = dist(p.Position)
-					if d < bd then best, bd = p, d end
+				if not badEnemy[m] then
+					local sc, pass = 0, false
+					if boneMode then
+						sc = boneScore(m.Name)
+						pass = sc > 0
+					else
+						pass = matchesFilter(m.Name)
+					end
+					if pass then
+						local h = enemyValid(m)
+						local p = partOf(m)
+						if h and p then
+							local d = dist(p.Position)
+							if sc > bs or (sc == bs and d < bd) then best, bd, bs = p, d, sc end
+						end
+					end
 				end
 			end
 		end
 	end
 	return best, bd
+end
+
+--==================== Захват цели ====================
+local lockTarget, lockHits, lockHp, lockBack = nil, 0, nil, nil
+
+local function pinTo(tgt)
+	local r = hrp()
+	local part = tgt and partOf(tgt)
+	if not r or not part then return end
+	local dir = part.Position - r.Position
+	if dir.Magnitude < 0.1 then dir = Vector3.new(0, 0, -1) end
+	local py = r.Position.Y
+	if math.abs(py - part.Position.Y) > 6 then py = part.Position.Y + 2 end
+	local spot = part.Position - dir.Unit * 3
+	local pos = Vector3.new(spot.X, py, spot.Z)
+	r.CFrame = CFrame.new(pos, Vector3.new(part.Position.X, py, part.Position.Z))
+	r.AssemblyLinearVelocity = Vector3.zero
+	r.AssemblyAngularVelocity = Vector3.zero
+end
+
+local function enterLock(tgt)
+	if not tgt then return end
+	local r = hrp()
+	if not r then return end
+	lockBack = r.CFrame
+	lockTarget, lockHits, lockHp = tgt, 0, nil
+	pinTo(tgt)
+end
+
+local function exitLock(keep)
+	local back = lockBack
+	lockTarget, lockHits, lockHp, lockBack = nil, 0, nil, nil
+	if not keep and back then
+		local r = hrp()
+		if r then
+			r.CFrame = back
+			r.AssemblyLinearVelocity = Vector3.zero
+		end
+	end
 end
 
 --==================== Инструменты ====================
@@ -513,6 +561,36 @@ local function bestTool(cat, minTier)
 		if tv >= (minTier or 1) and tv > bestT then best, bestT = t, tv end
 	end
 	return best
+end
+
+local function isGatherTool(t)
+	local n = string.lower(t.Name)
+	for _, kws in pairs(CATS) do
+		for _, kw in ipairs(kws) do
+			if string.find(n, kw, 1, true) then return true end
+		end
+	end
+	return false
+end
+
+local function meleeTool()
+	local c = char()
+	local cur = c and c:FindFirstChildOfClass("Tool")
+	local best, bs = nil, -1
+	for _, cont in ipairs({ c, LP:FindFirstChild("Backpack") }) do
+		if cont then
+			for _, t in ipairs(cont:GetChildren()) do
+				if t:IsA("Tool") and not isGatherTool(t) then
+					local v = t:FindFirstChild("Tier")
+					local s = (v and (v:IsA("NumberValue") or v:IsA("IntValue"))) and v.Value or 0
+					if s > bs then best, bs = t, s end
+				end
+			end
+		end
+	end
+	if best then return best end
+	if cur and not isGatherTool(cur) then return cur end
+	return bestTool("axe", 1) or cur
 end
 
 local function equipToolObj(t)
@@ -673,7 +751,7 @@ local function customSpot()
 end
 
 local function hasBone()
-	return findTool("red bone") or findTool("bone")
+	return findTool("red bone") or findTool("strange bone") or findTool("bone")
 end
 
 local function applyRace(name)
@@ -896,6 +974,88 @@ raceNote.Text = "Кнопка телепортирует к кастомайзе
 raceNote.Font = Enum.Font.Gotham raceNote.TextSize = 9 raceNote.TextColor3 = Color3.fromRGB(150, 150, 150)
 raceNote.TextWrapped = true raceNote.TextXAlignment = Enum.TextXAlignment.Left
 
+--==================== Фарм красных костей ====================
+local bBone = btn(pgs[3], "Фарм красных костей: OFF", false)
+
+local goalRow = Instance.new("Frame", pgs[3])
+goalRow.Size = UDim2.new(1, 0, 0, 30) goalRow.BackgroundColor3 = Color3.fromRGB(24, 24, 24)
+Instance.new("UICorner", goalRow).CornerRadius = UDim.new(0, 7)
+local goalSt = Instance.new("UIStroke", goalRow) goalSt.Color = Color3.fromRGB(65, 65, 65) goalSt.Thickness = 1
+
+local bGoalMin = Instance.new("TextButton", goalRow)
+bGoalMin.Size = UDim2.new(0, 44, 1, 0) bGoalMin.Text = "-1" bGoalMin.Font = Enum.Font.GothamBlack bGoalMin.TextSize = 11
+bGoalMin.BackgroundColor3 = Color3.fromRGB(36, 36, 36) bGoalMin.TextColor3 = Color3.new(1, 1, 1)
+Instance.new("UICorner", bGoalMin).CornerRadius = UDim.new(0, 7)
+
+local goalBox = Instance.new("TextBox", goalRow)
+goalBox.Size = UDim2.new(1, -100, 1, 0) goalBox.Position = UDim2.new(0, 46, 0, 0) goalBox.BackgroundTransparency = 1
+goalBox.TextColor3 = Color3.fromRGB(245, 245, 245) goalBox.Font = Enum.Font.GothamBold goalBox.TextSize = 11
+goalBox.Text = "цель: " .. st.boneGoal
+
+local bGoalPlus = Instance.new("TextButton", goalRow)
+bGoalPlus.Size = UDim2.new(0, 44, 1, 0) bGoalPlus.Position = UDim2.new(1, -44, 0, 0) bGoalPlus.Text = "+1" bGoalPlus.Font = Enum.Font.GothamBlack bGoalPlus.TextSize = 11
+bGoalPlus.BackgroundColor3 = Color3.fromRGB(36, 36, 36) bGoalPlus.TextColor3 = Color3.new(1, 1, 1)
+Instance.new("UICorner", bGoalPlus).CornerRadius = UDim.new(0, 7)
+
+local boneLbl = Instance.new("TextLabel", pgs[3])
+boneLbl.Size = UDim2.new(1, 0, 0, 16) boneLbl.BackgroundTransparency = 1
+boneLbl.Text = "Кости: 0 / " .. st.boneGoal .. "   убито: 0"
+boneLbl.Font = Enum.Font.GothamBold boneLbl.TextSize = 9 boneLbl.TextColor3 = Color3.fromRGB(200, 150, 150)
+boneLbl.TextXAlignment = Enum.TextXAlignment.Left
+
+local function paintGoal() goalBox.Text = "цель: " .. st.boneGoal end
+bind(bGoalMin.MouseButton1Click, function() st.boneGoal = math.max(1, st.boneGoal - 1) paintGoal() end)
+bind(bGoalPlus.MouseButton1Click, function() st.boneGoal = math.min(999, st.boneGoal + 1) paintGoal() end)
+bind(goalBox.FocusLost, function()
+	local n = tonumber((goalBox.Text:gsub("[^%d]", "")))
+	if n then st.boneGoal = math.clamp(n, 1, 999) end
+	paintGoal()
+end)
+
+-- Bone Meal тоже содержит "bone", поэтому исключаем его из счёта
+local function boneCount()
+	local n = 0
+	local bp = LP:FindFirstChild("Backpack")
+	local c = char()
+	local inv = LP:FindFirstChild("Inventory") or LP:FindFirstChild("Items")
+	for _, cont in ipairs({ bp, c, inv }) do
+		if cont then
+			for _, t in ipairs(cont:GetChildren()) do
+				local nm = string.lower(t.Name)
+				if string.find(nm, "bone", 1, true) and not string.find(nm, "meal", 1, true) then n += 1 end
+			end
+		end
+	end
+	return n
+end
+
+-- Точка входа в аметистовые пещеры, если Bonezo нигде не найден
+local function caveSpot()
+	local areas = workspace:FindFirstChild("Areas")
+	if not areas then return nil end
+	local a = areas:FindFirstChild("Amethyst Caves")
+	if not a then
+		for _, x in ipairs(areas:GetChildren()) do
+			if string.find(string.lower(x.Name), "amethyst", 1, true) then a = x break end
+		end
+	end
+	if not a then return nil end
+	local sp = a:FindFirstChild("Spawn")
+	local p = sp and (sp:FindFirstChild("Spawn") or partOf(sp))
+	if p and p:IsA("BasePart") then return p end
+	return nil
+end
+
+local boneBase, boneKills = 0, 0
+
+bind(bBone.MouseButton1Click, function()
+	st.autoBone = not st.autoBone
+	tog(bBone, st.autoBone, "Фарм красных костей")
+	boneBase, boneKills = boneCount(), 0
+	boneLbl.Text = "Кости: 0 / " .. st.boneGoal .. "   убито: 0"
+	if st.autoBone then notify("Фарм костей: ищу Bonezo") end
+end)
+
 --==================== ВКЛАДКА 4: КВЕСТЫ ====================
 local bQuestRefresh = btn(pgs[4], "Обновить список квестов", true)
 local bQuestAuto = btn(pgs[4], "Авто-принятие квестов: OFF", false)
@@ -1016,37 +1176,77 @@ task.spawn(function()
 	end
 end)
 
-local killTarget, killHits, killHp = nil, 0, nil
+-- Бой: фиксация в цели, обнуление кд, возврат только после смерти
 task.spawn(function()
 	while SG.Parent do
-		if st.reach or st.autoKill then
-			if killTarget then
-				local h = enemyValid(killTarget)
+		local on = st.reach or st.autoKill or st.autoBone
+		if on then
+			if lockTarget then
+				local h = enemyValid(lockTarget)
 				if not h then
-					killTarget, killHits, killHp = nil, 0, nil
-				elseif killHits >= 10 and killHp and h.Health >= killHp - 0.01 then
-					killTarget, killHits, killHp = nil, 0, nil
+					if st.autoBone then boneKills += 1 end
+					exitLock(st.autoBone)
+				elseif lockHits >= 30 and lockHp and h.Health >= lockHp - 0.01 then
+					badEnemy[lockTarget] = true
+					local bad = lockTarget
+					task.delay(12, function() badEnemy[bad] = nil end)
+					exitLock(st.autoBone)
 				else
-					killHp = h.Health
-				end
-			end
-			if not killTarget then
-				local p = nearestEnemy(st.autoKill and 400 or st.reachRange)
-				if p then killTarget = p.Parent end
-			end
-			if killTarget then
-				local part = partOf(killTarget)
-				if part and strikeTarget(part) then
-					killHits += 1
+					lockHp = h.Health
+					pinTo(lockTarget)
+					local t = meleeTool()
+					local eq = t and equipToolObj(t)
+					if eq then
+						pcall(applyCd, eq, true)
+						pcall(function() eq:Activate() end)
+					end
+					lockHits += 1
 					addHubStat("kills")
 				end
-				task.wait(0.12)
+				task.wait(0.1)
 			else
-				task.wait(0.4)
+				local p
+				if st.autoBone then
+					p = nearestEnemy(3000, true)
+					if not p then
+						local cs = caveSpot()
+						if cs and dist(cs.Position) > 45 then
+							tp(cs.Position, nil)
+							task.wait(2)
+						else
+							task.wait(1.2)
+						end
+					end
+				else
+					p = nearestEnemy(st.autoKill and 400 or st.reachRange, false)
+				end
+				if p then
+					enterLock(p.Parent)
+					task.wait(0.12)
+				elseif not st.autoBone then
+					task.wait(0.5)
+				end
 			end
 		else
-			killTarget, killHits, killHp = nil, 0, nil
+			if lockTarget then exitLock(false) end
 			task.wait(0.4)
+		end
+	end
+end)
+
+task.spawn(function()
+	while SG.Parent do
+		if st.autoBone then
+			local got = math.max(0, boneCount() - boneBase)
+			boneLbl.Text = "Кости: " .. got .. " / " .. st.boneGoal .. "   убито: " .. boneKills
+			if got >= st.boneGoal then
+				st.autoBone = false
+				tog(bBone, false, "Фарм красных костей")
+				notify("Готово: " .. got .. " костей за " .. boneKills .. " убийств")
+			end
+			task.wait(0.5)
+		else
+			task.wait(0.6)
 		end
 	end
 end)
@@ -1226,6 +1426,7 @@ end)
 
 bind(LP.CharacterAdded, function(ch)
 	task.wait(1)
+	lockTarget, lockHits, lockHp, lockBack = nil, 0, nil, nil
 	applyMovement()
 	bind(ch.ChildAdded, function(c)
 		if c:IsA("Tool") then
