@@ -1,4 +1,4 @@
---[[ CoolHub // Studlands FE  build: studlands-full ]]
+--[[ CoolHub // Studlands FE  build: studlands-hitlock ]]
 
 local P, CG, RS, Run, UIS = game:GetService("Players"), game:GetService("CoreGui"), game:GetService("ReplicatedStorage"), game:GetService("RunService"), game:GetService("UserInputService")
 local SGui, Light, Tween = game:GetService("StarterGui"), game:GetService("Lighting"), game:GetService("TweenService")
@@ -154,7 +154,7 @@ local st = {
 	enemies = true, resources = true, chests = true, npcs = false, portals = true, players = true,
 	hitbox = false, hitboxScale = 3, noCd = false, autoSwing = false, reach = false, reachRange = 60,
 	autoChest = false, autoRes = false, autoFish = false, autoCoco = false, autoKill = false,
-	killFilter = {}, raceSel = nil, autoQuest = false, questTypes = {},
+	killFilter = {}, raceSel = nil, autoQuest = false,
 	spd = false, noclip = false, fly = false, antiVoid = false, antiAfk = false, bright = false
 }
 
@@ -175,6 +175,25 @@ local function tp(pos, label)
 	if h then pcall(function() h:ChangeState(Enum.HumanoidStateType.Freefall) end) end
 	addHubStat("teleports")
 	if label then notify("Телепорт: " .. label) end
+end
+
+--==================== Клик по GUI ====================
+local VU = nil
+local function clickBtn(b)
+	if not b or not b.Visible then return end
+	local fired = false
+	pcall(function()
+		if type(firesignal) == "function" then
+			firesignal(b.MouseButton1Click)
+			fired = true
+		end
+	end)
+	if fired then return end
+	pcall(function()
+		VU = VU or game:GetService("VirtualUser")
+		VU:CaptureController()
+		VU:ClickButton1(b.AbsolutePosition + b.AbsoluteSize / 2)
+	end)
 end
 
 --==================== ESP ====================
@@ -270,8 +289,7 @@ local function espTick()
 			local cat = tagged[o].cat
 			if st[cat] then ok = true end
 			if ok and cat == "resources" then
-				local cur = o:FindFirstAncestorWhichIsA("Folder")
-				if not cur then ok = false end
+				if not o:FindFirstAncestorWhichIsA("Folder") then ok = false end
 			end
 		end
 		if not ok then clearTag(o) end
@@ -281,6 +299,15 @@ end
 --==================== Бой ====================
 local CD_FIELDS = { "Cooldown", "Cooldown2", "Endlag", "ChargeTime", "ReloadTime" }
 local HIT_CAP = 40
+local DUMMY_WORDS = { "dummy", "maneken", "манекен", "target", "spiketest", "test" }
+
+local function isDummy(name)
+	local n = string.lower(name)
+	for _, w in ipairs(DUMMY_WORDS) do
+		if string.find(n, w, 1, true) then return true end
+	end
+	return false
+end
 
 local function applyCd(tool)
 	for _, f in ipairs(CD_FIELDS) do
@@ -346,6 +373,15 @@ local function matchesFilter(name)
 	return st.killFilter[name] == true
 end
 
+local function enemyValid(m)
+	if not m or not m.Parent then return nil end
+	local h = m:FindFirstChildOfClass("Humanoid")
+	if not h or h.Health <= 0 then return nil end
+	if h.MaxHealth >= 1e8 then return nil end
+	if isDummy(m.Name) then return nil end
+	return h
+end
+
 local function nearestEnemy(maxR)
 	local areas = workspace:FindFirstChild("Areas")
 	if not areas then return nil end
@@ -354,9 +390,9 @@ local function nearestEnemy(maxR)
 		local e = a:FindFirstChild("Enemies")
 		if e then
 			for _, m in ipairs(e:GetChildren()) do
-				local h = m:FindFirstChildOfClass("Humanoid")
+				local h = enemyValid(m)
 				local p = partOf(m)
-				if h and h.Health > 0 and p and matchesFilter(m.Name) then
+				if h and p and matchesFilter(m.Name) then
 					local d = dist(p.Position)
 					if d < bd then best, bd = p, d end
 				end
@@ -371,7 +407,8 @@ local CATS = {
 	pick = { "pickaxe" },
 	axe = { "axe", "hatchet" },
 	shovel = { "shovel" },
-	shears = { "scissors", "shears", "sickle" }
+	shears = { "scissors", "shears", "sickle" },
+	rod = { "fishing rod" }
 }
 
 local TIER_PREFIX = {
@@ -510,6 +547,14 @@ local function activateShears()
 	return false
 end
 
+-- недобываемые ресурсы: имя или счётчик ударов
+local badRes = {}
+local function resBlocked(inst)
+	if isDummy(inst.Name) then return true end
+	local until_ = badRes[inst]
+	return until_ and until_ > os.clock()
+end
+
 local function nearestRes(filter)
 	local spawns = workspace:FindFirstChild("ResourceSpawns")
 	if not spawns then return nil end
@@ -520,7 +565,7 @@ local function nearestRes(filter)
 				local cur = region:FindFirstChild("CurrentResources")
 				if cur then
 					for _, inst in ipairs(cur:GetDescendants()) do
-						if inst:IsA("Model") or inst:IsA("BasePart") then
+						if (inst:IsA("Model") or inst:IsA("BasePart")) and not resBlocked(inst) then
 							local part = partOf(inst)
 							if part and (not filter or string.find(string.lower(inst.Name), filter, 1, true)) then
 								local cat, def = resRule(inst.Name)
@@ -595,28 +640,66 @@ local RACES = {
 	["Sea Dweller"] = { perk = "Lure +5%, Resilience +5%, 20% двойной улов", how = "Heart of the Sea на Water Pedestal, Coconut Bay" }
 }
 
+local function raceSig()
+	local pc = workspace:FindFirstChild("PlayerCharacters")
+	local me = pc and pc:FindFirstChild(LP.Name)
+	local rm = me and me:FindFirstChild("RaceModel")
+	if not rm then return "nil" end
+	local parts = 0
+	for _, c in ipairs(rm:GetDescendants()) do parts += 1 end
+	return rm.Name .. ":" .. parts
+end
+
+local function guiPath(...)
+	local node = LP:FindFirstChild("PlayerGui")
+	for _, n in ipairs({ ... }) do
+		if not node then return nil end
+		node = node:FindFirstChild(n)
+	end
+	return node
+end
+
 local function applyRace(name)
 	if not name then return end
+	local map = workspace:FindFirstChild("MAP")
+	local barber = map and map:FindFirstChild("BarberShopCustomization")
+	local cam = barber and barber:FindFirstChild("Camera")
+	if cam and cam:IsA("BasePart") and dist(cam.Position) > 25 then
+		tp(cam.Position, "барбер")
+		task.wait(1)
+	end
+
 	local cc = RS:FindFirstChild("CharacterCustomization")
-	local setCustom = cc and cc:FindFirstChild("SetCustomization")
+	local setBarber = cc and cc:FindFirstChild("SetBarber")
 	local startCustom = cc and cc:FindFirstChild("StartCustomize")
+	local setCustom = cc and cc:FindFirstChild("SetCustomization")
+	if not setCustom then notify("Нет ремота SetCustomization") return false end
+
+	local before = raceSig()
+	pcall(function() if setBarber then setBarber:InvokeServer() end end)
+	task.wait(0.35)
 	pcall(function() if startCustom then startCustom:InvokeServer() end end)
-	task.wait(0.12)
-	pcall(function() if setCustom then setCustom:FireServer("Race", name) end end)
-	task.wait(0.12)
-	pcall(function() if setCustom then setCustom:FireServer(name) end end)
-	notify("Раса: " .. name)
+	task.wait(0.5)
+
+	local variants = { { "Race", name }, { name }, { name, true } }
+	for _, v in ipairs(variants) do
+		pcall(function() setCustom:FireServer(table.unpack(v)) end)
+		task.wait(0.5)
+		local cont = guiPath("MainUI", "Menus", "Customize", "Continue")
+		if cont and cont.Visible then clickBtn(cont) task.wait(0.4) end
+		if raceSig() ~= before then
+			notify("Раса применена: " .. name)
+			return true
+		end
+	end
+	notify("Раса не применилась: " .. name)
+	return false
 end
 
 --==================== Квесты ====================
-local function questRemotes()
+local function offerQuest(name)
 	local cr = RS:FindFirstChild("ClientRemotes")
 	local q = cr and cr:FindFirstChild("Quests")
-	return q
-end
-
-local function offerQuest(name)
-	local q = questRemotes()
 	local off = q and q:FindFirstChild("OfferQuest")
 	if not off then return false end
 	local ok = pcall(function() off:InvokeServer(name) end)
@@ -632,7 +715,7 @@ local function questFolders()
 		if not parent then return end
 		for _, f in ipairs(parent:GetChildren()) do
 			if f:FindFirstChild("QuestType") then
-				out[#out + 1] = { obj = f, name = f.Name, qtype = f.QuestType.Value, group = tag }
+				out[#out + 1] = { name = f.Name, qtype = f.QuestType.Value, group = tag }
 			end
 		end
 	end
@@ -725,7 +808,7 @@ bind(bCoco.MouseButton1Click, function() st.autoCoco = not st.autoCoco tog(bCoco
 bind(bKill.MouseButton1Click, function() st.autoKill = not st.autoKill tog(bKill, st.autoKill, "Авто-килл") end)
 
 local killHdr = Instance.new("TextLabel", pgs[2])
-killHdr.Size = UDim2.new(1, 0, 0, 16) killHdr.BackgroundTransparency = 1 killHdr.Text = "Кого бить (пусто = всех)"
+killHdr.Size = UDim2.new(1, 0, 0, 16) killHdr.BackgroundTransparency = 1 killHdr.Text = "Кого бить (пусто = всех, кроме манекенов)"
 killHdr.Font = Enum.Font.GothamBold killHdr.TextSize = 10 killHdr.TextColor3 = Color3.fromRGB(170, 170, 170) killHdr.TextXAlignment = Enum.TextXAlignment.Left
 
 local killList = Instance.new("Frame", pgs[2])
@@ -769,30 +852,25 @@ bind(bRaceApply.MouseButton1Click, function()
 end)
 
 local raceButtons = {}
-local function buildRaces()
-	for _, c in ipairs(raceList:GetChildren()) do if c:IsA("TextButton") then c:Destroy() end end
-	raceButtons = {}
-	for name, info in pairs(RACES) do
-		local label = name .. "\n" .. info.perk .. "\nполучение: " .. info.how
-		local b = btn(raceList, label, st.raceSel == name, 54)
-		b.Font = Enum.Font.Gotham
-		b.TextSize = 10
-		raceButtons[name] = b
-		bind(b.MouseButton1Click, function()
-			st.raceSel = name
-			for n, o in pairs(raceButtons) do
-				local on = (n == name)
-				o.BackgroundColor3 = on and Color3.fromRGB(245, 245, 245) or Color3.fromRGB(24, 24, 24)
-				o.TextColor3 = on and Color3.fromRGB(10, 10, 10) or Color3.fromRGB(240, 240, 240)
-			end
-		end)
-	end
+for name, info in pairs(RACES) do
+	local label = name .. "\n" .. info.perk .. "\nполучение: " .. info.how
+	local b = btn(raceList, label, st.raceSel == name, 54)
+	b.Font = Enum.Font.Gotham
+	b.TextSize = 10
+	raceButtons[name] = b
+	bind(b.MouseButton1Click, function()
+		st.raceSel = name
+		for n, o in pairs(raceButtons) do
+			local on = (n == name)
+			o.BackgroundColor3 = on and Color3.fromRGB(245, 245, 245) or Color3.fromRGB(24, 24, 24)
+			o.TextColor3 = on and Color3.fromRGB(10, 10, 10) or Color3.fromRGB(240, 240, 240)
+		end
+	end)
 end
-buildRaces()
 
 local raceNote = Instance.new("TextLabel", pgs[3])
-raceNote.Size = UDim2.new(1, 0, 0, 30) raceNote.BackgroundTransparency = 1
-raceNote.Text = "Проверка расы идёт по факту в игре: если перк не применился — скажи, поправлю вызов."
+raceNote.Size = UDim2.new(1, 0, 0, 40) raceNote.BackgroundTransparency = 1
+raceNote.Text = "Кнопка сама телепортирует к барберу, открывает кастомизацию и проверяет, изменилась ли модель расы. Если не применилось — напишет об этом."
 raceNote.Font = Enum.Font.Gotham raceNote.TextSize = 9 raceNote.TextColor3 = Color3.fromRGB(150, 150, 150)
 raceNote.TextWrapped = true raceNote.TextXAlignment = Enum.TextXAlignment.Left
 
@@ -800,10 +878,6 @@ raceNote.TextWrapped = true raceNote.TextXAlignment = Enum.TextXAlignment.Left
 local bQuestRefresh = btn(pgs[4], "Обновить список квестов", true)
 local bQuestAuto = btn(pgs[4], "Авто-принятие квестов: OFF", false)
 bind(bQuestAuto.MouseButton1Click, function() st.autoQuest = not st.autoQuest tog(bQuestAuto, st.autoQuest, "Авто-принятие квестов") end)
-
-local questInfo = Instance.new("TextLabel", pgs[4])
-questInfo.Size = UDim2.new(1, 0, 0, 16) questInfo.BackgroundTransparency = 1 questInfo.Text = "Квесты из игры"
-questInfo.Font = Enum.Font.GothamBold questInfo.TextSize = 10 questInfo.TextColor3 = Color3.fromRGB(170, 170, 170) questInfo.TextXAlignment = Enum.TextXAlignment.Left
 
 local questList = Instance.new("Frame", pgs[4])
 questList.Size = UDim2.new(1, 0, 0, 0) questList.AutomaticSize = Enum.AutomaticSize.Y questList.BackgroundTransparency = 1
@@ -831,11 +905,6 @@ local function buildQuests()
 			end
 		end)
 		n += 1
-	end
-	if n == 0 then
-		local l = Instance.new("TextLabel", questList)
-		l.Size = UDim2.new(1, 0, 0, 20) l.BackgroundTransparency = 1 l.Text = "Квесты не найдены"
-		l.Font = Enum.Font.Gotham l.TextSize = 9 l.TextColor3 = Color3.fromRGB(150, 150, 150)
 	end
 end
 bind(bQuestRefresh.MouseButton1Click, buildQuests)
@@ -925,18 +994,37 @@ task.spawn(function()
 	end
 end)
 
+-- удар держит цель до смерти
+local killTarget, killHits, killHp = nil, 0, nil
 task.spawn(function()
 	while SG.Parent do
 		if st.reach or st.autoKill then
-			local tgt = nearestEnemy(st.autoKill and 400 or st.reachRange)
-			if tgt then
-				local ok = strikeTarget(tgt)
-				if ok then addHubStat("kills") end
-				task.wait(0.18)
+			if killTarget then
+				local h = enemyValid(killTarget)
+				if not h then
+					killTarget, killHits, killHp = nil, 0, nil
+				elseif killHits >= 10 and killHp and h.Health >= killHp - 0.01 then
+					killTarget, killHits, killHp = nil, 0, nil
+				else
+					killHp = h.Health
+				end
+			end
+			if not killTarget then
+				local p = nearestEnemy(st.autoKill and 400 or st.reachRange)
+				if p then killTarget = p.Parent end
+			end
+			if killTarget then
+				local part = partOf(killTarget)
+				if part and strikeTarget(part) then
+					killHits += 1
+					addHubStat("kills")
+				end
+				task.wait(0.12)
 			else
 				task.wait(0.4)
 			end
 		else
+			killTarget, killHits, killHp = nil, 0, nil
 			task.wait(0.4)
 		end
 	end
@@ -953,22 +1041,36 @@ task.spawn(function()
 	end
 end)
 
+-- ресурс держится до разрушения, потом ТП к следующему
+local resTarget, resHits, resCat, resTier = nil, 0, nil, nil
 local noToolWarned = nil
 task.spawn(function()
 	while SG.Parent do
 		if st.autoRes then
-			local res, d, cat, tier = nearestRes(nil)
-			if res and cat then
+			if resTarget and not resTarget.Parent then
+				resTarget, resHits, resCat, resTier = nil, 0, nil, nil
+			end
+			if resTarget and resHits >= 10 then
+				badRes[resTarget] = os.clock() + 45
+				resTarget, resHits, resCat, resTier = nil, 0, nil, nil
+			end
+			if not resTarget then
+				local r, _, cat, tier = nearestRes(nil)
+				if r then resTarget, resCat, resTier = r, cat, tier end
+			end
+			if resTarget and resTarget.Parent then
 				noToolWarned = nil
-				local tool = bestTool(cat, tier)
+				local tool = bestTool(resCat, resTier)
 				if tool then
 					equipToolObj(tool)
+					local d = dist(resTarget.Position)
 					if d > 12 then
-						tp(res.Position, nil)
-						task.wait(0.7)
+						tp(resTarget.Position, nil)
+						task.wait(0.6)
 					else
 						pcall(function() tool:Activate() end)
-						task.wait(0.45)
+						resHits += 1
+						task.wait(0.35)
 					end
 				else
 					task.wait(0.5)
@@ -981,8 +1083,44 @@ task.spawn(function()
 				task.wait(1.5)
 			end
 		else
+			resTarget, resHits = nil, 0
 			noToolWarned = nil
 			task.wait(0.6)
+		end
+	end
+end)
+
+-- рыбалка: заброс удочкой + клики по мини-игре
+local fishWarned = false
+task.spawn(function()
+	while SG.Parent do
+		if st.autoFish then
+			local fg = LP:FindFirstChild("PlayerGui") and LP.PlayerGui:FindFirstChild("FishingGui")
+			local bg = fg and fg:FindFirstChild("Background")
+			local sk = fg and fg:FindFirstChild("Skip")
+			if bg and bg.Visible then
+				fishWarned = false
+				clickBtn(bg)
+				if sk and sk.Visible then clickBtn(sk) end
+				task.wait(0.1)
+			else
+				local rod = bestTool("rod", 1)
+				if rod then
+					fishWarned = false
+					local eq = equipToolObj(rod)
+					if eq then pcall(function() eq:Activate() end) end
+					task.wait(0.9)
+				else
+					if not fishWarned then
+						fishWarned = true
+						notify("Нет удочки в рюкзаке")
+					end
+					task.wait(2)
+				end
+			end
+		else
+			fishWarned = false
+			task.wait(0.5)
 		end
 	end
 end)
@@ -994,7 +1132,7 @@ task.spawn(function()
 			local done = false
 			for _, q in ipairs(list) do
 				if not questTaken[q.name] then
-					if offerQuest(q.name) then
+					if offerQuest(q.Name or q.name) then
 						questTaken[q.name] = true
 						done = true
 					end
@@ -1004,20 +1142,6 @@ task.spawn(function()
 			task.wait(done and 1.5 or 3)
 		else
 			task.wait(0.8)
-		end
-	end
-end)
-
-task.spawn(function()
-	local charRem = RS:FindFirstChild("ClientRemotes")
-	local ch = charRem and charRem:FindFirstChild("Character")
-	local catchFish = ch and ch:FindFirstChild("CatchFish")
-	while SG.Parent do
-		if st.autoFish and catchFish then
-			pcall(function() catchFish:FireServer() end)
-			task.wait(1.2)
-		else
-			task.wait(0.5)
 		end
 	end
 end)
@@ -1071,9 +1195,9 @@ end)
 bind(LP.Idled, function()
 	if st.antiAfk then
 		pcall(function()
-			local vu = game:GetService("VirtualUser")
-			vu:CaptureController()
-			vu:ClickButton2(Vector2.new())
+			VU = VU or game:GetService("VirtualUser")
+			VU:CaptureController()
+			VU:ClickButton2(Vector2.new())
 		end)
 	end
 end)
