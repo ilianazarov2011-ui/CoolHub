@@ -1,4 +1,4 @@
---[[ CoolHub // Studlands FE  build: studlands-tools ]]
+--[[ CoolHub // Studlands FE  build: studlands-full ]]
 
 local P, CG, RS, Run, UIS = game:GetService("Players"), game:GetService("CoreGui"), game:GetService("ReplicatedStorage"), game:GetService("RunService"), game:GetService("UserInputService")
 local SGui, Light, Tween = game:GetService("StarterGui"), game:GetService("Lighting"), game:GetService("TweenService")
@@ -117,21 +117,22 @@ bind(MB.MouseButton1Click, function() min = not min Body.Visible = not min M.Siz
 
 local Side = Instance.new("Frame", Body) Side.Size = UDim2.new(0, 128, 1, -14) Side.Position = UDim2.new(0, 8, 0, 7) Side.BackgroundColor3 = Color3.fromRGB(16, 16, 16)
 Instance.new("UICorner", Side).CornerRadius = UDim.new(0, 10)
-Instance.new("UIListLayout", Side).Padding = UDim.new(0, 5)
-local sPad = Instance.new("UIPadding", Side) sPad.PaddingTop = UDim.new(0, 7) sPad.PaddingLeft = UDim.new(0, 6) sPad.PaddingRight = UDim.new(0, 6)
+Instance.new("UIListLayout", Side).Padding = UDim.new(0, 4)
+local sPad = Instance.new("UIPadding", Side) sPad.PaddingTop = UDim.new(0, 6) sPad.PaddingLeft = UDim.new(0, 6) sPad.PaddingRight = UDim.new(0, 6)
 
 local Cont = Instance.new("Frame", Body) Cont.Size = UDim2.new(1, -150, 1, -14) Cont.Position = UDim2.new(0, 142, 0, 7) Cont.BackgroundTransparency = 1
+local TABS = { "ESP", "Фарм и Бой", "Расы", "Квесты", "Движение", "Телепорты" }
 local tabs, pgs = {}, {}
 local function switch(idx)
-	for j = 1, 4 do
+	for j = 1, #TABS do
 		pgs[j].Visible = (j == idx)
 		tabs[j].BackgroundColor3 = (j == idx) and Color3.fromRGB(245, 245, 245) or Color3.fromRGB(24, 24, 24)
 		tabs[j].TextColor3 = (j == idx) and Color3.fromRGB(10, 10, 10) or Color3.fromRGB(215, 215, 215)
 	end
 end
 
-for i, n in ipairs({ "ESP", "Фарм и Бой", "Движение", "Телепорты" }) do
-	local tb = Instance.new("TextButton", Side) tb.Size = UDim2.new(1, 0, 0, 32) tb.Text = n tb.Font = Enum.Font.GothamBold tb.TextSize = 11
+for i, n in ipairs(TABS) do
+	local tb = Instance.new("TextButton", Side) tb.Size = UDim2.new(1, 0, 0, 28) tb.Text = n tb.Font = Enum.Font.GothamBold tb.TextSize = 11
 	Instance.new("UICorner", tb).CornerRadius = UDim.new(0, 7) tabs[i] = tb
 	local sc = Instance.new("ScrollingFrame", Cont) sc.Size = UDim2.new(1, 0, 1, 0) sc.BackgroundTransparency = 1 sc.BorderSizePixel = 0
 	sc.ScrollBarThickness = 3 sc.ScrollBarImageColor3 = Color3.fromRGB(245, 245, 245) sc.AutomaticCanvasSize = Enum.AutomaticSize.Y sc.CanvasSize = UDim2.new(0, 0, 0, 0)
@@ -140,8 +141,9 @@ for i, n in ipairs({ "ESP", "Фарм и Бой", "Движение", "Теле�
 end
 switch(1)
 
-local function btn(p, t, w)
-	local b = Instance.new("TextButton", p) b.Size = UDim2.new(1, 0, 0, 30) b.Text = t b.Font = Enum.Font.GothamSemibold b.TextSize = 11
+local function btn(p, t, w, h)
+	local b = Instance.new("TextButton", p) b.Size = UDim2.new(1, 0, 0, h or 30) b.Text = t b.Font = Enum.Font.GothamSemibold b.TextSize = 11
+	b.TextWrapped = true
 	b.BackgroundColor3 = w and Color3.fromRGB(245, 245, 245) or Color3.fromRGB(24, 24, 24) b.TextColor3 = w and Color3.fromRGB(10, 10, 10) or Color3.fromRGB(240, 240, 240)
 	Instance.new("UICorner", b).CornerRadius = UDim.new(0, 7)
 	local st = Instance.new("UIStroke", b) st.Color = w and Color3.new(1, 1, 1) or Color3.fromRGB(65, 65, 65) st.Thickness = 1 return b
@@ -152,7 +154,7 @@ local st = {
 	enemies = true, resources = true, chests = true, npcs = false, portals = true, players = true,
 	hitbox = false, hitboxScale = 3, noCd = false, autoSwing = false, reach = false, reachRange = 60,
 	autoChest = false, autoRes = false, autoFish = false, autoCoco = false, autoKill = false,
-	killFilter = {}, raceSel = nil, raceAuto = false,
+	killFilter = {}, raceSel = nil, autoQuest = false, questTypes = {},
 	spd = false, noclip = false, fly = false, antiVoid = false, antiAfk = false, bright = false
 }
 
@@ -221,7 +223,6 @@ local function gatherFolder(folder, cat, cap, labelFn)
 end
 
 local function espTick()
-	local list = {}
 	local areas = workspace:FindFirstChild("Areas")
 	if st.enemies and areas then
 		for _, a in ipairs(areas:GetChildren()) do
@@ -263,7 +264,6 @@ local function espTick()
 			end
 		end
 	end
-	local seen = {}
 	for o in pairs(tagged) do
 		local ok = false
 		if o.Parent then
@@ -274,7 +274,7 @@ local function espTick()
 				if not cur then ok = false end
 			end
 		end
-		if not ok then clearTag(o) else seen[o] = true end
+		if not ok then clearTag(o) end
 	end
 end
 
@@ -366,42 +366,42 @@ local function nearestEnemy(maxR)
 	return best, bd
 end
 
---==================== Инструменты и ресурсы ====================
+--==================== Инструменты ====================
 local CATS = {
 	pick = { "pickaxe" },
 	axe = { "axe", "hatchet" },
 	shovel = { "shovel" },
-	scissors = { "scissors" }
+	shears = { "scissors", "shears", "sickle" }
 }
 
 local TIER_PREFIX = {
-	["wooden"] = 1, ["rusty"] = 1, ["stone"] = 1,
-	["copper"] = 2, ["tin"] = 2, ["zinc"] = 2, ["basalt"] = 2,
-	["steel"] = 3, ["iron"] = 3, ["silver"] = 3, ["obsidian"] = 3,
-	["gold"] = 4,
-	["platinum"] = 5,
-	["amethyst"] = 6, ["malachite"] = 6, ["radiant"] = 6,
-	["meteorite"] = 7, ["shroomium"] = 7, ["scarletsteel"] = 7,
-	["eternium"] = 8, ["mystical"] = 9
+	["rusty"] = 1, ["steel"] = 2, ["scarletsteel"] = 3, ["mystical"] = 4, ["eternium"] = 5,
+	["scissors"] = 1, ["shears"] = 2, ["sickle"] = 3
 }
 
 local RES_KEYWORDS = {
-	{ "golden coconut", "scissors", 1 },
-	{ "coconut", "scissors", 1 },
-	{ "scarletsteel", "pick", 7 },
-	{ "shroomium", "pick", 7 },
-	{ "meteorite", "pick", 7 },
-	{ "malachite", "pick", 6 },
-	{ "amethyst", "pick", 6 },
-	{ "platinum", "pick", 5 },
-	{ "gold", "pick", 4 },
-	{ "iron", "pick", 3 },
+	{ "golden coconut", "shears", 1 },
+	{ "coconut", "shears", 1 },
+	{ "eternium", "pick", 5 },
+	{ "gravitite", "pick", 5 },
+	{ "darktainium", "pick", 4 },
+	{ "shroomium", "pick", 4 },
+	{ "meteorite", "pick", 4 },
+	{ "frosteel", "pick", 4 },
+	{ "platinum", "pick", 3 },
+	{ "gold", "pick", 3 },
+	{ "amethyst", "pick", 3 },
+	{ "malachite", "pick", 3 },
 	{ "obsidian", "pick", 3 },
+	{ "jade", "pick", 3 },
+	{ "iron", "pick", 2 },
 	{ "copper", "pick", 2 },
 	{ "tin", "pick", 2 },
 	{ "zinc", "pick", 2 },
-	{ "basalt", "pick", 2 },
+	{ "sandstone", "pick", 2 },
 	{ "coal", "pick", 1 },
+	{ "basalt", "pick", 1 },
+	{ "salt rock", "pick", 1 },
 	{ "stone", "pick", 1 },
 	{ "rock", "pick", 1 },
 	{ "ore", "pick", 2 },
@@ -409,10 +409,16 @@ local RES_KEYWORDS = {
 	{ "spruce", "axe", 1 },
 	{ "oak", "axe", 1 },
 	{ "log", "axe", 1 },
-	{ "wood", "axe", 1 },
+	{ "stump", "axe", 1 },
 	{ "sand", "shovel", 1 },
 	{ "snow", "shovel", 1 },
-	{ "dirt", "shovel", 1 }
+	{ "flint", "shovel", 1 },
+	{ "dirt", "shovel", 1 },
+	{ "bush", "shears", 1 },
+	{ "berry", "shears", 1 },
+	{ "flower", "shears", 1 },
+	{ "plant", "shears", 1 },
+	{ "weed", "shears", 1 }
 }
 
 local function resRule(name)
@@ -423,12 +429,12 @@ local function resRule(name)
 end
 
 local function toolTierOf(t)
-	local v = t:FindFirstChild("Tier")
-	if v and (v:IsA("NumberValue") or v:IsA("IntValue")) then return math.max(1, math.ceil(v.Value)) end
 	local n = string.lower(t.Name)
 	for pref, tv in pairs(TIER_PREFIX) do
 		if string.find(n, pref, 1, true) then return tv end
 	end
+	local v = t:FindFirstChild("Tier")
+	if v and (v:IsA("NumberValue") or v:IsA("IntValue")) then return math.clamp(math.ceil(v.Value), 1, 5) end
 	return 0
 end
 
@@ -495,8 +501,8 @@ local function findTool(sub)
 end
 
 local cocoWarned = false
-local function activateScissors()
-	local t = equipToolObj(findTool("scissors"))
+local function activateShears()
+	local t = equipToolObj(bestTool("shears", 1) or findTool("scissors"))
 	if t then
 		pcall(function() t:Activate() end)
 		return true
@@ -579,6 +585,16 @@ local function setFly(on)
 end
 
 --==================== Расы ====================
+local RACES = {
+	Human = { perk = "Last Breath: до +20% урона при низком HP", how = "стартовая раса" },
+	Cublin = { perk = "Tenacious: -50% стана (Heal -10%, HP +10%, Lethality +10%, Speed -10%)", how = "награда/дроп" },
+	Buzzkin = { perk = "Winged: прыжок в воздухе", how = "победа над Jimbee / The Grand Beehive" },
+	["Frost Bunny"] = { perk = "Echo Sense: контуры врагов в радиусе 100 студов", how = "проклятый кролик на вершине горы" },
+	Dwarf = { perk = "перк не указан в вики", how = "квест Dismantle Eruption Furnaces" },
+	Leafsune = { perk = "Photosynthesis: хил 0.75% на солнце / 0.35% в тени", how = "квест Wild Leafsune (6 видов рыбы)" },
+	["Sea Dweller"] = { perk = "Lure +5%, Resilience +5%, 20% двойной улов", how = "Heart of the Sea на Water Pedestal, Coconut Bay" }
+}
+
 local function applyRace(name)
 	if not name then return end
 	local cc = RS:FindFirstChild("CharacterCustomization")
@@ -590,6 +606,45 @@ local function applyRace(name)
 	task.wait(0.12)
 	pcall(function() if setCustom then setCustom:FireServer(name) end end)
 	notify("Раса: " .. name)
+end
+
+--==================== Квесты ====================
+local function questRemotes()
+	local cr = RS:FindFirstChild("ClientRemotes")
+	local q = cr and cr:FindFirstChild("Quests")
+	return q
+end
+
+local function offerQuest(name)
+	local q = questRemotes()
+	local off = q and q:FindFirstChild("OfferQuest")
+	if not off then return false end
+	local ok = pcall(function() off:InvokeServer(name) end)
+	if not ok then pcall(function() off:FireServer(name) end) end
+	return true
+end
+
+local function questFolders()
+	local root = RS:FindFirstChild("Quests")
+	if not root then return {} end
+	local out = {}
+	local function push(parent, tag)
+		if not parent then return end
+		for _, f in ipairs(parent:GetChildren()) do
+			if f:FindFirstChild("QuestType") then
+				out[#out + 1] = { obj = f, name = f.Name, qtype = f.QuestType.Value, group = tag }
+			end
+		end
+	end
+	push(root:FindFirstChild("Normal"), "обычный")
+	push(root:FindFirstChild("Angler"), "рыбалка")
+	local daily = root:FindFirstChild("Daily")
+	if daily then
+		push(daily:FindFirstChild("Easy"), "дейли")
+		push(daily:FindFirstChild("Hard"), "дейли")
+		push(daily:FindFirstChild("Diabolical"), "дейли")
+	end
+	return out
 end
 
 --==================== ВКЛАДКА 1: ESP ====================
@@ -614,7 +669,7 @@ local bReach = btn(pgs[2], "Дальний удар: OFF", false)
 local bCd = btn(pgs[2], "Убрать кулдаун: OFF", false)
 local bHit = btn(pgs[2], "Хитбокс (визуал): OFF", false)
 local bChest = btn(pgs[2], "Авто-сундуки: OFF", false)
-local bRes = btn(pgs[2], "Авто-ресурсы: OFF", false)
+local bRes = btn(pgs[2], "Авто-ресурсы (по инструменту): OFF", false)
 local bFish = btn(pgs[2], "Авто-рыбалка: OFF", false)
 local bCoco = btn(pgs[2], "Авто-какосы (ножницы): OFF", false)
 local bKill = btn(pgs[2], "Авто-килл: OFF", false)
@@ -664,12 +719,11 @@ bind(bCd.MouseButton1Click, function()
 end)
 bind(bHit.MouseButton1Click, function() st.hitbox = not st.hitbox tog(bHit, st.hitbox, "Хитбокс (визуал)") reHitbox() end)
 bind(bChest.MouseButton1Click, function() st.autoChest = not st.autoChest tog(bChest, st.autoChest, "Авто-сундуки") end)
-bind(bRes.MouseButton1Click, function() st.autoRes = not st.autoRes tog(bRes, st.autoRes, "Авто-ресурсы") end)
+bind(bRes.MouseButton1Click, function() st.autoRes = not st.autoRes tog(bRes, st.autoRes, "Авто-ресурсы (по инструменту)") end)
 bind(bFish.MouseButton1Click, function() st.autoFish = not st.autoFish tog(bFish, st.autoFish, "Авто-рыбалка") end)
 bind(bCoco.MouseButton1Click, function() st.autoCoco = not st.autoCoco tog(bCoco, st.autoCoco, "Авто-какосы (ножницы)") end)
 bind(bKill.MouseButton1Click, function() st.autoKill = not st.autoKill tog(bKill, st.autoKill, "Авто-килл") end)
 
--- фильтр врагов
 local killHdr = Instance.new("TextLabel", pgs[2])
 killHdr.Size = UDim2.new(1, 0, 0, 16) killHdr.BackgroundTransparency = 1 killHdr.Text = "Кого бить (пусто = всех)"
 killHdr.Font = Enum.Font.GothamBold killHdr.TextSize = 10 killHdr.TextColor3 = Color3.fromRGB(170, 170, 170) killHdr.TextXAlignment = Enum.TextXAlignment.Left
@@ -685,8 +739,7 @@ local function buildKillList()
 	local n = 0
 	for _, e in ipairs(et:GetChildren()) do
 		if n >= 60 then break end
-		local b = btn(killList, e.Name .. (st.killFilter[e.Name] and " ✓" or ""), st.killFilter[e.Name] == true)
-		b.Size = UDim2.new(1, 0, 0, 22)
+		local b = btn(killList, e.Name .. (st.killFilter[e.Name] and " ✓" or ""), st.killFilter[e.Name] == true, 22)
 		bind(b.MouseButton1Click, function()
 			if st.killFilter[e.Name] then st.killFilter[e.Name] = nil else st.killFilter[e.Name] = true end
 			local on = st.killFilter[e.Name] == true
@@ -701,49 +754,99 @@ end
 local bKillRefresh = btn(pgs[2], "Обновить список врагов", false)
 bind(bKillRefresh.MouseButton1Click, buildKillList)
 
--- расы
-local raceHdr = Instance.new("TextLabel", pgs[2])
-raceHdr.Size = UDim2.new(1, 0, 0, 16) raceHdr.BackgroundTransparency = 1 raceHdr.Text = "Раса"
+--==================== ВКЛАДКА 3: РАСЫ ====================
+local raceHdr = Instance.new("TextLabel", pgs[3])
+raceHdr.Size = UDim2.new(1, 0, 0, 16) raceHdr.BackgroundTransparency = 1 raceHdr.Text = "Выбери расу"
 raceHdr.Font = Enum.Font.GothamBold raceHdr.TextSize = 10 raceHdr.TextColor3 = Color3.fromRGB(170, 170, 170) raceHdr.TextXAlignment = Enum.TextXAlignment.Left
 
-local raceList = Instance.new("Frame", pgs[2])
+local raceList = Instance.new("Frame", pgs[3])
 raceList.Size = UDim2.new(1, 0, 0, 0) raceList.AutomaticSize = Enum.AutomaticSize.Y raceList.BackgroundTransparency = 1
-Instance.new("UIListLayout", raceList).Padding = UDim.new(0, 3)
+Instance.new("UIListLayout", raceList).Padding = UDim.new(0, 4)
 
-local bRaceApply = btn(pgs[2], "Получить выбранную расу", false)
+local bRaceApply = btn(pgs[3], "Получить выбранную расу", true)
 bind(bRaceApply.MouseButton1Click, function()
 	if st.raceSel then applyRace(st.raceSel) else notify("Раса не выбрана") end
 end)
 
+local raceButtons = {}
 local function buildRaces()
 	for _, c in ipairs(raceList:GetChildren()) do if c:IsA("TextButton") then c:Destroy() end end
-	local cc = RS:FindFirstChild("CharacterCustomization")
-	local races = cc and cc:FindFirstChild("Races")
-	if not races then return end
-	for _, r in ipairs(races:GetChildren()) do
-		local b = btn(raceList, r.Name, st.raceSel == r.Name)
-		b.Size = UDim2.new(1, 0, 0, 22)
+	raceButtons = {}
+	for name, info in pairs(RACES) do
+		local label = name .. "\n" .. info.perk .. "\nполучение: " .. info.how
+		local b = btn(raceList, label, st.raceSel == name, 54)
+		b.Font = Enum.Font.Gotham
+		b.TextSize = 10
+		raceButtons[name] = b
 		bind(b.MouseButton1Click, function()
-			st.raceSel = r.Name
-			for _, o in ipairs(raceList:GetChildren()) do
-				if o:IsA("TextButton") then
-					local on = o.Text == r.Name
-					o.BackgroundColor3 = on and Color3.fromRGB(245, 245, 245) or Color3.fromRGB(24, 24, 24)
-					o.TextColor3 = on and Color3.fromRGB(10, 10, 10) or Color3.fromRGB(240, 240, 240)
-				end
+			st.raceSel = name
+			for n, o in pairs(raceButtons) do
+				local on = (n == name)
+				o.BackgroundColor3 = on and Color3.fromRGB(245, 245, 245) or Color3.fromRGB(24, 24, 24)
+				o.TextColor3 = on and Color3.fromRGB(10, 10, 10) or Color3.fromRGB(240, 240, 240)
 			end
 		end)
 	end
 end
 buildRaces()
 
---==================== ВКЛАДКА 3: ДВИЖЕНИЕ ====================
-local bSpd = btn(pgs[3], "Скорость 42: OFF", true)
-local bNoclip = btn(pgs[3], "Ноклип: OFF", false)
-local bFly = btn(pgs[3], "Полёт: OFF", false)
-local bVoid = btn(pgs[3], "Анти-пустота: OFF", false)
-local bAfk = btn(pgs[3], "Анти-АФК: OFF", false)
-local bBright = btn(pgs[3], "Яркая сцена: OFF", false)
+local raceNote = Instance.new("TextLabel", pgs[3])
+raceNote.Size = UDim2.new(1, 0, 0, 30) raceNote.BackgroundTransparency = 1
+raceNote.Text = "Проверка расы идёт по факту в игре: если перк не применился — скажи, поправлю вызов."
+raceNote.Font = Enum.Font.Gotham raceNote.TextSize = 9 raceNote.TextColor3 = Color3.fromRGB(150, 150, 150)
+raceNote.TextWrapped = true raceNote.TextXAlignment = Enum.TextXAlignment.Left
+
+--==================== ВКЛАДКА 4: КВЕСТЫ ====================
+local bQuestRefresh = btn(pgs[4], "Обновить список квестов", true)
+local bQuestAuto = btn(pgs[4], "Авто-принятие квестов: OFF", false)
+bind(bQuestAuto.MouseButton1Click, function() st.autoQuest = not st.autoQuest tog(bQuestAuto, st.autoQuest, "Авто-принятие квестов") end)
+
+local questInfo = Instance.new("TextLabel", pgs[4])
+questInfo.Size = UDim2.new(1, 0, 0, 16) questInfo.BackgroundTransparency = 1 questInfo.Text = "Квесты из игры"
+questInfo.Font = Enum.Font.GothamBold questInfo.TextSize = 10 questInfo.TextColor3 = Color3.fromRGB(170, 170, 170) questInfo.TextXAlignment = Enum.TextXAlignment.Left
+
+local questList = Instance.new("Frame", pgs[4])
+questList.Size = UDim2.new(1, 0, 0, 0) questList.AutomaticSize = Enum.AutomaticSize.Y questList.BackgroundTransparency = 1
+Instance.new("UIListLayout", questList).Padding = UDim.new(0, 3)
+
+local questTaken = {}
+
+local function buildQuests()
+	for _, c in ipairs(questList:GetChildren()) do if c:IsA("TextButton") then c:Destroy() end end
+	local list = questFolders()
+	table.sort(list, function(a, b) return a.name < b.name end)
+	local n = 0
+	for _, q in ipairs(list) do
+		if n >= 80 then break end
+		local b = btn(questList, q.name .. "  [" .. q.group .. " / " .. q.qtype .. "]", questTaken[q.name] == true, 22)
+		b.TextSize = 10
+		bind(b.MouseButton1Click, function()
+			if offerQuest(q.name) then
+				questTaken[q.name] = true
+				b.BackgroundColor3 = Color3.fromRGB(245, 245, 245)
+				b.TextColor3 = Color3.fromRGB(10, 10, 10)
+				notify("Квест: " .. q.name)
+			else
+				notify("Не удалось отправить квест")
+			end
+		end)
+		n += 1
+	end
+	if n == 0 then
+		local l = Instance.new("TextLabel", questList)
+		l.Size = UDim2.new(1, 0, 0, 20) l.BackgroundTransparency = 1 l.Text = "Квесты не найдены"
+		l.Font = Enum.Font.Gotham l.TextSize = 9 l.TextColor3 = Color3.fromRGB(150, 150, 150)
+	end
+end
+bind(bQuestRefresh.MouseButton1Click, buildQuests)
+
+--==================== ВКЛАДКА 5: ДВИЖЕНИЕ ====================
+local bSpd = btn(pgs[5], "Скорость 42: OFF", true)
+local bNoclip = btn(pgs[5], "Ноклип: OFF", false)
+local bFly = btn(pgs[5], "Полёт: OFF", false)
+local bVoid = btn(pgs[5], "Анти-пустота: OFF", false)
+local bAfk = btn(pgs[5], "Анти-АФК: OFF", false)
+local bBright = btn(pgs[5], "Яркая сцена: OFF", false)
 
 bind(bSpd.MouseButton1Click, function() st.spd = not st.spd tog(bSpd, st.spd, "Скорость 42") applyMovement() end)
 bind(bNoclip.MouseButton1Click, function() st.noclip = not st.noclip tog(bNoclip, st.noclip, "Ноклип") end)
@@ -755,9 +858,9 @@ end)
 bind(bAfk.MouseButton1Click, function() st.antiAfk = not st.antiAfk tog(bAfk, st.antiAfk, "Анти-АФК") end)
 bind(bBright.MouseButton1Click, function() st.bright = not st.bright tog(bBright, st.bright, "Яркая сцена") applyMovement() end)
 
---==================== ВКЛАДКА 4: ТЕЛЕПОРТЫ ====================
-local bTpRefresh = btn(pgs[4], "Обновить точки", true)
-local tpList = Instance.new("Frame", pgs[4])
+--==================== ВКЛАДКА 6: ТЕЛЕПОРТЫ ====================
+local bTpRefresh = btn(pgs[6], "Обновить точки", true)
+local tpList = Instance.new("Frame", pgs[6])
 tpList.Size = UDim2.new(1, 0, 0, 0) tpList.AutomaticSize = Enum.AutomaticSize.Y tpList.BackgroundTransparency = 1
 Instance.new("UIListLayout", tpList).Padding = UDim.new(0, 3)
 
@@ -781,8 +884,7 @@ local function buildDests()
 	end end
 	table.sort(list, function(a, b) return a.n < b.n end)
 	for _, d in ipairs(list) do
-		local b = btn(tpList, d.n .. "  [" .. d.k .. "]", false)
-		b.Size = UDim2.new(1, 0, 0, 22)
+		local b = btn(tpList, d.n .. "  [" .. d.k .. "]", false, 22)
 		bind(b.MouseButton1Click, function() tp(d.p, d.n) end)
 	end
 end
@@ -851,13 +953,13 @@ task.spawn(function()
 	end
 end)
 
-local noToolWarned = false
+local noToolWarned = nil
 task.spawn(function()
 	while SG.Parent do
 		if st.autoRes then
 			local res, d, cat, tier = nearestRes(nil)
 			if res and cat then
-				noToolWarned = false
+				noToolWarned = nil
 				local tool = bestTool(cat, tier)
 				if tool then
 					equipToolObj(tool)
@@ -879,8 +981,29 @@ task.spawn(function()
 				task.wait(1.5)
 			end
 		else
-			noToolWarned = false
+			noToolWarned = nil
 			task.wait(0.6)
+		end
+	end
+end)
+
+task.spawn(function()
+	while SG.Parent do
+		if st.autoQuest then
+			local list = questFolders()
+			local done = false
+			for _, q in ipairs(list) do
+				if not questTaken[q.name] then
+					if offerQuest(q.name) then
+						questTaken[q.name] = true
+						done = true
+					end
+					break
+				end
+			end
+			task.wait(done and 1.5 or 3)
+		else
+			task.wait(0.8)
 		end
 	end
 end)
@@ -925,11 +1048,11 @@ task.spawn(function()
 			if target then
 				if d and d > 12 then
 					tp(target.Position, nil)
-				elseif activateScissors() then
+				elseif activateShears() then
 					cocoWarned = false
 				elseif not cocoWarned then
 					cocoWarned = true
-					notify("Нужны ножницы (Scissors) в рюкзаке")
+					notify("Нужны ножницы в рюкзаке")
 				end
 				task.wait(0.6)
 			else
@@ -966,9 +1089,9 @@ bind(LP.CharacterAdded, function(ch)
 	end)
 end)
 
-local cc = char()
-if cc then
-	for _, c in ipairs(cc:GetChildren()) do
+local cc0 = char()
+if cc0 then
+	for _, c in ipairs(cc0:GetChildren()) do
 		if c:IsA("Tool") then pcall(applyCombat, c) end
 	end
 end
