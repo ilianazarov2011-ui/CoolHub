@@ -266,6 +266,7 @@ end
 
 --==================== Статистика ====================
 local Stats = { theme = "auto" }
+local lastHead
 
 --==================== Темы =====================
 local Themes = {
@@ -617,10 +618,10 @@ genv.CoolHub_SetMax = _G.CoolHub_SetMax
 --==================== Окно ====================
 local W, H, TOP, SIDE = 640, 360, 44, 136
 local GAP = 10
-local PAD = 10
 local COL_GAP = 10
 local COLS = 2
-local CW = math.max(120, math.floor((W - SIDE - PAD * 2 - COL_GAP * (COLS - 1)) / COLS))
+local CONTENT_W = W - SIDE - GAP * 2
+local CW = math.max(120, math.floor((CONTENT_W - COL_GAP * (COLS - 1)) / COLS))
 local CH = 118
 
 local Mini = mk("TextButton", { Size = UDim2.new(0, 46, 0, 46), Position = UDim2.new(0, 12, 0.5, -23), Text = "CH", Font = Enum.Font.GothamBlack, TextSize = 15, BackgroundColor3 = Color3.fromRGB(10,10,11), TextColor3 = Color3.new(1,1,1), Visible = false, ZIndex = 200, AutoButtonColor = false }, SG, 10, Color3.fromRGB(232,50,58), 1.6)
@@ -1052,6 +1053,7 @@ local function applyTheme()
 	Main.BackgroundColor3 = t.panel
 	Side.BackgroundColor3 = t.side
 	HeadTitle.Text = t.header
+	lastHead = nil
 
 	if miniStroke then
 		miniStroke.Color = t.border
@@ -1128,10 +1130,10 @@ end
 local function slotOf(i)
 	local col = (i - 1) % COLS
 	local row = math.floor((i - 1) / COLS)
-	return PAD + col * (CW + COL_GAP), GAP + row * (CH + COL_GAP)
+	return col * (CW + COL_GAP), GAP + row * (CH + COL_GAP)
 end
 local rowsTotal = math.ceil(#scripts / COLS)
-pages[1].CanvasSize = UDim2.new(0, W - SIDE, 0, GAP * 2 + rowsTotal * CH + (rowsTotal - 1) * COL_GAP)
+pages[1].CanvasSize = UDim2.new(0, CONTENT_W, 0, GAP * 2 + rowsTotal * CH + (rowsTotal - 1) * COL_GAP)
 
 for i, item in ipairs(scripts) do
 	local sx, sy = slotOf(i)
@@ -1140,7 +1142,7 @@ for i, item in ipairs(scripts) do
 		local here = isHere(item)
 		local t = activeTheme()
 		local card = mk("Frame", {
-			Size = solo and UDim2.new(1, -PAD * 2, 0, CH) or UDim2.fromOffset(CW, CH),
+			Size = solo and UDim2.new(1, 0, 0, CH) or UDim2.fromOffset(CW, CH),
 			Position = UDim2.fromOffset(sx, sy),
 			BackgroundColor3 = Color3.fromRGB(20,21,24),
 			ClipsDescendants = true,
@@ -1702,7 +1704,7 @@ function syncFirebase(force)
 end
 
 --==================== Цикл ====================
-local acc, minuteAcc, airTime, lastHead = 0, 0, 0, nil
+local acc, minuteAcc, airTime = 0, 0, 0
 
 local function attachTag(ch)
 	local head = ch:FindFirstChild("Head") or ch:WaitForChild("Head", 10)
