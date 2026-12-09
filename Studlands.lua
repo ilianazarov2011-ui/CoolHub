@@ -1,6 +1,6 @@
---[[ CoolHub // Studlands FE  build: 2026-12-09-7 ]]
+--[[ CoolHub // Studlands FE  build: 2026-12-09-8 ]]
 
-local BUILD = "2026-12-09-7"
+local BUILD = "2026-12-09-8"
 
 local P, CG, RS, Run, UIS = game:GetService("Players"), game:GetService("CoreGui"), game:GetService("ReplicatedStorage"), game:GetService("RunService"), game:GetService("UserInputService")
 local SGui, Light, Tween = game:GetService("StarterGui"), game:GetService("Lighting"), game:GetService("TweenService")
@@ -125,7 +125,7 @@ Instance.new("UIListLayout", Side).Padding = UDim.new(0, 4)
 local sPad = Instance.new("UIPadding", Side) sPad.PaddingTop = UDim.new(0, 6) sPad.PaddingLeft = UDim.new(0, 6) sPad.PaddingRight = UDim.new(0, 6)
 
 local Cont = Instance.new("Frame", Body) Cont.Size = UDim2.new(1, -150, 1, -14) Cont.Position = UDim2.new(0, 142, 0, 7) Cont.BackgroundTransparency = 1
-local TABS = { "ESP", "Фарм и Бой", "Расы", "Квесты", "Движение", "Телепорты" }
+local TABS = { "ESP", "Фарм", "Бой", "Квесты", "Движение", "Телепорты" }
 local tabs, pgs = {}, {}
 local function switch(idx)
 	for j = 1, #TABS do
@@ -159,7 +159,7 @@ local st = {
 	hitbox = false, hitboxScale = 3, noCd = false, autoSwing = false, reach = false, reachRange = 60,
 	autoChest = false, autoRes = false, autoFish = false, autoCoco = false, autoKill = false, autoBone = false,
 	boneGoal = 10, hold = false,
-	killFilter = {}, raceSel = nil, autoQuest = false,
+	killFilter = {}, autoQuest = false,
 	spd = false, noclip = false, fly = false, antiVoid = false, antiAfk = false, bright = false
 }
 
@@ -709,206 +709,6 @@ local function setFly(on)
 	end
 end
 
---==================== Расы ====================
-local RACES = {
-	Human = { perk = "Last Breath: до +20% урона при низком HP", how = "стартовая раса" },
-	Cublin = { perk = "Tenacious: -50% стана (Heal -10%, HP +10%, Lethality +10%, Speed -10%)", how = "награда/дроп" },
-	Buzzkin = { perk = "Winged: прыжок в воздухе", how = "победа над Jimbee / The Grand Beehive" },
-	["Frost Bunny"] = { perk = "Echo Sense: контуры врагов в радиусе 100 студов", how = "проклятый кролик на вершине горы" },
-	Dwarf = { perk = "перк не указан в вики", how = "квест Dismantle Eruption Furnaces" },
-	Leafsune = { perk = "Photosynthesis: хил 0.75% на солнце / 0.35% в тени", how = "квест Wild Leafsune (6 видов рыбы)" },
-	["Sea Dweller"] = { perk = "Lure +5%, Resilience +5%, 20% двойной улов", how = "Heart of the Sea на Water Pedestal, Coconut Bay" }
-}
-
-local function raceNameNow()
-	local pc = workspace:FindFirstChild("PlayerCharacters")
-	local me = pc and pc:FindFirstChild(LP.Name)
-	for _, root in ipairs({ me, char() }) do
-		if root then
-			local rm = root:FindFirstChild("RaceModel")
-			if rm then return rm.Name end
-			local rv = root:FindFirstChild("Race") or root:FindFirstChild("RaceName")
-			if rv and rv:IsA("StringValue") then return rv.Value end
-		end
-	end
-	return nil
-end
-
-local function raceSig()
-	local pc = workspace:FindFirstChild("PlayerCharacters")
-	local me = pc and pc:FindFirstChild(LP.Name)
-	local rm = me and me:FindFirstChild("RaceModel")
-	local parts = 0
-	if rm then
-		for _, c in ipairs(rm:GetDescendants()) do parts += 1 end
-		return rm.Name .. ":" .. parts
-	end
-	return tostring(raceNameNow()) .. ":" .. tostring(char() and #char():GetChildren())
-end
-
-local function guiPath(...)
-	local node = LP:FindFirstChild("PlayerGui")
-	for _, n in ipairs({ ... }) do
-		if not node then return nil end
-		node = node:FindFirstChild(n)
-	end
-	return node
-end
-
-local function raceUi()
-	return guiPath("MainUI", "Menus", "Customize")
-end
-
-local function deepBtn(root, words)
-	if not root then return nil end
-	local n = 0
-	for _, d in ipairs(root:GetDescendants()) do
-		n += 1
-		if n > 800 then break end
-		if d:IsA("TextButton") or d:IsA("ImageButton") then
-			local nm = string.lower(d.Name)
-			for _, w in ipairs(words) do
-				if w ~= "" and string.find(nm, w, 1, true) then return d end
-			end
-		end
-	end
-	return nil
-end
-
-local function customSpot()
-	local map = workspace:FindFirstChild("MAP")
-	local cc = map and map:FindFirstChild("CharacterCustomization")
-	if not cc then return nil end
-	local cam = cc:FindFirstChild("Camera")
-	if cam and cam:IsA("BasePart") then return cam end
-	local model = cc:FindFirstChild("CustomizeCharacter")
-	if model then return partOf(model) end
-	return nil
-end
-
-local function hasBone()
-	local t = findTool("red bone") or findTool("strange bone")
-	if t then return t end
-	for _, cont in ipairs({ char(), LP:FindFirstChild("Backpack") }) do
-		if cont then
-			for _, x in ipairs(cont:GetChildren()) do
-				local nm = string.lower(x.Name)
-				if string.find(nm, "bone", 1, true) and not string.find(nm, "meal", 1, true) then return x end
-			end
-		end
-	end
-	return nil
-end
-
-local function applyRace(name)
-	if not name then return end
-	if st.hold then notify("Применение уже идёт") return false end
-
-	local spot = customSpot()
-	if not spot then notify("Кастомайзер не найден") return false end
-	if not hasBone() then notify("Нужна красная кость") return false end
-
-	local function finish(res, holdMs)
-		if holdMs then
-			task.delay(holdMs, function() st.hold = false end)
-		else
-			st.hold = false
-		end
-		return res
-	end
-
-	st.hold = true
-	exitLock(true)
-	tp(spot.Position, nil)
-	task.wait(1.3)
-	if dist(spot.Position) > 22 then
-		tp(spot.Position, nil)
-		task.wait(1)
-	end
-
-	local before = raceSig()
-
-	local cc = RS:FindFirstChild("CharacterCustomization")
-	local startCustom = cc and cc:FindFirstChild("StartCustomize")
-	local setCustom = cc and cc:FindFirstChild("SetCustomization")
-
-	pcall(function() if startCustom then startCustom:InvokeServer() end end)
-
-	local ui
-	for _ = 1, 25 do
-		ui = raceUi()
-		if ui and ui.Visible then break end
-		task.wait(0.2)
-	end
-
-	if not ui then
-		local map = workspace:FindFirstChild("MAP")
-		local ccMap = map and map:FindFirstChild("CharacterCustomization")
-		local model = ccMap and ccMap:FindFirstChild("CustomizeCharacter")
-		if model then
-			for _, pr in ipairs(model:GetDescendants()) do
-				if pr:IsA("ProximityPrompt") then
-					pcall(function() pr:InputHoldBegin() end)
-					task.wait(0.3)
-					pcall(function() pr:InputHoldEnd() end)
-					break
-				end
-			end
-			for _ = 1, 15 do
-				ui = raceUi()
-				if ui and ui.Visible then break end
-				task.wait(0.2)
-			end
-		end
-	end
-
-	if not ui then
-		notify("Кастомизация не открылась")
-		return finish(false)
-	end
-
-	local key = string.lower(name)
-	local raceBtn = deepBtn(ui, { (string.gsub(key, "%s+", "")), key })
-	if raceBtn then
-		clickBtn(raceBtn)
-		task.wait(0.9)
-	end
-
-	local okBtn = deepBtn(ui, { "continue", "confirm", "apply", "done", "ok", "готово", "далее" })
-	if okBtn then
-		clickBtn(okBtn)
-		task.wait(0.9)
-	end
-
-	if raceSig() ~= before or raceNameNow() == name then
-		notify("Раса применена: " .. name)
-		return finish(true, 3000)
-	end
-
-	if setCustom then
-		local variants = { { "Race", name }, { name }, { name, true }, { { Race = name } } }
-		for _, v in ipairs(variants) do
-			pcall(function()
-				local ok = pcall(function() setCustom:InvokeServer(table.unpack(v)) end)
-				if not ok then setCustom:FireServer(table.unpack(v)) end
-			end)
-			task.wait(1.2)
-			local cont = deepBtn(raceUi() or ui, { "continue", "confirm", "apply", "done", "ok" })
-			if cont then
-				clickBtn(cont)
-				task.wait(0.7)
-			end
-			if raceSig() ~= before or raceNameNow() == name then
-				notify("Раса применена: " .. name)
-				return finish(true, 3000)
-			end
-		end
-	end
-
-	notify("Раса не применилась: " .. name)
-	return finish(false)
-end
-
 --==================== Квесты ====================
 local function offerQuest(name)
 	local cr = RS:FindFirstChild("ClientRemotes")
@@ -959,138 +759,14 @@ espBtn("НПС", "npcs")
 espBtn("Порталы", "portals")
 espBtn("Игроки", "players")
 
---==================== ВКЛАДКА 2: ФАРМ И БОЙ ====================
-local bSwing = btn(pgs[2], "Авто-удар: OFF", true)
-local bReach = btn(pgs[2], "Дальний удар: OFF", false)
-local bCd = btn(pgs[2], "Убрать кулдаун: OFF", false)
-local bHit = btn(pgs[2], "Хитбокс (визуал): OFF", false)
-local bChest = btn(pgs[2], "Авто-сундуки: OFF", false)
-local bRes = btn(pgs[2], "Авто-ресурсы (по инструменту): OFF", false)
-local bFish = btn(pgs[2], "Авто-рыбалка: OFF", false)
-local bCoco = btn(pgs[2], "Авто-какосы (ножницы): OFF", false)
-local bKill = btn(pgs[2], "Авто-килл: OFF", false)
+--==================== ВКЛАДКА 2: ФАРМ ====================
+local farmHdr = Instance.new("TextLabel", pgs[2])
+farmHdr.Size = UDim2.new(1, 0, 0, 16) farmHdr.BackgroundTransparency = 1 farmHdr.Text = "Кости (Bonezo и костяные враги)"
+farmHdr.Font = Enum.Font.GothamBold farmHdr.TextSize = 10 farmHdr.TextColor3 = Color3.fromRGB(200, 150, 150) farmHdr.TextXAlignment = Enum.TextXAlignment.Left
 
-local szRow = Instance.new("Frame", pgs[2])
-szRow.Size = UDim2.new(1, 0, 0, 32) szRow.BackgroundColor3 = Color3.fromRGB(24, 24, 24)
-Instance.new("UICorner", szRow).CornerRadius = UDim.new(0, 7)
-local szSt = Instance.new("UIStroke", szRow) szSt.Color = Color3.fromRGB(65, 65, 65) szSt.Thickness = 1
+local bBone = btn(pgs[2], "Фарм красных костей: OFF", true)
 
-local bMin = Instance.new("TextButton", szRow)
-bMin.Size = UDim2.new(0, 44, 1, 0) bMin.Text = "-1" bMin.Font = Enum.Font.GothamBlack bMin.TextSize = 11
-bMin.BackgroundColor3 = Color3.fromRGB(36, 36, 36) bMin.TextColor3 = Color3.new(1, 1, 1)
-Instance.new("UICorner", bMin).CornerRadius = UDim.new(0, 7)
-
-local szBox = Instance.new("TextBox", szRow)
-szBox.Size = UDim2.new(1, -100, 1, 0) szBox.Position = UDim2.new(0, 46, 0, 0) szBox.BackgroundTransparency = 1
-szBox.TextColor3 = Color3.fromRGB(245, 245, 245) szBox.Font = Enum.Font.GothamBold szBox.TextSize = 11
-szBox.Text = "x" .. st.hitboxScale szBox.PlaceholderText = "1"
-
-local bPlus = Instance.new("TextButton", szRow)
-bPlus.Size = UDim2.new(0, 44, 1, 0) bPlus.Position = UDim2.new(1, -44, 0, 0) bPlus.Text = "+1" bPlus.Font = Enum.Font.GothamBlack bPlus.TextSize = 11
-bPlus.BackgroundColor3 = Color3.fromRGB(36, 36, 36) bPlus.TextColor3 = Color3.new(1, 1, 1)
-Instance.new("UICorner", bPlus).CornerRadius = UDim.new(0, 7)
-
-local function reHitbox()
-	local c = char()
-	local t = c and c:FindFirstChildOfClass("Tool")
-	if t then applyCombat(t) end
-	szBox.Text = "x" .. st.hitboxScale
-end
-
-bind(bMin.MouseButton1Click, function() st.hitboxScale = math.max(1, st.hitboxScale - 1) reHitbox() end)
-bind(bPlus.MouseButton1Click, function() st.hitboxScale = math.min(20, st.hitboxScale + 1) reHitbox() end)
-bind(szBox.FocusLost, function()
-	local n = tonumber((szBox.Text:gsub("[^%d%.]", "")))
-	if n then st.hitboxScale = math.clamp(n, 1, 20) end
-	reHitbox()
-end)
-
-bind(bSwing.MouseButton1Click, function() st.autoSwing = not st.autoSwing tog(bSwing, st.autoSwing, "Авто-удар") end)
-bind(bReach.MouseButton1Click, function() st.reach = not st.reach tog(bReach, st.reach, "Дальний удар") end)
-bind(bCd.MouseButton1Click, function()
-	st.noCd = not st.noCd tog(bCd, st.noCd, "Убрать кулдаун")
-	local c = char()
-	local t = c and c:FindFirstChildOfClass("Tool")
-	if t then applyCd(t) end
-end)
-bind(bHit.MouseButton1Click, function() st.hitbox = not st.hitbox tog(bHit, st.hitbox, "Хитбокс (визуал)") reHitbox() end)
-bind(bChest.MouseButton1Click, function() st.autoChest = not st.autoChest tog(bChest, st.autoChest, "Авто-сундуки") end)
-bind(bRes.MouseButton1Click, function() st.autoRes = not st.autoRes tog(bRes, st.autoRes, "Авто-ресурсы (по инструменту)") end)
-bind(bFish.MouseButton1Click, function() st.autoFish = not st.autoFish tog(bFish, st.autoFish, "Авто-рыбалка") end)
-bind(bCoco.MouseButton1Click, function() st.autoCoco = not st.autoCoco tog(bCoco, st.autoCoco, "Авто-какосы (ножницы)") end)
-bind(bKill.MouseButton1Click, function() st.autoKill = not st.autoKill tog(bKill, st.autoKill, "Авто-килл") end)
-
-local killHdr = Instance.new("TextLabel", pgs[2])
-killHdr.Size = UDim2.new(1, 0, 0, 16) killHdr.BackgroundTransparency = 1 killHdr.Text = "Кого бить (пусто = всех, кроме манекенов)"
-killHdr.Font = Enum.Font.GothamBold killHdr.TextSize = 10 killHdr.TextColor3 = Color3.fromRGB(170, 170, 170) killHdr.TextXAlignment = Enum.TextXAlignment.Left
-
-local killList = Instance.new("Frame", pgs[2])
-killList.Size = UDim2.new(1, 0, 0, 0) killList.AutomaticSize = Enum.AutomaticSize.Y killList.BackgroundTransparency = 1
-Instance.new("UIListLayout", killList).Padding = UDim.new(0, 3)
-
-local function buildKillList()
-	for _, c in ipairs(killList:GetChildren()) do if c:IsA("TextButton") then c:Destroy() end end
-	local et = RS:FindFirstChild("EnemyTypes")
-	if not et then return end
-	local n = 0
-	for _, e in ipairs(et:GetChildren()) do
-		if n >= 60 then break end
-		local b = btn(killList, e.Name .. (st.killFilter[e.Name] and " ✓" or ""), st.killFilter[e.Name] == true, 22)
-		bind(b.MouseButton1Click, function()
-			if st.killFilter[e.Name] then st.killFilter[e.Name] = nil else st.killFilter[e.Name] = true end
-			local on = st.killFilter[e.Name] == true
-			b.Text = e.Name .. (on and " ✓" or "")
-			b.BackgroundColor3 = on and Color3.fromRGB(245, 245, 245) or Color3.fromRGB(24, 24, 24)
-			b.TextColor3 = on and Color3.fromRGB(10, 10, 10) or Color3.fromRGB(240, 240, 240)
-		end)
-		n += 1
-	end
-end
-
-local bKillRefresh = btn(pgs[2], "Обновить список врагов", false)
-bind(bKillRefresh.MouseButton1Click, buildKillList)
-
---==================== ВКЛАДКА 3: РАСЫ ====================
-local raceHdr = Instance.new("TextLabel", pgs[3])
-raceHdr.Size = UDim2.new(1, 0, 0, 16) raceHdr.BackgroundTransparency = 1 raceHdr.Text = "Выбери расу"
-raceHdr.Font = Enum.Font.GothamBold raceHdr.TextSize = 10 raceHdr.TextColor3 = Color3.fromRGB(170, 170, 170) raceHdr.TextXAlignment = Enum.TextXAlignment.Left
-
-local raceList = Instance.new("Frame", pgs[3])
-raceList.Size = UDim2.new(1, 0, 0, 0) raceList.AutomaticSize = Enum.AutomaticSize.Y raceList.BackgroundTransparency = 1
-Instance.new("UIListLayout", raceList).Padding = UDim.new(0, 4)
-
-local bRaceApply = btn(pgs[3], "Получить выбранную расу", true)
-bind(bRaceApply.MouseButton1Click, function()
-	if st.raceSel then applyRace(st.raceSel) else notify("Раса не выбрана") end
-end)
-
-local raceButtons = {}
-for name, info in pairs(RACES) do
-	local label = name .. "\n" .. info.perk .. "\nполучение: " .. info.how
-	local b = btn(raceList, label, st.raceSel == name, 54)
-	b.Font = Enum.Font.Gotham
-	b.TextSize = 10
-	raceButtons[name] = b
-	bind(b.MouseButton1Click, function()
-		st.raceSel = name
-		for n, o in pairs(raceButtons) do
-			local on = (n == name)
-			o.BackgroundColor3 = on and Color3.fromRGB(245, 245, 245) or Color3.fromRGB(24, 24, 24)
-			o.TextColor3 = on and Color3.fromRGB(10, 10, 10) or Color3.fromRGB(240, 240, 240)
-		end
-	end)
-end
-
-local raceNote = Instance.new("TextLabel", pgs[3])
-raceNote.Size = UDim2.new(1, 0, 0, 40) raceNote.BackgroundTransparency = 1
-raceNote.Text = "Кнопка ставит бой на паузу, телепортирует к кастомайзеру, открывает меню, выбирает расу кликом и подтверждает. Кость нужна в рюкзаке."
-raceNote.Font = Enum.Font.Gotham raceNote.TextSize = 9 raceNote.TextColor3 = Color3.fromRGB(150, 150, 150)
-raceNote.TextWrapped = true raceNote.TextXAlignment = Enum.TextXAlignment.Left
-
---==================== Фарм красных костей ====================
-local bBone = btn(pgs[3], "Фарм красных костей: OFF", false)
-
-local goalRow = Instance.new("Frame", pgs[3])
+local goalRow = Instance.new("Frame", pgs[2])
 goalRow.Size = UDim2.new(1, 0, 0, 30) goalRow.BackgroundColor3 = Color3.fromRGB(24, 24, 24)
 Instance.new("UICorner", goalRow).CornerRadius = UDim.new(0, 7)
 local goalSt = Instance.new("UIStroke", goalRow) goalSt.Color = Color3.fromRGB(65, 65, 65) goalSt.Thickness = 1
@@ -1110,7 +786,7 @@ bGoalPlus.Size = UDim2.new(0, 44, 1, 0) bGoalPlus.Position = UDim2.new(1, -44, 0
 bGoalPlus.BackgroundColor3 = Color3.fromRGB(36, 36, 36) bGoalPlus.TextColor3 = Color3.new(1, 1, 1)
 Instance.new("UICorner", bGoalPlus).CornerRadius = UDim.new(0, 7)
 
-local boneLbl = Instance.new("TextLabel", pgs[3])
+local boneLbl = Instance.new("TextLabel", pgs[2])
 boneLbl.Size = UDim2.new(1, 0, 0, 16) boneLbl.BackgroundTransparency = 1
 boneLbl.Text = "Кости: 0 / " .. st.boneGoal .. "   убито: 0"
 boneLbl.Font = Enum.Font.GothamBold boneLbl.TextSize = 9 boneLbl.TextColor3 = Color3.fromRGB(200, 150, 150)
@@ -1167,6 +843,109 @@ bind(bBone.MouseButton1Click, function()
 	boneLbl.Text = "Кости: 0 / " .. st.boneGoal .. "   убито: 0"
 	if st.autoBone then notify("Фарм костей: ищу Bonezo") end
 end)
+
+local farmHdr2 = Instance.new("TextLabel", pgs[2])
+farmHdr2.Size = UDim2.new(1, 0, 0, 16) farmHdr2.BackgroundTransparency = 1 farmHdr2.Text = "Остальной фарм"
+farmHdr2.Font = Enum.Font.GothamBold farmHdr2.TextSize = 10 farmHdr2.TextColor3 = Color3.fromRGB(170, 170, 170) farmHdr2.TextXAlignment = Enum.TextXAlignment.Left
+
+local bChest = btn(pgs[2], "Авто-сундуки: OFF", false)
+local bRes = btn(pgs[2], "Авто-ресурсы (по инструменту): OFF", false)
+local bFish = btn(pgs[2], "Авто-рыбалка: OFF", false)
+local bCoco = btn(pgs[2], "Авто-какосы (ножницы): OFF", false)
+
+bind(bChest.MouseButton1Click, function() st.autoChest = not st.autoChest tog(bChest, st.autoChest, "Авто-сундуки") end)
+bind(bRes.MouseButton1Click, function() st.autoRes = not st.autoRes tog(bRes, st.autoRes, "Авто-ресурсы (по инструменту)") end)
+bind(bFish.MouseButton1Click, function() st.autoFish = not st.autoFish tog(bFish, st.autoFish, "Авто-рыбалка") end)
+bind(bCoco.MouseButton1Click, function() st.autoCoco = not st.autoCoco tog(bCoco, st.autoCoco, "Авто-какосы (ножницы)") end)
+
+local farmNote = Instance.new("TextLabel", pgs[2])
+farmNote.Size = UDim2.new(1, 0, 0, 42) farmNote.BackgroundTransparency = 1
+farmNote.Text = "Фарм костей сам ищет Bonezo, бьёт его и возвращается. Остальные фармы работают по кнопке и не мешают бою."
+farmNote.Font = Enum.Font.Gotham farmNote.TextSize = 9 farmNote.TextColor3 = Color3.fromRGB(150, 150, 150)
+farmNote.TextWrapped = true farmNote.TextXAlignment = Enum.TextXAlignment.Left
+
+--==================== ВКЛАДКА 3: БОЙ ====================
+local bSwing = btn(pgs[3], "Авто-удар: OFF", true)
+local bReach = btn(pgs[3], "Дальний удар: OFF", false)
+local bCd = btn(pgs[3], "Убрать кулдаун: OFF", false)
+local bHit = btn(pgs[3], "Хитбокс (визуал): OFF", false)
+local bKill = btn(pgs[3], "Авто-килл: OFF", false)
+
+local szRow = Instance.new("Frame", pgs[3])
+szRow.Size = UDim2.new(1, 0, 0, 32) szRow.BackgroundColor3 = Color3.fromRGB(24, 24, 24)
+Instance.new("UICorner", szRow).CornerRadius = UDim.new(0, 7)
+local szSt = Instance.new("UIStroke", szRow) szSt.Color = Color3.fromRGB(65, 65, 65) szSt.Thickness = 1
+
+local bMin = Instance.new("TextButton", szRow)
+bMin.Size = UDim2.new(0, 44, 1, 0) bMin.Text = "-1" bMin.Font = Enum.Font.GothamBlack bMin.TextSize = 11
+bMin.BackgroundColor3 = Color3.fromRGB(36, 36, 36) bMin.TextColor3 = Color3.new(1, 1, 1)
+Instance.new("UICorner", bMin).CornerRadius = UDim.new(0, 7)
+
+local szBox = Instance.new("TextBox", szRow)
+szBox.Size = UDim2.new(1, -100, 1, 0) szBox.Position = UDim2.new(0, 46, 0, 0) szBox.BackgroundTransparency = 1
+szBox.TextColor3 = Color3.fromRGB(245, 245, 245) szBox.Font = Enum.Font.GothamBold szBox.TextSize = 11
+szBox.Text = "x" .. st.hitboxScale szBox.PlaceholderText = "1"
+
+local bPlus = Instance.new("TextButton", szRow)
+bPlus.Size = UDim2.new(0, 44, 1, 0) bPlus.Position = UDim2.new(1, -44, 0, 0) bPlus.Text = "+1" bPlus.Font = Enum.Font.GothamBlack bPlus.TextSize = 11
+bPlus.BackgroundColor3 = Color3.fromRGB(36, 36, 36) bPlus.TextColor3 = Color3.new(1, 1, 1)
+Instance.new("UICorner", bPlus).CornerRadius = UDim.new(0, 7)
+
+local function reHitbox()
+	local c = char()
+	local t = c and c:FindFirstChildOfClass("Tool")
+	if t then applyCombat(t) end
+	szBox.Text = "x" .. st.hitboxScale
+end
+
+bind(bMin.MouseButton1Click, function() st.hitboxScale = math.max(1, st.hitboxScale - 1) reHitbox() end)
+bind(bPlus.MouseButton1Click, function() st.hitboxScale = math.min(20, st.hitboxScale + 1) reHitbox() end)
+bind(szBox.FocusLost, function()
+	local n = tonumber((szBox.Text:gsub("[^%d%.]", "")))
+	if n then st.hitboxScale = math.clamp(n, 1, 20) end
+	reHitbox()
+end)
+
+bind(bSwing.MouseButton1Click, function() st.autoSwing = not st.autoSwing tog(bSwing, st.autoSwing, "Авто-удар") end)
+bind(bReach.MouseButton1Click, function() st.reach = not st.reach tog(bReach, st.reach, "Дальний удар") end)
+bind(bCd.MouseButton1Click, function()
+	st.noCd = not st.noCd tog(bCd, st.noCd, "Убрать кулдаун")
+	local c = char()
+	local t = c and c:FindFirstChildOfClass("Tool")
+	if t then applyCd(t) end
+end)
+bind(bHit.MouseButton1Click, function() st.hitbox = not st.hitbox tog(bHit, st.hitbox, "Хитбокс (визуал)") reHitbox() end)
+bind(bKill.MouseButton1Click, function() st.autoKill = not st.autoKill tog(bKill, st.autoKill, "Авто-килл") end)
+
+local killHdr = Instance.new("TextLabel", pgs[3])
+killHdr.Size = UDim2.new(1, 0, 0, 16) killHdr.BackgroundTransparency = 1 killHdr.Text = "Кого бить (пусто = всех, кроме манекенов)"
+killHdr.Font = Enum.Font.GothamBold killHdr.TextSize = 10 killHdr.TextColor3 = Color3.fromRGB(170, 170, 170) killHdr.TextXAlignment = Enum.TextXAlignment.Left
+
+local killList = Instance.new("Frame", pgs[3])
+killList.Size = UDim2.new(1, 0, 0, 0) killList.AutomaticSize = Enum.AutomaticSize.Y killList.BackgroundTransparency = 1
+Instance.new("UIListLayout", killList).Padding = UDim.new(0, 3)
+
+local function buildKillList()
+	for _, c in ipairs(killList:GetChildren()) do if c:IsA("TextButton") then c:Destroy() end end
+	local et = RS:FindFirstChild("EnemyTypes")
+	if not et then return end
+	local n = 0
+	for _, e in ipairs(et:GetChildren()) do
+		if n >= 60 then break end
+		local b = btn(killList, e.Name .. (st.killFilter[e.Name] and " ✓" or ""), st.killFilter[e.Name] == true, 22)
+		bind(b.MouseButton1Click, function()
+			if st.killFilter[e.Name] then st.killFilter[e.Name] = nil else st.killFilter[e.Name] = true end
+			local on = st.killFilter[e.Name] == true
+			b.Text = e.Name .. (on and " ✓" or "")
+			b.BackgroundColor3 = on and Color3.fromRGB(245, 245, 245) or Color3.fromRGB(24, 24, 24)
+			b.TextColor3 = on and Color3.fromRGB(10, 10, 10) or Color3.fromRGB(240, 240, 240)
+		end)
+		n += 1
+	end
+end
+
+local bKillRefresh = btn(pgs[3], "Обновить список врагов", false)
+bind(bKillRefresh.MouseButton1Click, buildKillList)
 
 --==================== ВКЛАДКА 4: КВЕСТЫ ====================
 local bQuestRefresh = btn(pgs[4], "Обновить список квестов", true)
