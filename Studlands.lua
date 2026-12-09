@@ -1,4 +1,4 @@
---[[ CoolHub // Studlands FE  build: studlands-hitlock ]]
+--[[ CoolHub // Studlands FE  build: studlands-final ]]
 
 local P, CG, RS, Run, UIS = game:GetService("Players"), game:GetService("CoreGui"), game:GetService("ReplicatedStorage"), game:GetService("RunService"), game:GetService("UserInputService")
 local SGui, Light, Tween = game:GetService("StarterGui"), game:GetService("Lighting"), game:GetService("TweenService")
@@ -299,7 +299,7 @@ end
 --==================== Бой ====================
 local CD_FIELDS = { "Cooldown", "Cooldown2", "Endlag", "ChargeTime", "ReloadTime" }
 local HIT_CAP = 40
-local DUMMY_WORDS = { "dummy", "maneken", "манекен", "target", "spiketest", "test" }
+local DUMMY_WORDS = { "dummy", "maneken", "манекен", "target", "spiketest" }
 
 local function isDummy(name)
 	local n = string.lower(name)
@@ -547,12 +547,9 @@ local function activateShears()
 	return false
 end
 
--- недобываемые ресурсы: имя или счётчик ударов
 local badRes = {}
 local function resBlocked(inst)
-	if isDummy(inst.Name) then return true end
-	local until_ = badRes[inst]
-	return until_ and until_ > os.clock()
+	return isDummy(inst.Name)
 end
 
 local function nearestRes(filter)
@@ -567,7 +564,8 @@ local function nearestRes(filter)
 					for _, inst in ipairs(cur:GetDescendants()) do
 						if (inst:IsA("Model") or inst:IsA("BasePart")) and not resBlocked(inst) then
 							local part = partOf(inst)
-							if part and (not filter or string.find(string.lower(inst.Name), filter, 1, true)) then
+							if part and not badRes[part]
+								and (not filter or string.find(string.lower(inst.Name), filter, 1, true)) then
 								local cat, def = resRule(inst.Name)
 								if cat then
 									local tier = resTierOf(inst, def)
@@ -659,27 +657,47 @@ local function guiPath(...)
 	return node
 end
 
+local function customSpot()
+	local map = workspace:FindFirstChild("MAP")
+	local cc = map and map:FindFirstChild("CharacterCustomization")
+	if not cc then return nil end
+	local cam = cc:FindFirstChild("Camera")
+	if cam and cam:IsA("BasePart") then return cam end
+	local model = cc:FindFirstChild("CustomizeCharacter")
+	if model then return partOf(model) end
+	return nil
+end
+
+local function hasBone()
+	return findTool("red bone") or findTool("bone")
+end
+
 local function applyRace(name)
 	if not name then return end
-	local map = workspace:FindFirstChild("MAP")
-	local barber = map and map:FindFirstChild("BarberShopCustomization")
-	local cam = barber and barber:FindFirstChild("Camera")
-	if cam and cam:IsA("BasePart") and dist(cam.Position) > 25 then
-		tp(cam.Position, "барбер")
+
+	local spot = customSpot()
+	if not spot then
+		notify("Кастомайзер не найден")
+		return false
+	end
+	if dist(spot.Position) > 25 then
+		tp(spot.Position, "кастомайзер")
 		task.wait(1)
 	end
 
+	if not hasBone() then
+		notify("Нужна красная кость")
+		return false
+	end
+
 	local cc = RS:FindFirstChild("CharacterCustomization")
-	local setBarber = cc and cc:FindFirstChild("SetBarber")
 	local startCustom = cc and cc:FindFirstChild("StartCustomize")
 	local setCustom = cc and cc:FindFirstChild("SetCustomization")
 	if not setCustom then notify("Нет ремота SetCustomization") return false end
 
 	local before = raceSig()
-	pcall(function() if setBarber then setBarber:InvokeServer() end end)
-	task.wait(0.35)
 	pcall(function() if startCustom then startCustom:InvokeServer() end end)
-	task.wait(0.5)
+	task.wait(0.6)
 
 	local variants = { { "Race", name }, { name }, { name, true } }
 	for _, v in ipairs(variants) do
@@ -870,7 +888,7 @@ end
 
 local raceNote = Instance.new("TextLabel", pgs[3])
 raceNote.Size = UDim2.new(1, 0, 0, 40) raceNote.BackgroundTransparency = 1
-raceNote.Text = "Кнопка сама телепортирует к барберу, открывает кастомизацию и проверяет, изменилась ли модель расы. Если не применилось — напишет об этом."
+raceNote.Text = "Кнопка телепортирует к кастомайзеру (не к барберу), проверяет красную кость, открывает кастомизацию и сверяет модель расы до/после."
 raceNote.Font = Enum.Font.Gotham raceNote.TextSize = 9 raceNote.TextColor3 = Color3.fromRGB(150, 150, 150)
 raceNote.TextWrapped = true raceNote.TextXAlignment = Enum.TextXAlignment.Left
 
@@ -994,7 +1012,6 @@ task.spawn(function()
 	end
 end)
 
--- удар держит цель до смерти
 local killTarget, killHits, killHp = nil, 0, nil
 task.spawn(function()
 	while SG.Parent do
@@ -1041,7 +1058,6 @@ task.spawn(function()
 	end
 end)
 
--- ресурс держится до разрушения, потом ТП к следующему
 local resTarget, resHits, resCat, resTier = nil, 0, nil, nil
 local noToolWarned = nil
 task.spawn(function()
@@ -1051,7 +1067,8 @@ task.spawn(function()
 				resTarget, resHits, resCat, resTier = nil, 0, nil, nil
 			end
 			if resTarget and resHits >= 10 then
-				badRes[resTarget] = os.clock() + 45
+				badRes[resTarget] = true
+				task.delay(45, function() badRes[resTarget] = nil end)
 				resTarget, resHits, resCat, resTier = nil, 0, nil, nil
 			end
 			if not resTarget then
@@ -1090,12 +1107,12 @@ task.spawn(function()
 	end
 end)
 
--- рыбалка: заброс удочкой + клики по мини-игре
 local fishWarned = false
 task.spawn(function()
 	while SG.Parent do
 		if st.autoFish then
-			local fg = LP:FindFirstChild("PlayerGui") and LP.PlayerGui:FindFirstChild("FishingGui")
+			local pg = LP:FindFirstChild("PlayerGui")
+			local fg = pg and pg:FindFirstChild("FishingGui")
 			local bg = fg and fg:FindFirstChild("Background")
 			local sk = fg and fg:FindFirstChild("Skip")
 			if bg and bg.Visible then
@@ -1132,7 +1149,7 @@ task.spawn(function()
 			local done = false
 			for _, q in ipairs(list) do
 				if not questTaken[q.name] then
-					if offerQuest(q.Name or q.name) then
+					if offerQuest(q.name) then
 						questTaken[q.name] = true
 						done = true
 					end
