@@ -1,6 +1,6 @@
---[[ CoolHub // Studlands FE  build: 2026-12-10-10.8 ]]
+--[[ CoolHub // Studlands FE  build: 2026-12-10-10.9 ]]
 
-local BUILD = "2026-12-10-10.8"
+local BUILD = "2026-12-10-10.9"
 
 local P, CG, RS, Run, UIS = game:GetService("Players"), game:GetService("CoreGui"), game:GetService("ReplicatedStorage"), game:GetService("RunService"), game:GetService("UserInputService")
 local SGui, Light, Tween = game:GetService("StarterGui"), game:GetService("Lighting"), game:GetService("TweenService")
@@ -36,7 +36,7 @@ SG.IgnoreGuiInset = false
 local TOP_INSET, BOTTOM_GAP = 34, 96
 
 local M = Instance.new("Frame", SG)
-M.Size = UDim2.new(0, 560, 0, 345)
+M.Size = UDim2.new(0, 485, 0, 305)
 M.AnchorPoint = Vector2.new(0, 0)
 M.Position = UDim2.new(0.5, 0, 0.5, 0)
 M.BackgroundColor3 = Color3.fromRGB(11, 11, 11)
@@ -59,7 +59,7 @@ end
 
 local function fitScale()
 	local vp = vpSize()
-	scObj.Scale = math.clamp(math.min(vp.X / 600, vp.Y / 470), 0.55, 1)
+	scObj.Scale = math.clamp(math.min(vp.X / 520, vp.Y / 420), 0.55, 1)
 end
 fitScale()
 bind(workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"), fitScale)
@@ -149,6 +149,17 @@ local lp = Instance.new("UIPadding", LogFrame)
 lp.PaddingLeft = UDim.new(0, 4)
 lp.PaddingTop = UDim.new(0, 2)
 
+local minimized = false
+Min.MouseButton1Click:Connect(function()
+	minimized = not minimized
+	TabBar.Visible = not minimized
+	Pages.Visible = not minimized
+	LogFrame.Visible = not minimized
+	M.Size = UDim2.new(0, 485, 0, minimized and 34 or 305)
+	Min.Text = minimized and "+" or "-"
+	clampPos(M.Position.X.Offset, M.Position.Y.Offset)
+end)
+
 local function log(txt)
 	print("[CoolHub] " .. tostring(txt))
 	local l = Instance.new("TextLabel", LogFrame)
@@ -220,12 +231,10 @@ local function mkButton(page, text, cb, col)
 end
 
 local st = {
-	espPlayers = false, espEnemies = false, espRes = false, espChests = false, espNpcs = false, espWaypoints = false,
-	autoFarm = false, autoCoco = false, autoBones = false, chestOnly = false,
+	espPlayers = false, espEnemies = false, espRes = false, espChests = false, espNpcs = false, espWaypoints = false, rareAlerts = false,
+	autoFarm = false, autoCoco = false, autoBones = false, chestOnly = false, autoEat = false, eatAt = 45, autoFish = false, autoReel = true,
 	autoAttack = false, hitTp = false, useHitbox = true, noDummies = true, bestWeapon = false, radius = 40, cooldown = 0.35,
-	autoFish = false, autoReel = true,
-	autoQuest = false, autoDungeon = false, rareAlerts = false,
-	autoEat = false, eatAt = 45,
+	autoQuest = false, autoDungeon = false,
 	speed = 16, jump = 50, infJump = false, noclip = false,
 }
 
@@ -404,9 +413,6 @@ local function espAdd(part, col, text)
 	end)
 	if not ok then return end
 end
-local function espClear()
-	for p in pairs(espSet) do espRemove(p) end
-end
 
 -- ==== кэши ====
 local enemyCache, resCache = {}, {}
@@ -482,8 +488,9 @@ local function weaponScore(t)
 end
 local function bestWeapon()
 	local c = char()
-	if c and c:FindFirstChildOfClass("Tool") and weaponScore(c:FindFirstChildOfClass("Tool")) > 0 then
-		return c:FindFirstChildOfClass("Tool")
+	if c then
+		local cur = c:FindFirstChildOfClass("Tool")
+		if cur and weaponScore(cur) > 0 then return cur end
 	end
 	local best, bs = nil, 0
 	local b = bp()
@@ -507,7 +514,7 @@ local function jointsTo(hb)
 		seen[r] = true
 		for _, d in ipairs(r:GetDescendants()) do
 			if d:IsA("JointInstance") and (d.Part0 == hb or d.Part1 == hb) then
-				table.insert(res, { p0 = d.Part0, p1 = d.Part1, c0 = d.C0, c1 = d.C1, parent = d.Parent, cls = d.ClassName })
+				table.insert(res, { p0 = d.Part0, p1 = d.Part1, c0 = d.C0, c1 = d.C1, parent = d.Parent, cls = d.ClassName, inst = d })
 			end
 		end
 	end
@@ -535,11 +542,7 @@ local function attachHitbox(tool)
 	CH.hb, CH.tool = hb, tool
 	CH.joints = jointsTo(hb)
 	for _, j in ipairs(CH.joints) do
-		local inst
-		for _, d in ipairs(j.parent:GetDescendants()) do
-			if d:IsA("JointInstance") and d.Part0 == j.p0 and d.Part1 == j.p1 then inst = d break end
-		end
-		if inst then pcall(function() inst:Destroy() end) end
+		if j.inst and j.inst.Parent then pcall(function() j.inst:Destroy() end) end
 	end
 	hb.Anchored = true
 	hb.CanCollide = false
@@ -551,7 +554,7 @@ local function releaseHitbox()
 	pcall(function() hb.Anchored = false end)
 	for _, j in ipairs(CH.joints or {}) do
 		pcall(function()
-			if j.p0 and j.p1 then
+			if j.p0 and j.p1 and j.parent then
 				local n = Instance.new(j.cls)
 				n.Part0, n.Part1, n.C0, n.C1 = j.p0, j.p1, j.c0, j.c1
 				n.Parent = j.parent
@@ -564,7 +567,7 @@ local function pushHitbox(pos)
 	if CH.hb then pcall(function() CH.hb.CFrame = CFrame.new(pos) end) end
 end
 
--- ==== ресурсы/инструменты ====
+-- ==== инструменты ====
 local function bestTool(cat)
 	local names = { "Scarletsteel Pickaxe", "Eternium Pickaxe", "Mystical Pickaxe", "Radiant Pickaxe", "Steel Pickaxe", "Rusty Pickaxe" }
 	if cat == "wood" then names = { "Eternium Axe", "Mystical Axe", "Radiant Axe", "Steel Axe", "Rusty Hatchet" } end
@@ -609,7 +612,6 @@ end
 -- ==== рыбалка ====
 local FISH_TYPES = RS:FindFirstChild("WaterTypes")
 local ITEMS = RS:FindFirstChild("Items")
-local fishTarget = nil
 
 local function digits(s)
 	local d = tostring(s):gsub("%D", "")
@@ -682,21 +684,20 @@ local function rodFor(rodType)
 	end
 	return nil
 end
-local function goFishArea(areaName, fishName)
+local function goFishArea(areaName)
 	local area = FISH_TYPES and FISH_TYPES:FindFirstChild(areaName)
 	if not area then notify("нет водоёма " .. areaName) return end
 	local rod = rodFor((area:FindFirstChild("RequiredRodType") or {}).Value)
 	if rod then equip(rod) log("род: " .. rod.Name) else log("нет удочки для " .. areaName) end
 	local wp = waypoint(areaName)
 	if wp then tp(wp.Position) log("тп -> " .. areaName) else log("нет вейпоинта: " .. areaName) end
-	fishTarget = fishName
 	st.autoFish = true
 	notify("рыбачу: " .. areaName)
 end
 local function goFish(fishName)
 	local area = fishArea(fishName)
 	if not area then notify("не знаю такую рыбу: " .. tostring(fishName)) return end
-	goFishArea(area.Name, fishName)
+	goFishArea(area.Name)
 end
 
 task.spawn(function()
@@ -815,7 +816,7 @@ task.spawn(function()
 	end
 end)
 
--- ==== авто-данж ====
+-- ==== данжи ====
 local dungeons = {}
 do
 	local portals = workspace:FindFirstChild("Portals")
@@ -857,10 +858,12 @@ end
 task.spawn(function()
 	while SG.Parent do
 		task.wait(6)
-		for _, m in ipairs(dungeons) do
-			if dungeonOn[m] and not anyRunning() then
-				local ok, miss = hasRequired(m)
-				if ok then startDungeon(m) else log("нет ключа: " .. tostring(miss)) end
+		if st.autoDungeon then
+			for _, m in ipairs(dungeons) do
+				if dungeonOn[m] and not anyRunning() then
+					local ok, miss = hasRequired(m)
+					if ok then startDungeon(m) else log("нет ключа: " .. tostring(miss)) end
+				end
 			end
 		end
 	end
@@ -913,12 +916,10 @@ task.spawn(function()
 		local h = hum()
 		if h then
 			if h.WalkSpeed ~= st.speed then h.WalkSpeed = st.speed end
-			if st.jump ~= 50 or h.JumpPower ~= st.jump then
-				if h.UseJumpPower then
-					if h.JumpPower ~= st.jump then h.JumpPower = st.jump end
-				elseif h.JumpHeight ~= st.jump / 7 then
-					h.JumpHeight = st.jump / 7
-				end
+			if h.UseJumpPower then
+				if h.JumpPower ~= st.jump then h.JumpPower = st.jump end
+			elseif h.JumpHeight ~= st.jump / 7 then
+				h.JumpHeight = st.jump / 7
 			end
 			if st.autoEat and h.Health / h.MaxHealth * 100 < st.eatAt then
 				local f = edible()
@@ -1000,7 +1001,7 @@ task.spawn(function()
 	end
 end)
 
--- ESP обновление раз в секунду
+-- ESP обновление
 task.spawn(function()
 	while SG.Parent do
 		task.wait(1)
@@ -1056,7 +1057,6 @@ task.spawn(function()
 	end
 end)
 
--- прыжок / noclip
 bind(UIS.JumpRequest, function()
 	if st.infJump then
 		local h = hum()
@@ -1077,7 +1077,7 @@ task.spawn(function()
 	end
 end)
 
--- ==== вкладки ====
+-- ==== вкладки (порядок как был) ====
 local pgEsp = mkTab("ESP")
 mkToggle(pgEsp, "Игроки", "espPlayers")
 mkToggle(pgEsp, "Враги", "espEnemies")
@@ -1085,90 +1085,47 @@ mkToggle(pgEsp, "Ресурсы", "espRes")
 mkToggle(pgEsp, "Сундуки", "espChests")
 mkToggle(pgEsp, "НПС", "espNpcs")
 mkToggle(pgEsp, "Вейпоинты", "espWaypoints")
+mkToggle(pgEsp, "Алерты спавнов", "rareAlerts")
 
 local pgFarm = mkTab("Фарм")
 mkToggle(pgFarm, "Авто-фарм", "autoFarm")
-mkToggle(pgFarm, "Только сундуки", "chestOnly")
 mkToggle(pgFarm, "Авто-кокосы", "autoCoco")
 mkToggle(pgFarm, "Авто-кости", "autoBones")
+mkToggle(pgFarm, "Авто-рыбалка", "autoFish")
+mkToggle(pgFarm, "Авто-подсечка", "autoReel")
+mkLabel(pgFarm, "водоёмы:")
+for _, area in ipairs(FISH_TYPES and FISH_TYPES:GetChildren() or {}) do
+	local rod = area:FindFirstChild("RequiredRodType")
+	mkButton(pgFarm, area.Name .. "  [" .. (rod and rod.Value or "?") .. "]", function() goFishArea(area.Name) end)
+end
+mkToggle(pgFarm, "Только сундуки", "chestOnly")
 mkToggle(pgFarm, "Авто-еда", "autoEat")
 mkSlider(pgFarm, "Порог HP, %", "eatAt", 10, 90, 5)
+mkButton(pgFarm, "Погода", function()
+	local w = weatherNow()
+	log("дождь: " .. tostring(w.rain) .. " | затмение: " .. tostring(w.eclipse) .. " | звездопад: " .. tostring(w.starfall))
+end)
 mkButton(pgFarm, "Сбросить чёрный список", function() badRes = {} log("список сброшен") end)
 
 local pgFight = mkTab("Бой")
 mkToggle(pgFight, "Авто-удар", "autoAttack")
 mkToggle(pgFight, "Хитбокс в цель", "hitTp")
 mkToggle(pgFight, "Двигать хитбокс", "useHitbox")
-mkToggle(pgFight, "Лучшее оружие", "bestWeapon")
 mkToggle(pgFight, "Игнор манекенов", "noDummies")
 mkSlider(pgFight, "Радиус", "radius", 10, 200, 5)
 mkSlider(pgFight, "Кулдаун", "cooldown", 0.1, 2, 0.05)
-
-local pgFish = mkTab("Рыбалка")
-mkToggle(pgFish, "Авто-рыбалка", "autoFish")
-mkToggle(pgFish, "Авто-подсечка", "autoReel")
-mkButton(pgFish, "Погода", function()
-	local w = weatherNow()
-	log("дождь: " .. tostring(w.rain) .. " | затмение: " .. tostring(w.eclipse) .. " | звездопад: " .. tostring(w.starfall))
-end)
-mkButton(pgFish, "Индекс рыб в консоль", function()
-	if not FISH_TYPES then log("нет WaterTypes") return end
-	for _, area in ipairs(FISH_TYPES:GetChildren()) do
-		local f = area:FindFirstChild("Fish")
-		if f then
-			local names = {}
-			for _, fish in ipairs(f:GetChildren()) do
-				local tag = ""
-				if fish:GetAttribute("RainOnly") or fish:FindFirstChild("RainOnly") then tag = " [дождь]" end
-				if fish:GetAttribute("EclipseOnly") or fish:FindFirstChild("EclipseOnly") then tag = " [затмение]" end
-				local cc = ITEMS and ITEMS:FindFirstChild(fish.Name) and ITEMS[fish.Name]:FindFirstChild("CatchClicks")
-				table.insert(names, fish.Name .. tag .. (cc and (" x" .. cc.Value) or ""))
-			end
-			log(area.Name .. ": " .. table.concat(names, ", "))
-		end
-	end
-end)
-mkLabel(pgFish, "водоёмы:")
-for _, area in ipairs(FISH_TYPES and FISH_TYPES:GetChildren() or {}) do
-	local rod = area:FindFirstChild("RequiredRodType")
-	mkButton(pgFish, area.Name .. "  [" .. (rod and rod.Value or "?") .. "]", function() goFishArea(area.Name) end)
-end
+mkToggle(pgFight, "Лучшее оружие", "bestWeapon")
 
 local pgQuest = mkTab("Квесты")
-local function qremote(name)
-	local q = RS:FindFirstChild("Quests")
-	return q and q:FindFirstChild(name)
-end
-mkToggle(pgQuest, "Авто-квест", "autoQuest")
-mkButton(pgQuest, "Показать все квесты", function() firesig(qremote("RevealQuests")) end)
-mkButton(pgQuest, "Реролл дейликов", function() firesig(qremote("RerollDailyQuests")) end)
+mkButton(pgQuest, "Показать все квесты", function() firesig(RS.Quests and RS.Quests:FindFirstChild("RevealQuests")) end)
+mkButton(pgQuest, "Реролл дейликов", function() firesig(RS.Quests and RS.Quests:FindFirstChild("RerollDailyQuests")) end)
 mkButton(pgQuest, "Выбрать дейлики заново", function()
+	local f = RS.Quests and RS.Quests:FindFirstChild("SelectDailyQuest")
 	for _, slot in ipairs({ "Easy1", "Easy2", "Easy3", "Hard1", "Hard2", "Diabolical1" }) do
-		firesig(qremote("SelectDailyQuest"), slot)
+		firesig(f, slot)
 	end
 end)
-
-local pgDung = mkTab("Данжи")
-mkToggle(pgDung, "Авто-вход", "autoDungeon")
-mkButton(pgDung, "Статус зон", function()
-	local areas = workspace:FindFirstChild("Areas")
-	for _, a in ipairs(areas and areas:GetChildren() or {}) do
-		local r = a:FindFirstChild("Running")
-		local b = a:FindFirstChild("BossSpawned")
-		if r or b then
-			log(a.Name .. " run=" .. tostring(r and r.Value) .. " boss=" .. tostring(b and b.Value))
-		end
-	end
-end)
-mkLabel(pgDung, "подземелья:")
-for _, m in ipairs(dungeons) do
-	local btn = mkButton(pgDung, m.Name .. ": OFF", function()
-		dungeonOn[m] = not dungeonOn[m]
-		btn.Text = m.Name .. ": " .. (dungeonOn[m] and "ON" or "OFF")
-		btn.BackgroundColor3 = dungeonOn[m] and Color3.fromRGB(30, 70, 45) or Color3.fromRGB(24, 24, 24)
-	end)
-end
-mkToggle(pgDung, "Алерты редких спавнов", "rareAlerts")
+mkToggle(pgQuest, "Авто-квест", "autoQuest")
 
 local pgMove = mkTab("Движение")
 mkSlider(pgMove, "Скорость", "speed", 16, 200, 2)
@@ -1181,7 +1138,7 @@ mkButton(pgMove, "Сброс скорости", function()
 	if h then h.WalkSpeed = 16 if h.UseJumpPower then h.JumpPower = 50 end end
 end)
 
-local pgTp = mkTab("ТП")
+local pgTp = mkTab("Телепорты")
 local function tpList(folder, title)
 	mkLabel(pgTp, title)
 	for _, m in ipairs(folder and folder:GetChildren() or {}) do
@@ -1195,6 +1152,25 @@ local npcsF = workspace:FindFirstChild("NPCs")
 for _, n in ipairs(npcsF and npcsF:GetChildren() or {}) do
 	local part = n:FindFirstChild("HumanoidRootPart") or n:FindFirstChildWhichIsA("BasePart")
 	if part then mkButton(pgTp, n.Name, function() tp(part.Position) log("тп к " .. n.Name) end) end
+end
+mkLabel(pgTp, "подземелья:")
+mkToggle(pgTp, "Авто-вход", "autoDungeon")
+mkButton(pgTp, "Статус зон", function()
+	local areas = workspace:FindFirstChild("Areas")
+	for _, a in ipairs(areas and areas:GetChildren() or {}) do
+		local r = a:FindFirstChild("Running")
+		local b = a:FindFirstChild("BossSpawned")
+		if r or b then
+			log(a.Name .. " run=" .. tostring(r and r.Value) .. " boss=" .. tostring(b and b.Value))
+		end
+	end
+end)
+for _, m in ipairs(dungeons) do
+	local btn = mkButton(pgTp, m.Name .. ": OFF", function()
+		dungeonOn[m] = not dungeonOn[m]
+		btn.Text = m.Name .. ": " .. (dungeonOn[m] and "ON" or "OFF")
+		btn.BackgroundColor3 = dungeonOn[m] and Color3.fromRGB(30, 70, 45) or Color3.fromRGB(24, 24, 24)
+	end)
 end
 
 tabs[1].MouseButton1Click:Fire()
