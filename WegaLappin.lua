@@ -1,9 +1,9 @@
--- BUILD: 2026-12-10-1.2 · coolhub-freaks
+-- BUILD: 2026-12-10-1.7 · coolhub-freaks
 local P, CG, RS, Run, UIS, Tween = game:GetService("Players"), game:GetService("CoreGui"), game:GetService("ReplicatedStorage"), game:GetService("RunService"), game:GetService("UserInputService"), game:GetService("TweenService")
 local SGui, Light = game:GetService("StarterGui"), game:GetService("Lighting")
 local LP = P.LocalPlayer
 
-local BUILD = "1.2"
+local BUILD = "1.7"
 local function log(t) print("[CoolHub] " .. tostring(t)) end
 local function notify(t)
 	pcall(function() SGui:SetCore("SendNotification", { Title = "Freaks", Text = tostring(t), Duration = 3 }) end)
@@ -97,29 +97,26 @@ Instance.new("UICorner", CB).CornerRadius = UDim.new(0, 7)
 
 local Body = Instance.new("Frame", M) Body.Size = UDim2.new(1, 0, 1, -40) Body.Position = UDim2.new(0, 0, 0, 40) Body.BackgroundTransparency = 1
 local min = false
-bind(MB.MouseButton1Click, function()
-	min = not min
-	Body.Visible = not min
-	M.Size = min and UDim2.new(0, 485, 0, 40) or UDim2.new(0, 485, 0, 305)
-	MB.Text = min and "+" or "—"
-end)
+bind(MB.MouseButton1Click, function() min = not min Body.Visible = not min M.Size = min and UDim2.new(0, 485, 0, 40) or UDim2.new(0, 485, 0, 305) MB.Text = min and "+" or "—" end)
 
 local Side = Instance.new("Frame", Body) Side.Size = UDim2.new(0, 128, 1, -14) Side.Position = UDim2.new(0, 8, 0, 7) Side.BackgroundColor3 = Color3.fromRGB(16, 16, 16)
 Instance.new("UICorner", Side).CornerRadius = UDim.new(0, 10)
-Instance.new("UIListLayout", Side).Padding = UDim.new(0, 5)
-local sPad = Instance.new("UIPadding", Side) sPad.PaddingTop = UDim.new(0, 7) sPad.PaddingLeft = UDim.new(0, 6) sPad.PaddingRight = UDim.new(0, 6)
+Instance.new("UIListLayout", Side).Padding = UDim.new(0, 4)
+local sPad = Instance.new("UIPadding", Side) sPad.PaddingTop = UDim.new(0, 6) sPad.PaddingLeft = UDim.new(0, 6) sPad.PaddingRight = UDim.new(0, 6)
 
 local Cont = Instance.new("Frame", Body) Cont.Size = UDim2.new(1, -150, 1, -14) Cont.Position = UDim2.new(0, 142, 0, 7) Cont.BackgroundTransparency = 1
+local TABS = { "ESP", "Фарм", "Бой", "Квесты", "Движение", "Телепорты" }
 local tabs, pgs = {}, {}
 local function switch(idx)
-	for j = 1, #pgs do
+	for j = 1, #TABS do
 		pgs[j].Visible = (j == idx)
 		tabs[j].BackgroundColor3 = (j == idx) and Color3.fromRGB(245, 245, 245) or Color3.fromRGB(24, 24, 24)
 		tabs[j].TextColor3 = (j == idx) and Color3.fromRGB(10, 10, 10) or Color3.fromRGB(215, 215, 215)
 	end
 end
-for i, n in ipairs({ "ESP", "Лапы", "Движение", "ТП", "Инфо" }) do
-	local tb = Instance.new("TextButton", Side) tb.Size = UDim2.new(1, 0, 0, 32) tb.Text = n tb.Font = Enum.Font.GothamBold tb.TextSize = 11
+
+for i, n in ipairs(TABS) do
+	local tb = Instance.new("TextButton", Side) tb.Size = UDim2.new(1, 0, 0, 28) tb.Text = n tb.Font = Enum.Font.GothamBold tb.TextSize = 11
 	Instance.new("UICorner", tb).CornerRadius = UDim.new(0, 7) tabs[i] = tb
 	local sc = Instance.new("ScrollingFrame", Cont) sc.Size = UDim2.new(1, 0, 1, 0) sc.BackgroundTransparency = 1 sc.BorderSizePixel = 0
 	sc.ScrollBarThickness = 3 sc.ScrollBarImageColor3 = Color3.fromRGB(245, 245, 245) sc.AutomaticCanvasSize = Enum.AutomaticSize.Y sc.CanvasSize = UDim2.new(0, 0, 0, 0)
@@ -128,8 +125,8 @@ for i, n in ipairs({ "ESP", "Лапы", "Движение", "ТП", "Инфо" }
 end
 switch(1)
 
-local function btn(p, t, w)
-	local b = Instance.new("TextButton", p) b.Size = UDim2.new(1, 0, 0, 30) b.Text = t b.Font = Enum.Font.GothamSemibold b.TextSize = 11
+local function btn(p, t, w, h)
+	local b = Instance.new("TextButton", p) b.Size = UDim2.new(1, 0, 0, h or 30) b.Text = t b.Font = Enum.Font.GothamSemibold b.TextSize = 11
 	b.BackgroundColor3 = w and Color3.fromRGB(245, 245, 245) or Color3.fromRGB(24, 24, 24) b.TextColor3 = w and Color3.fromRGB(10, 10, 10) or Color3.fromRGB(240, 240, 240)
 	Instance.new("UICorner", b).CornerRadius = UDim.new(0, 7)
 	local sb = Instance.new("UIStroke", b) sb.Color = w and Color3.new(1, 1, 1) or Color3.fromRGB(65, 65, 65) sb.Thickness = 1
@@ -147,8 +144,8 @@ local function head(p, t)
 end
 
 local st = {
-	espFreaks = true, espDolls = false, espTp = false, alert = false, alertRadius = 40, autoRadius = true,
-	autoDoll = false, autoObby = false, hardLaps = false,
+	espFreaks = true, espDolls = false, espTp = false, alert = false, alertRadius = 40,
+	autoDoll = false, autoNext = false, autoObby = false, hardLaps = false,
 	speed = 16, jump = 50, infJump = false, noclip = false, fly = false,
 }
 
@@ -170,7 +167,8 @@ local function stepper(p, text, key, minv, maxv, stepv)
 	bMin.Font = Enum.Font.GothamBlack bMin.TextSize = 11 bMin.BackgroundColor3 = Color3.fromRGB(36, 36, 36) bMin.TextColor3 = Color3.new(1, 1, 1)
 	Instance.new("UICorner", bMin).CornerRadius = UDim.new(0, 7)
 	local box = Instance.new("TextBox", row) box.Size = UDim2.new(1, -90, 1, 0) box.Position = UDim2.new(0, 46, 0, 0) box.BackgroundTransparency = 1
-	box.TextColor3 = Color3.fromRGB(245, 245, 245) box.Font = Enum.Font.GothamBold box.TextSize = 11 box.Text = tostring(st[key])
+	box.TextColor3 = Color3.fromRGB(245, 245, 245) box.Font = Enum.Font.GothamBold box.TextSize = 11
+	box.Text = tostring(st[key]) box.PlaceholderText = tostring(minv) .. " - " .. tostring(maxv)
 	local bPl = Instance.new("TextButton", row) bPl.Size = UDim2.new(0, 44, 1, 0) bPl.Position = UDim2.new(1, -44, 0, 0) bPl.Text = "+" .. stepv
 	bPl.Font = Enum.Font.GothamBlack bPl.TextSize = 11 bPl.BackgroundColor3 = Color3.fromRGB(245, 245, 245) bPl.TextColor3 = Color3.fromRGB(10, 10, 10)
 	Instance.new("UICorner", bPl).CornerRadius = UDim.new(0, 7)
@@ -204,8 +202,7 @@ local function tp(pos)
 end
 local function fire(remote, ...)
 	if not remote then return false end
-	local args = table.pack(...)
-	return pcall(function() remote:FireServer(table.unpack(args, 1, args.n)) end)
+	return pcall(function() remote:FireServer(...) end)
 end
 local function gv() return RS:FindFirstChild("Game_Values") end
 local function curLap()
@@ -252,6 +249,7 @@ local function espAdd(part, col, text)
 	end)
 end
 
+-- ==== уроды ====
 local FREAK_COL = {
 	Wega = Color3.fromRGB(255, 120, 200),
 	Rory = Color3.fromRGB(255, 80, 80),
@@ -279,6 +277,7 @@ local function nearestFreak()
 	return best, bd
 end
 
+-- ==== виги ====
 local function dollParts()
 	local out = {}
 	local f = workspace:FindFirstChild("Dolls")
@@ -290,6 +289,7 @@ local function dollParts()
 	return out
 end
 
+-- ==== телепорты ====
 local function seqs()
 	local out = {}
 	local e = RS:FindFirstChild("EscapeSequences")
@@ -303,6 +303,7 @@ local function gns()
 	return map and map:FindFirstChild("GameNecessaryStuff")
 end
 
+-- ==== полёт ====
 local flyBV, flyBG
 local function setFly(on)
 	local r, h = root(), hum()
@@ -317,6 +318,7 @@ local function setFly(on)
 	end
 end
 
+-- ==== основной цикл ====
 local lastAlert = 0
 local flash = Instance.new("Frame", SG)
 flash.Size = UDim2.new(1, 0, 1, 0)
@@ -348,19 +350,19 @@ task.spawn(function()
 			flyBV.Velocity = h and h.MoveDirection.Magnitude > 0 and cam.CFrame.LookVector * 60 or Vector3.zero
 		end
 		if st.alert then
-			local radius = st.alertRadius
-			if st.autoRadius and curLap() >= 3 then radius = radius + 30 end
 			local f, d = nearestFreak()
-			if f and d < radius and os.clock() - lastAlert > 1.5 then
+			if f and d < st.alertRadius and os.clock() - lastAlert > 1.5 then
 				lastAlert = os.clock()
 				notify(f.m.Name .. " — " .. math.floor(d) .. " студов")
 				flash.BackgroundTransparency = 0.7
 				Tween:Create(flash, TweenInfo.new(0.45), { BackgroundTransparency = 1 }):Play()
 			end
 		end
-		if st.autoDoll then
+		local dolls = dollParts()
+		local holdLast = st.autoNext and #dolls <= 1 and workspace:FindFirstChild("LapPortal", true) ~= nil
+		if st.autoDoll and not holdLast then
 			local best, bd = nil, math.huge
-			for _, p in ipairs(dollParts()) do
+			for _, p in ipairs(dolls) do
 				local d = dist(p.Position)
 				if d < bd then best, bd = p, d end
 			end
@@ -377,7 +379,8 @@ task.spawn(function()
 			local g = gv()
 			local inU = g and g:FindFirstChild("In_Urio_Section")
 			if inU and inU.Value then
-				local seq = RS:FindFirstChild("EscapeSequences") and RS.EscapeSequences:FindFirstChild("M" .. tostring(curLap()))
+				local lap = g:FindFirstChild("Lap")
+				local seq = lap and RS:FindFirstChild("EscapeSequences") and RS.EscapeSequences:FindFirstChild("M" .. tostring(lap.Value))
 				local up = seq and seq:FindFirstChild("UrioTeleport")
 				if up then tp(up.Position) end
 			end
@@ -386,6 +389,7 @@ task.spawn(function()
 	end
 end)
 
+-- ESP обновление
 task.spawn(function()
 	while SG.Parent do
 		task.wait(0.8)
@@ -396,7 +400,7 @@ task.spawn(function()
 			end
 		end
 		if st.espDolls then
-			for _, p in ipairs(dollParts()) do want[p] = { Color3.fromRGB(120, 230, 255), "кукла" } end
+			for _, p in ipairs(dollParts()) do want[p] = { Color3.fromRGB(120, 230, 255), "виги" } end
 		end
 		if st.espTp then
 			local g = gns()
@@ -422,7 +426,7 @@ bind(UIS.JumpRequest, function()
 end)
 
 -- ==== ИНФО ====
-local infoLbl, rankLbl
+local infoLbl
 local function refreshInfo()
 	if not infoLbl then return end
 	local g = gv()
@@ -431,51 +435,49 @@ local function refreshInfo()
 	local mode = g:FindFirstChild("Mode")
 	local act = g:FindFirstChild("Game_Active")
 	local inU = g:FindFirstChild("In_Urio_Section")
-	local f, d = nearestFreak()
-	infoLbl.Text = "лап: " .. tostring(lap and lap.Value) .. " | режим: " .. tostring(mode and mode.Value) ..
-		" | идёт: " .. tostring(act and act.Value) .. "\nсекция Urio: " .. tostring(inU and inU.Value) ..
-		" | ближайший урод: " .. (f and (f.m.Name .. " " .. math.floor(d)) or "нет")
+	infoLbl.Text = "Круг: " .. tostring(lap and lap.Value) .. " | режим: " .. tostring(mode and mode.Value) ..
+		" | идёт: " .. tostring(act and act.Value) .. " | секция Urio: " .. tostring(inU and inU.Value) ..
+		" | виги: " .. tostring(#dollParts())
 end
 
 -- ==== ВКЛАДКА 1: ESP ===
 toggle(pgs[1], "Уроды", "espFreaks")
-toggle(pgs[1], "Куклы", "espDolls")
+toggle(pgs[1], "виги", "espDolls")
 toggle(pgs[1], "Точки карты", "espTp")
 toggle(pgs[1], "Сигнал при сближении", "alert")
-toggle(pgs[1], "Радиус сам по лапу", "autoRadius")
 stepper(pgs[1], "Дистанция сигнала", "alertRadius", 10, 120, 5)
 
--- ==== ВКЛАДКА 2: ЛАПЫ ===
-head(pgs[2], "РЕЖИМ")
-local bMode = btn(pgs[2], "Хард: OFF", false)
-bind(bMode.MouseButton1Click, function()
-	st.hardLaps = not st.hardLaps
-	tog(bMode, st.hardLaps, "Хард")
-	if st.hardLaps then
-		log("Enable_Hard_Mode -> " .. tostring(fire(RS:FindFirstChild("Enable_Hard_Mode"), true)))
-	end
-end)
-head(pgs[2], "ПЕРЕЙТИ НА ЛАП")
+-- ==== ВКЛАДКА 2: КРУГИ ===
+head(pgs[2], "ВЫБОР КРУГА")
 for i = 1, 5 do
-	local b = btn(pgs[2], "Лап " .. i, false)
+	local b = btn(pgs[2], "Круг " .. i, false)
 	bind(b.MouseButton1Click, function()
 		if st.hardLaps then
 			fire(RS:FindFirstChild("Enable_Hard_Mode"), true)
 			task.wait(0.2)
-			log("хард-лап " .. i .. " -> " .. tostring(fire(RS:FindFirstChild("Remotes") and RS.Remotes:FindFirstChild("LapSelect"), i)))
+			log("РАЗРЫВ ЖОПЫ, Круг " .. i .. " -> " .. tostring(fire(RS:FindFirstChild("Remotes") and RS.Remotes:FindFirstChild("LapSelect"), i)))
 		else
-			log("лап " .. i .. " -> " .. tostring(fire(RS:FindFirstChild("Remotes") and RS.Remotes:FindFirstChild("LapSelect"), i)))
+			log("Круг " .. i .. " -> " .. tostring(fire(RS:FindFirstChild("Remotes") and RS.Remotes:FindFirstChild("LapSelect"), i)))
 		end
 	end)
 end
-local bNext = btn(pgs[2], "Следующий лап", false)
+head(pgs[2], "РАЗРЫВ ЖОПЫ")
+toggle(pgs[2], "Хард-режим", "hardLaps")
+local bHard = btn(pgs[2], "Включить РАЗРЫВ ЖОПЫ", false)
+bind(bHard.MouseButton1Click, function()
+	log("Enable_Hard_Mode -> " .. tostring(fire(RS:FindFirstChild("Enable_Hard_Mode"), true)))
+end)
+local bNext = btn(pgs[2], "Следующий Круг", false)
 bind(bNext.MouseButton1Click, function()
 	local n = curLap() + 1
 	log("LapSelect " .. n .. " -> " .. tostring(fire(RS:FindFirstChild("Remotes") and RS.Remotes:FindFirstChild("LapSelect"), n)))
 end)
-toggle(pgs[2], "Авто-обби", "autoObby")
+head(pgs[2], "АВТО")
+toggle(pgs[2], "Авто-сбор вигов", "autoDoll")
+toggle(pgs[2], "Авто-переход после вигов", "autoNext")
+toggle(pgs[2], "Авто-проход секции Urio", "autoObby")
 head(pgs[2], "ФИНИШ")
-local bFin = btn(pgs[2], "Отметить лап пройденным", false)
+local bFin = btn(pgs[2], "Отметить Круг пройденным", false)
 bind(bFin.MouseButton1Click, function()
 	log("FinishedLap -> " .. tostring(fire(RS:FindFirstChild("FinishedLap"))))
 end)
@@ -519,32 +521,22 @@ for _, name in ipairs({ "LapTeleport", "StartTeleporter", "RetroEndTP", "LapSele
 		if p then tp(p.Position) log("тп " .. name) end
 	end)
 end
-local bPortal = btn(pgs[4], "Портал лапа", false)
+local bPortal = btn(pgs[4], "Портал Круга", false)
 bind(bPortal.MouseButton1Click, function()
-	local map = workspace:FindFirstChild("Map")
-	local lap = map and map:FindFirstChild("Lap")
-	local portal = lap and lap:FindFirstChild("LapPortal")
-	local hb = portal and portal:FindFirstChild("HitBox")
+	local p = workspace:FindFirstChild("LapPortal", true)
+	local hb = p and (p:FindFirstChild("HitBox") or p:FindFirstChildWhichIsA("BasePart", true))
 	if hb then tp(hb.Position) end
 end)
 
 -- ==== ВКЛАДКА 5: ИНФО ===
 infoLbl = Instance.new("TextLabel", pgs[5])
-infoLbl.Size = UDim2.new(1, 0, 0, 44)
+infoLbl.Size = UDim2.new(1, 0, 0, 40)
 infoLbl.BackgroundColor3 = Color3.fromRGB(20, 20, 20)
 infoLbl.Font = Enum.Font.GothamMedium
 infoLbl.TextSize = 10
 infoLbl.TextWrapped = true
 infoLbl.TextColor3 = Color3.fromRGB(160, 230, 180)
 infoLbl.Text = "—"
-rankLbl = Instance.new("TextLabel", pgs[5])
-rankLbl.Size = UDim2.new(1, 0, 0, 30)
-rankLbl.BackgroundTransparency = 1
-rankLbl.Font = Enum.Font.GothamMedium
-rankLbl.TextSize = 9
-rankLbl.TextWrapped = true
-rankLbl.TextColor3 = Color3.fromRGB(150, 150, 150)
-rankLbl.Text = "ранги по куклам: Awful → Wega → Rory → Maltigi → Retro → Winga"
 task.spawn(function()
 	while SG.Parent do
 		refreshInfo()
@@ -554,7 +546,10 @@ end)
 local bData = btn(pgs[5], "Запросить данные (Get_Data)", false)
 bind(bData.MouseButton1Click, function()
 	local gd = RS:FindFirstChild("Get_Data")
-	if gd then log("Get_Data " .. tostring(pcall(function() gd:FireServer() end))) end
+	if gd then
+		local ok = pcall(function() gd:FireServer() end)
+		log("Get_Data " .. tostring(ok))
+	end
 end)
 local bRank = btn(pgs[5], "Ранг (GetRank)", false)
 bind(bRank.MouseButton1Click, function()
@@ -570,7 +565,89 @@ bind(bProbe.MouseButton1Click, function()
 	if not rem then log("нет Remotes") return end
 	for _, n in ipairs({ "Teleport", "TeleportRemote", "ObbyComplete", "Entered_Urio_Section" }) do
 		local r = rem:FindFirstChild(n)
-		if r then log(n .. " пустой -> " .. tostring(pcall(function() r:FireServer() end))) end
+		if r then
+			local ok = pcall(function() r:FireServer() end)
+			log(n .. " пустой -> " .. tostring(ok))
+		end
+	end
+end)
+
+-- ==== АВТО-ПЕРЕХОД ====
+-- Обычный Круг: при 1 виги сразу входим в портал, последнего не собираем.
+-- Финальный Круг (портала нет дольше 1 с): добираем виги, забег закрывается сам.
+local FINAL_DEBOUNCE = 1.0
+local lastSeenPortal, lastLap, cd, saidLast = 0, -1, 0, false
+
+local function portalPart()
+	local lp = workspace:FindFirstChild("LapPortal", true)
+	if not lp then return nil end
+	local hb = lp:FindFirstChild("HitBox")
+	if hb and hb:IsA("BasePart") then return hb end
+	return lp:FindFirstChildWhichIsA("BasePart", true)
+end
+
+local function enterLap()
+	local p, r = portalPart(), root()
+	if not (p and r) then return false end
+	pcall(function()
+		r.CFrame = p.CFrame + Vector3.new(0, 2, 0)
+		r.AssemblyLinearVelocity = Vector3.new(0, -80, 0)
+	end)
+	fire(RS:FindFirstChild("FinishedLap"))
+	return true
+end
+
+local function grabVig()
+	local r = root()
+	if not r then return end
+	local best, bd = nil, math.huge
+	for _, p in ipairs(dollParts()) do
+		local dd = (p.Position - r.Position).Magnitude
+		if dd < bd then best, bd = p, dd end
+	end
+	if not best then return end
+	pcall(function()
+		r.CFrame = best.CFrame + Vector3.new(0, 1, 0)
+		r.AssemblyLinearVelocity = Vector3.new()
+	end)
+end
+
+task.spawn(function()
+	while SG.Parent do
+		task.wait(0.12)
+		if not st.autoNext then
+			saidLast = false
+			continue
+		end
+
+		local lap = curLap()
+		if lap ~= lastLap then
+			lastLap = lap
+			cd = tick() + 1.5
+		end
+
+		local p = portalPart()
+		if p then lastSeenPortal = tick() end
+		local fin = (tick() - lastSeenPortal) > FINAL_DEBOUNCE
+		local n = #dollParts()
+
+		if fin then
+			if not saidLast then
+				saidLast = true
+				notify("финальный Круг — добираю виги")
+			end
+			if n > 0 then
+				grabVig()
+			elseif p then
+				enterLap()
+			end
+		elseif tick() >= cd then
+			if n <= 1 then
+				enterLap()
+			else
+				saidLast = false
+			end
+		end
 	end
 end)
 
