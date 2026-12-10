@@ -1,9 +1,9 @@
--- BUILD: 2026-12-10-1.8 · coolhub-freaks
+-- BUILD: 2026-12-10-1.9 · coolhub-freaks
 local P, CG, RS, Run, UIS, Tween = game:GetService("Players"), game:GetService("CoreGui"), game:GetService("ReplicatedStorage"), game:GetService("RunService"), game:GetService("UserInputService"), game:GetService("TweenService")
 local SGui, Light = game:GetService("StarterGui"), game:GetService("Lighting")
 local LP = P.LocalPlayer
 
-local BUILD = "1.8"
+local BUILD = "1.9"
 local function log(t) print("[CoolHub] " .. tostring(t)) end
 local function notify(t)
 	pcall(function() SGui:SetCore("SendNotification", { Title = "Freaks", Text = tostring(t), Duration = 3 }) end)
@@ -144,7 +144,7 @@ local function head(p, t)
 end
 
 local st = {
-	espFreaks = true, espDolls = false, espTp = false, alert = false, alertRadius = 40,
+	espFreaks = true, espDolls = false, espFinal = true, espTp = false, alert = false, alertRadius = 40,
 	autoDoll = false, autoNext = false, autoObby = false, hardLaps = false,
 	speed = 16, jump = 50, infJump = false, noclip = false, fly = false,
 }
@@ -211,6 +211,11 @@ local function curLap()
 	local l = g and g:FindFirstChild("Lap")
 	return l and l.Value or 0
 end
+local function hidden(m)
+	if m:GetAttribute("Hide") == true then return true end
+	local c = m:FindFirstChild("Hide")
+	return (c and c.Value == true) or false
+end
 
 -- ==== ESP ====
 local espSet = {}
@@ -259,13 +264,21 @@ local FREAK_COL = {
 	Urio = Color3.fromRGB(150, 130, 255),
 	FoolishWega = Color3.fromRGB(255, 60, 255),
 }
+local function partOf(m)
+	return m:FindFirstChild("Hitbox") or m.PrimaryPart or m:FindFirstChildWhichIsA("BasePart")
+end
 local function freakParts()
 	local out = {}
-	local f = workspace:FindFirstChild("Freaks")
-	if not f then return out end
-	for _, m in ipairs(f:GetChildren()) do
-		local part = m:FindFirstChild("Hitbox") or m.PrimaryPart or m:FindFirstChildWhichIsA("BasePart")
-		if part then table.insert(out, { m = m, part = part }) end
+	for _, folderName in ipairs({ "Freaks", "Enemies" }) do
+		local f = workspace:FindFirstChild(folderName)
+		if f then
+			for _, m in ipairs(f:GetChildren()) do
+				if m:IsA("Model") then
+					local part = partOf(m)
+					if part then table.insert(out, { m = m, part = part }) end
+				end
+			end
+		end
 	end
 	return out
 end
@@ -279,15 +292,29 @@ local function nearestFreak()
 end
 
 -- ==== виги ====
-local function dollParts()
+local function vigParts()
 	local out = {}
 	local f = workspace:FindFirstChild("Dolls")
 	if not f then return out end
 	for _, m in ipairs(f:GetChildren()) do
-		local part = m:FindFirstChild("Hitbox") or m.PrimaryPart or m:FindFirstChildWhichIsA("BasePart")
-		if part and (not m:FindFirstChild("Hide") or m.Hide.Value == false) then table.insert(out, part) end
+		if m:IsA("Model") and m.Name ~= "FinalDoll" and not hidden(m) then
+			local part = partOf(m)
+			if part then table.insert(out, part) end
+		end
 	end
 	return out
+end
+local function finalDollPart()
+	local f = workspace:FindFirstChild("Dolls")
+	local m = f and f:FindFirstChild("FinalDoll")
+	if m and not hidden(m) then return partOf(m) end
+	return nil
+end
+local function totalDollsUI()
+	local pg = LP:FindFirstChild("PlayerGui")
+	local d = pg and pg:FindFirstChild("Doll_Indicator")
+	local t = d and d:FindFirstChild("TotalDolls")
+	return t and t.Text or nil
 end
 
 -- ==== телепорты ====
@@ -359,11 +386,11 @@ task.spawn(function()
 				Tween:Create(flash, TweenInfo.new(0.45), { BackgroundTransparency = 1 }):Play()
 			end
 		end
-		local dolls = dollParts()
-		local holdLast = st.autoNext and #dolls <= 1 and workspace:FindFirstChild("LapPortal", true) ~= nil
+		local vigs = vigParts()
+		local holdLast = st.autoNext and #vigs == 0 and finalDollPart() ~= nil and portalPart() ~= nil
 		if st.autoDoll and not holdLast then
 			local best, bd = nil, math.huge
-			for _, p in ipairs(dolls) do
+			for _, p in ipairs(vigs) do
 				local d = dist(p.Position)
 				if d < bd then best, bd = p, d end
 			end
@@ -401,7 +428,11 @@ task.spawn(function()
 			end
 		end
 		if st.espDolls then
-			for _, p in ipairs(dollParts()) do want[p] = { Color3.fromRGB(120, 230, 255), "виги" } end
+			for _, p in ipairs(vigParts()) do want[p] = { Color3.fromRGB(120, 230, 255), "виги" } end
+		end
+		if st.espFinal then
+			local p = finalDollPart()
+			if p then want[p] = { Color3.fromRGB(255, 230, 90), "ПОСЛЕДНИЙ" } end
 		end
 		if st.espTp then
 			local g = gns()
@@ -437,20 +468,22 @@ local function refreshInfo()
 	local act = g:FindFirstChild("Game_Active")
 	local inU = g:FindFirstChild("In_Urio_Section")
 	infoLbl.Text = "Круг: " .. tostring(lap and lap.Value) .. " | режим: " .. tostring(mode and mode.Value) ..
-		" | идёт: " .. tostring(act and act.Value) .. " | секция Urio: " .. tostring(inU and inU.Value) ..
-		" | виги: " .. tostring(#dollParts())
+		" | идёт: " .. tostring(act and act.Value) .. " | Urio: " .. tostring(inU and inU.Value) ..
+		" | виги: " .. tostring(#vigParts()) .. " | финал: " .. tostring(finalDollPart() ~= nil) ..
+		" | UI: " .. tostring(totalDollsUI())
 end
 
 -- ==== ВКЛАДКА 1: ESP ===
 toggle(pgs[1], "Уроды", "espFreaks")
 toggle(pgs[1], "виги", "espDolls")
+toggle(pgs[1], "Последний виги", "espFinal")
 toggle(pgs[1], "Точки карты", "espTp")
 toggle(pgs[1], "Сигнал при сближении", "alert")
 stepper(pgs[1], "Дистанция сигнала", "alertRadius", 10, 120, 5)
 
 -- ==== ВКЛАДКА 2: КРУГИ ===
 head(pgs[2], "ВЫБОР КРУГА")
-for i = 1, 5 do
+for i = 1, 7 do
 	local b = btn(pgs[2], "Круг " .. i, false)
 	bind(b.MouseButton1Click, function()
 		if st.hardLaps then
@@ -514,7 +547,7 @@ for _, s in ipairs(seqs()) do
 	end)
 end
 head(pgs[4], "ТОЧКИ КАРТЫ")
-for _, name in ipairs({ "LapTeleport", "StartTeleporter", "RetroEndTP", "LapSelectionPosition", "PracticeDeathPosition" }) do
+for _, name in ipairs({ "LapTeleport", "StartTeleporter", "RetroEndTP", "LapSelectionPosition", "PracticeDeathPosition", "LapCameraPosition", "PipeLocation" }) do
 	local b = btn(pgs[4], name, false)
 	bind(b.MouseButton1Click, function()
 		local g = gns()
@@ -524,14 +557,28 @@ for _, name in ipairs({ "LapTeleport", "StartTeleporter", "RetroEndTP", "LapSele
 end
 local bPortal = btn(pgs[4], "Портал Круга", false)
 bind(bPortal.MouseButton1Click, function()
-	local p = workspace:FindFirstChild("LapPortal", true)
-	local hb = p and (p:FindFirstChild("HitBox") or p:FindFirstChildWhichIsA("BasePart", true))
-	if hb then tp(hb.Position) end
+	local p = portalPart()
+	if p then tp(p.Position) end
+end)
+local bSelect = btn(pgs[4], "К выбору Круга", false)
+bind(bSelect.MouseButton1Click, function()
+	local p = RS:FindFirstChild("LapSelection")
+	if p then tp(p.Position) end
+end)
+local bHardPart = btn(pgs[4], "К плите РАЗРЫВА ЖОПЫ", false)
+bind(bHardPart.MouseButton1Click, function()
+	local p = RS:FindFirstChild("HardMode")
+	if p then tp(p.Position) end
+end)
+local bFool = btn(pgs[4], "К FOOL", false)
+bind(bFool.MouseButton1Click, function()
+	local p = RS:FindFirstChild("FOOL")
+	if p then tp(p.Position) end
 end)
 
 -- ==== ВКЛАДКА 5: ИНФО ===
 infoLbl = Instance.new("TextLabel", pgs[5])
-infoLbl.Size = UDim2.new(1, 0, 0, 40)
+infoLbl.Size = UDim2.new(1, 0, 0, 56)
 infoLbl.BackgroundColor3 = Color3.fromRGB(20, 20, 20)
 infoLbl.Font = Enum.Font.GothamMedium
 infoLbl.TextSize = 10
@@ -564,7 +611,7 @@ local bProbe = btn(pgs[5], "Проба ремоутов", false)
 bind(bProbe.MouseButton1Click, function()
 	local rem = RS:FindFirstChild("Remotes")
 	if not rem then log("нет Remotes") return end
-	for _, n in ipairs({ "Teleport", "TeleportRemote", "ObbyComplete", "Entered_Urio_Section" }) do
+	for _, n in ipairs({ "Teleport", "TeleportRemote", "ObbyComplete", "Entered_Urio", "ClientSentRemote" }) do
 		local r = rem:FindFirstChild(n)
 		if r then
 			local ok = pcall(function() r:FireServer() end)
@@ -573,19 +620,22 @@ bind(bProbe.MouseButton1Click, function()
 	end
 end)
 
--- ==== АВТО-ПЕРЕХОД ====
--- Обычный Круг: при 1 виги сразу входим в портал, последнего не собираем.
--- Финальный Круг (портала нет дольше 1 с): добираем виги, забег закрывается сам.
-local FINAL_DEBOUNCE = 1.0
-local lastSeenPortal, lastLap, cd, saidLast = 0, -1, 0, false
-
+-- ==== ПОРТАЛ ====
 local function portalPart()
-	local lp = workspace:FindFirstChild("LapPortal", true)
+	local map = workspace:FindFirstChild("Map")
+	local lap = map and map:FindFirstChild("Lap")
+	local lp = lap and lap:FindFirstChild("LapPortal") or workspace:FindFirstChild("LapPortal", true)
 	if not lp then return nil end
 	local hb = lp:FindFirstChild("HitBox")
 	if hb and hb:IsA("BasePart") then return hb end
 	return lp:FindFirstChildWhichIsA("BasePart", true)
 end
+
+-- ==== АВТО-ПЕРЕХОД ====
+-- Триггер: обычные виги кончились, FinalDoll на карте, портал есть.
+-- Финальный Круг (портала нет дольше 1 с): добираем FinalDoll, забег закрывается сам.
+local FINAL_DEBOUNCE = 1.0
+local lastSeenPortal, lastLap, cd, saidLast = 0, -1, 0, false
 
 local function enterLap()
 	local p, r = portalPart(), root()
@@ -598,17 +648,11 @@ local function enterLap()
 	return true
 end
 
-local function grabVig()
+local function grabPart(p)
 	local r = root()
-	if not r then return end
-	local best, bd = nil, math.huge
-	for _, p in ipairs(dollParts()) do
-		local dd = (p.Position - r.Position).Magnitude
-		if dd < bd then best, bd = p, dd end
-	end
-	if not best then return end
+	if not (p and r) then return end
 	pcall(function()
-		r.CFrame = best.CFrame + Vector3.new(0, 1, 0)
+		r.CFrame = p.CFrame + Vector3.new(0, 1, 0)
 		r.AssemblyLinearVelocity = Vector3.new()
 	end)
 end
@@ -630,21 +674,26 @@ task.spawn(function()
 		local p = portalPart()
 		if p then lastSeenPortal = tick() end
 		local fin = (tick() - lastSeenPortal) > FINAL_DEBOUNCE
-		local n = #dollParts()
+		local vigs = vigParts()
+		local final = finalDollPart()
 
 		if fin then
 			if not saidLast then
 				saidLast = true
 				notify("финальный Круг — добираю виги")
 			end
-			if n > 0 then
-				grabVig()
+			if #vigs > 0 then
+				grabPart(vigs[1])
+			elseif final then
+				grabPart(final)
 			elseif p then
 				enterLap()
 			end
 		elseif tick() >= cd then
-			if n <= 1 then
+			if #vigs == 0 and final and p then
 				enterLap()
+			elseif #vigs == 0 and final and not p then
+				grabPart(final)
 			else
 				saidLast = false
 			end
