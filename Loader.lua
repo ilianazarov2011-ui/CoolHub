@@ -370,7 +370,7 @@ end
 local Stats = { theme = "auto" }
 local lastHead
 
---==================== Темы =====================
+--==================== Темы ====================
 local Themes = {
 	standard = {
 		label = "Стандарт", header = "COOLHUB // CLASSIC",
@@ -424,7 +424,7 @@ local SAVE = "CoolHub/stats.json"
 if makefolder then pcall(makefolder, "CoolHub") end
 local function defaults()
 	return {
-		minutesTotal = 0, runsTotal = 0, runsSfoth = 0, runsAftermath = 0, runsResidence = 0, runsStudlands = 0,
+		minutesTotal = 0, runsTotal = 0, runsSfoth = 0, runsAftermath = 0, runsResidence = 0, runsStudlands = 0, runsWega = 0,
 		genRepairs = 0, repairs = 0, maxHubPeers = 0, utilClicks = 0, sessions = 0,
 		maxAirStreak = 0, teleports = 0, resets = 0, framesUsed = 0, copied = 0,
 		themesUsed = 0, dualScript = false, usedGojo = false, usedBigJoin = false,
@@ -851,7 +851,7 @@ task.spawn(function()
 	end
 end)
 
-mk("TextLabel", { Size = UDim2.new(0, 34, 0, 14), Position = UDim2.new(1, -110, 0.5, -7), BackgroundTransparency = 1, Text = "v1.0", Font = Enum.Font.GothamBold, TextSize = 8, TextColor3 = Color3.fromRGB(120,124,132), TextXAlignment = Enum.TextXAlignment.Right, ZIndex = 107 }, Top)
+mk("TextLabel", { Size = UDim2.new(0, 34, 0, 14), Position = UDim2.new(1, -110, 0.5, -7), BackgroundTransparency = 1, Text = "v1.1", Font = Enum.Font.GothamBold, TextSize = 8, TextColor3 = Color3.fromRGB(120,124,132), TextXAlignment = Enum.TextXAlignment.Right, ZIndex = 107 }, Top)
 
 local minBtn, minGlow = neon(Top, UDim2.new(0, 30, 0, 26), UDim2.new(1, -72, 0.5, -13), 7, Color3.fromRGB(150,155,165), 106)
 minBtn.Text, minBtn.Font, minBtn.TextSize, minBtn.TextColor3 = "—", Enum.Font.GothamBold, 13, Color3.fromRGB(225,228,235)
@@ -1177,6 +1177,7 @@ local scripts = {
 	{ id = "aftermath", name = "Aftermath", desc = "ESP игроков и генераторов, авто-починка и анти-инфекция", file = "Aftermath.lua", placeIds = { 100915453230971, 112900328111176, 13967662135 } },
 	{ id = "residence", name = "Residence Massacre", desc = "ESP аномалий и генераторов, авто-ремонт и яркий свет", file = "Residence.lua", placeIds = { 14437001043, 14896802601, 16667550979 } },
 	{ id = "studlands", name = "Studlands", desc = "ESP зон, ресурсов и сундуков, телепорты и авто-фарм", file = "Studlands.lua", placeIds = { 12337261447 } },
+	{ id = "wega", name = "Wega's Challenge", desc = "ESP уродов и кукол, сигнал сближения, телепорты по лапам", file = "WegaLappin.lua", placeIds = { 115524032584243, 121647740689565 } },
 }
 
 local function isHere(item)
@@ -1220,7 +1221,8 @@ local function launch(item)
 			if item.id == "sfoth" then Stats.runsSfoth += 1
 			elseif item.id == "aftermath" then Stats.runsAftermath += 1
 			elseif item.id == "residence" then Stats.runsResidence += 1
-			elseif item.id == "studlands" then Stats.runsStudlands += 1 end
+			elseif item.id == "studlands" then Stats.runsStudlands += 1
+			elseif item.id == "wega" then Stats.runsWega += 1 end
 			if Stats.runsSfoth > 0 and Stats.runsAftermath > 0 then Stats.dualScript = true end
 			saveStats()
 			checkAchievements()
