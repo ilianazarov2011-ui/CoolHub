@@ -1,6 +1,6 @@
---[[ CoolHub // Studlands FE  build: 2026-12-09-9 ]]
+--[[ CoolHub // Studlands FE  build: 2026-12-09-10 ]]
 
-local BUILD = "2026-12-09-9"
+local BUILD = "2026-12-09-10"
 
 local P, CG, RS, Run, UIS = game:GetService("Players"), game:GetService("CoreGui"), game:GetService("ReplicatedStorage"), game:GetService("RunService"), game:GetService("UserInputService")
 local SGui, Light, Tween = game:GetService("StarterGui"), game:GetService("Lighting"), game:GetService("TweenService")
@@ -155,7 +155,7 @@ end
 local function tog(b, s, t) b.Text = t .. (s and ": ON" or ": OFF") b.BackgroundColor3 = s and Color3.fromRGB(245, 245, 245) or Color3.fromRGB(24, 24, 24) b.TextColor3 = s and Color3.fromRGB(10, 10, 10) or Color3.fromRGB(240, 240, 240) end
 
 local st = {
-	enemies = true, resources = true, chests = true, npcs = false, portals = true, players = true,
+	enemies = false, resources = false, chests = false, npcs = false, portals = false, players = false,
 	hitbox = false, hitboxScale = 3, hitTp = false, noCd = false, autoSwing = false, reach = false, reachRange = 60,
 	autoChest = false, autoRes = false, autoFish = false, autoCoco = false, autoKill = false, autoBone = false,
 	boneGoal = 10, hold = false,
@@ -304,7 +304,7 @@ end
 --==================== Бой ====================
 local CD_FIELDS = { "Cooldown", "Cooldown2", "Endlag", "ChargeTime", "ReloadTime" }
 local HIT_CAP = 40
-local DUMMY_WORDS = { "dummy", "maneken", "манекен", "target", "spiketest" }
+local DUMMY_WORDS = { "dummy", "maneken", "манекен", "target", "spiketest", "training", "тренир", "test", "tutorial", "обучен" }
 
 local function isDummy(name)
 	local n = string.lower(name)
@@ -341,7 +341,12 @@ end
 
 local function hitboxOf(tool)
 	if not tool then return nil end
-	return tool:FindFirstChild("HitBox") or tool:FindFirstChild("Hitbox") or tool:FindFirstChild("HitboxPart")
+	local hb = tool:FindFirstChild("HitBox") or tool:FindFirstChild("Hitbox") or tool:FindFirstChild("HitboxPart")
+	if hb then return hb end
+	for _, d in ipairs(tool:GetDescendants()) do
+		if d:IsA("BasePart") and string.find(string.lower(d.Name), "hit", 1, true) then return d end
+	end
+	return nil
 end
 
 local function applyHitbox(tool)
@@ -367,13 +372,19 @@ local function applyHitbox(tool)
 	if w and c0 and not st.hitTp then w.C0 = c0 * CFrame.new(0, 0, -(hb.Size.Z - base.Z) / 2) end
 end
 
+local hbWarned = false
+
 -- переносит хитбокс в цель, не двигая персонажа
 local function pushHitbox(tgt)
 	local c = char()
 	local t = c and c:FindFirstChildOfClass("Tool")
 	local hb = t and hitboxOf(t)
+	if not hb then
+		if not hbWarned then hbWarned = true; notify("У оружия нет хитбокса") end
+		return
+	end
 	local part = tgt and partOf(tgt)
-	if not hb or not part then return end
+	if not part then return end
 	local w = hb:FindFirstChildOfClass("Weld")
 	if not w then
 		pcall(function() hb.CFrame = CFrame.new(part.Position) end)
@@ -404,10 +415,18 @@ end
 
 local function enemyValid(m)
 	if not m or not m.Parent then return nil end
+	if m:GetAttribute("IsDummy") == true or m:GetAttribute("Dummy") == true then return nil end
 	local h = m:FindFirstChildOfClass("Humanoid")
 	if not h or h.Health <= 0 then return nil end
 	if h.MaxHealth >= 1e8 then return nil end
 	if isDummy(m.Name) then return nil end
+	if isDummy(tostring(h.DisplayName)) then return nil end
+	local node, d = m.Parent, 0
+	while node and d < 3 do
+		if isDummy(node.Name) then return nil end
+		node = node.Parent
+		d += 1
+	end
 	return h
 end
 
@@ -774,7 +793,7 @@ end
 
 --==================== ВКЛАДКА 1: ESP ====================
 local function espBtn(text, key)
-	local b = btn(pgs[1], text .. ": ON", true)
+	local b = btn(pgs[1], text .. ": OFF", false)
 	bind(b.MouseButton1Click, function()
 		st[key] = not st[key]
 		tog(b, st[key], text)
@@ -941,6 +960,7 @@ bind(bReach.MouseButton1Click, function() st.reach = not st.reach tog(bReach, st
 bind(bHitTp.MouseButton1Click, function()
 	st.hitTp = not st.hitTp
 	tog(bHitTp, st.hitTp, "Хитбокс в цель")
+	hbWarned = false
 	if not st.hitTp then
 		local c = char()
 		local t = c and c:FindFirstChildOfClass("Tool")
@@ -1109,7 +1129,7 @@ end)
 -- Бой: фиксация в цели, обнуление кд, возврат только после смерти
 task.spawn(function()
 	while SG.Parent do
-		local on = (st.reach or st.autoKill or st.autoBone) and not st.hold
+		local on = (st.reach or st.autoKill or st.autoBone or st.hitTp) and not st.hold
 		if on then
 			if lockTarget then
 				local h = enemyValid(lockTarget)
@@ -1150,7 +1170,7 @@ task.spawn(function()
 						end
 					end
 				else
-					p = nearestEnemy(st.autoKill and 400 or st.reachRange, false)
+					p = nearestEnemy(st.autoKill and 400 or (st.hitTp and math.huge or st.reachRange), false)
 				end
 				if p then
 					enterLock(p.Parent)
@@ -1328,7 +1348,9 @@ task.spawn(function()
 					tp(target.Position, nil)
 				elseif activateShears() then
 					cocoWarned = false
-				elseif not cocoCoco then
+				elseif not cocoWarned then
+					cocoWarned = true
+					notify("Нужны ножницы в рюкзаке")
 				end
 				task.wait(0.6)
 			else
