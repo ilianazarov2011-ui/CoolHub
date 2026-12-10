@@ -1,6 +1,6 @@
---[[ CoolHub // Studlands FE  build: 2026-12-10-10.2 ]]
+--[[ CoolHub // Studlands FE  build: 2026-12-10-10.3 ]]
 
-local BUILD = "2026-12-10-10.2"
+local BUILD = "2026-12-10-10.3"
 
 local P, CG, RS, Run, UIS = game:GetService("Players"), game:GetService("CoreGui"), game:GetService("ReplicatedStorage"), game:GetService("RunService"), game:GetService("UserInputService")
 local SGui, Light, Tween = game:GetService("StarterGui"), game:GetService("Lighting"), game:GetService("TweenService")
@@ -362,46 +362,75 @@ local function hitboxOf(tool)
 	return nil
 end
 
-local function jointOf(hb)
-	return hb:FindFirstChildOfClass("Weld") or hb:FindFirstChildOfClass("Motor6D")
+local function jointsOf(hb)
+	local out = {}
+	local function scan(root)
+		if not root then return end
+		for _, d in ipairs(root:GetDescendants()) do
+			if (d:IsA("Weld") or d:IsA("Motor6D") or d:IsA("WeldConstraint"))
+				and (d.Part0 == hb or d.Part1 == hb) then
+				out[#out + 1] = d
+			end
+		end
+	end
+	scan(hb.Parent)
+	scan(char())
+	return out
 end
 
 local function detachHitbox(hb)
-	if not hb or hb:GetAttribute("CH_Joint") then return end
-	local j = jointOf(hb)
+	if not hb or hb:GetAttribute("CH_Joint") then return 0 end
+	local list = jointsOf(hb)
 	hb:SetAttribute("CH_Anch", hb.Anchored)
 	hb:SetAttribute("CH_Coll", hb.CanCollide)
-	if j then
-		local p0, p1 = j.Part0, j.Part1
-		hb:SetAttribute("CH_JC", j.ClassName)
-		hb:SetAttribute("CH_J0", p0 and p0.Name)
-		hb:SetAttribute("CH_J1", p1 and p1.Name)
-		hb:SetAttribute("CH_J0C", j.C0)
-		hb:SetAttribute("CH_J1C", j.C1)
+	hb:SetAttribute("CH_JN", #list)
+	for i, j in ipairs(list) do
+		hb:SetAttribute("CH_JC" .. i, j.ClassName)
+		hb:SetAttribute("CH_J0" .. i, j.Part0 and j.Part0.Name or "")
+		hb:SetAttribute("CH_J1" .. i, j.Part1 and j.Part1.Name or "")
+		if j:IsA("Weld") or j:IsA("Motor6D") then
+			hb:SetAttribute("CH_J0C" .. i, j.C0)
+			hb:SetAttribute("CH_J1C" .. i, j.C1)
+		end
 		j:Destroy()
 	end
 	hb:SetAttribute("CH_Joint", true)
+	return #list
+end
+
+local function resolvePart(a, b, name)
+	if not name or name == "" then return nil end
+	return (a and a:FindFirstChild(name)) or (b and b:FindFirstChild(name, true))
 end
 
 local function releaseHitbox(hb)
 	if not hb or not hb:GetAttribute("CH_Joint") then return end
-	local parent = hb.Parent
-	local p0 = parent and hb:GetAttribute("CH_J0") and parent:FindFirstChild(hb:GetAttribute("CH_J0"))
-	local p1 = parent and hb:GetAttribute("CH_J1") and parent:FindFirstChild(hb:GetAttribute("CH_J1"))
+	local n = hb:GetAttribute("CH_JN") or 0
+	local parent, ch = hb.Parent, char()
 	hb.Anchored = hb:GetAttribute("CH_Anch") or false
 	if hb:GetAttribute("CH_Coll") ~= nil then hb.CanCollide = hb:GetAttribute("CH_Coll") end
-	if p0 and p1 and not jointOf(hb) then
-		local cls = hb:GetAttribute("CH_JC")
-		local j
-		if cls == "Motor6D" then j = Instance.new("Motor6D") else j = Instance.new("Weld") end
-		j.Name = cls == "Motor6D" and "Motor6D" or "Weld"
-		j.Part0 = p0
-		j.Part1 = p1
-		j.C0 = hb:GetAttribute("CH_J0C") or CFrame.new()
-		j.C1 = hb:GetAttribute("CH_J1C") or CFrame.new()
-		j.Parent = hb
+	for i = 1, n do
+		local cls = hb:GetAttribute("CH_JC" .. i)
+		local p0 = resolvePart(parent, ch, hb:GetAttribute("CH_J0" .. i))
+		local p1 = resolvePart(parent, ch, hb:GetAttribute("CH_J1" .. i))
+		if cls and p0 and p1 then
+			local j
+			if cls == "Motor6D" then j = Instance.new("Motor6D")
+			elseif cls == "WeldConstraint" then j = Instance.new("WeldConstraint")
+			else j = Instance.new("Weld") end
+			j.Part0 = p0
+			j.Part1 = p1
+			if j:IsA("Weld") or j:IsA("Motor6D") then
+				j.C0 = hb:GetAttribute("CH_J0C" .. i) or CFrame.new()
+				j.C1 = hb:GetAttribute("CH_J1C" .. i) or CFrame.new()
+			end
+			j.Parent = hb
+		end
+		for _, k in ipairs({ "CH_JC", "CH_J0", "CH_J1", "CH_J0C", "CH_J1C" }) do
+			hb:SetAttribute(k .. i, nil)
+		end
 	end
-	for _, k in ipairs({ "CH_Joint", "CH_JC", "CH_J0", "CH_J1", "CH_J0C", "CH_J1C", "CH_Anch", "CH_Coll" }) do
+	for _, k in ipairs({ "CH_JN", "CH_Joint", "CH_Anch", "CH_Coll" }) do
 		hb:SetAttribute(k, nil)
 	end
 end
@@ -411,8 +440,8 @@ local function applyHitbox(tool)
 	if not hb or not hb:IsA("BasePart") then return end
 	if not hb:GetAttribute("CH_Base") then
 		hb:SetAttribute("CH_Base", hb.Size)
-		local w0 = hitboxOf(tool) and jointOf(hb)
-		if w0 and w0:IsA("Weld") then w0:SetAttribute("CH_C0", w0.C0) end
+		local w0 = hb:FindFirstChildOfClass("Weld")
+		if w0 then w0:SetAttribute("CH_C0", w0.C0) end
 	end
 	local base = hb:GetAttribute("CH_Base")
 	local w = hb:FindFirstChildOfClass("Weld")
@@ -434,7 +463,7 @@ end
 
 local hbWarned = false
 
--- выносит хитбокс из руки: сварка рукоять-хитбокс рвётся, чтобы анкор не тянул тело
+-- выносит хитбокс из руки: рвутся ВСЕ суставы, где он участвует, иначе анкор тянет тело
 local hbFlip = false
 local function pushHitbox(tgt)
 	local c = char()
@@ -446,7 +475,11 @@ local function pushHitbox(tgt)
 	end
 	local part = tgt and partOf(tgt)
 	if not part then return end
-	detachHitbox(hb)
+	local n = detachHitbox(hb)
+	if n == 0 and not hbWarned then
+		hbWarned = true
+		notify("Хитбокс не приварен — двигаю как есть")
+	end
 	hb.CanCollide = false
 	hb.CanTouch = true
 	hb.Anchored = true
@@ -1367,6 +1400,7 @@ end
 
 local fishWarned = false
 local fishWater, fishWaterAt = nil, 0
+local fishCast, fishCastAt = false, 0
 
 local function waterSpot()
 	local best, bd = nil, math.huge
@@ -1391,6 +1425,8 @@ task.spawn(function()
 			local gui = findFishGui()
 			if gui then
 				fishWarned = false
+				fishCast = true
+				fishCastAt = os.clock()
 				if gui:IsA("GuiButton") then
 					clickBtn(gui)
 				else
@@ -1400,7 +1436,11 @@ task.spawn(function()
 					if b:IsA("GuiButton") and b.Visible then clickBtn(b) end
 				end
 				task.wait(0.06)
+			elseif fishCast and os.clock() - fishCastAt < 7 then
+				-- снасть в воде, ждём поклёвку, удочку не трогаем
+				task.wait(0.2)
 			else
+				fishCast = false
 				local rod = bestTool("rod", 1) or findTool("fishing rod") or findTool("rod")
 				if not rod then
 					if not fishWarned then
@@ -1412,26 +1452,23 @@ task.spawn(function()
 					if not fishWater or not fishWater.Parent or os.clock() - fishWaterAt > 15 then
 						fishWater, fishWaterAt = waterSpot()
 					end
-					if fishWater then
+					if fishWater and dist(fishWater.Position) > 18 then
 						local top = fishWater.Position.Y + fishWater.Size.Y / 2
-						if dist(fishWater.Position) > 18 then
-							tp(Vector3.new(fishWater.Position.X, top - 3, fishWater.Position.Z), nil)
-							task.wait(0.9)
-						else
-							local eq = equipToolObj(rod)
-							if eq then pcall(function() eq:Activate() end) end
-							task.wait(1.1)
-						end
+						tp(Vector3.new(fishWater.Position.X, top - 3, fishWater.Position.Z), nil)
+						task.wait(0.9)
 					else
 						local eq = equipToolObj(rod)
 						if eq then pcall(function() eq:Activate() end) end
-						task.wait(1.1)
+						fishCast = true
+						fishCastAt = os.clock()
+						task.wait(0.3)
 					end
 				end
 			end
 		else
 			fishWarned = false
 			fishWater = nil
+			fishCast = false
 			task.wait(0.5)
 		end
 	end
