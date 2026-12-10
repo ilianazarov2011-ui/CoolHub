@@ -1,9 +1,11 @@
--- BUILD: 2026-12-10-10.10 · studlands-dark-panel
+-- BUILD: 2026-12-10-10.11 · studlands-dark-panel
 local P, CG, RS, Run, UIS = game:GetService("Players"), game:GetService("CoreGui"), game:GetService("ReplicatedStorage"), game:GetService("RunService"), game:GetService("UserInputService")
 local SGui, Light = game:GetService("StarterGui"), game:GetService("Lighting")
 local LP = P.LocalPlayer
 
-local BUILD = "2026-12-10-10.10"
+local BUILD = "2026-12-10-10.11"
+local VIM
+pcall(function() VIM = game:GetService("VirtualInputManager") end)
 
 local function addHubStat(key, val, isMax)
 	local fn = (type(getgenv) == "function" and getgenv().CoolHub_AddStat) or _G.CoolHub_AddStat
@@ -232,6 +234,14 @@ local function clickBtn(b)
 	pcall(function() firesignal(b.MouseButton1Click) end)
 	pcall(function() firesignal(b.MouseButton1Down) end)
 	pcall(function() firesignal(b.MouseButton1Up) end)
+end
+local function hardClick(b)
+	if not b or not b.Parent then return end
+	if VIM then
+		local p = b.AbsolutePosition + b.AbsoluteSize / 2
+		pcall(function() VIM:SendMouseButtonEvent(p.X, p.Y, 0, true, game, 1) end)
+		pcall(function() VIM:SendMouseButtonEvent(p.X, p.Y, 0, false, game, 1) end)
+	end
 end
 local function bp() return LP:FindFirstChild("Backpack") end
 local function findTool(pat)
@@ -502,6 +512,11 @@ end
 -- ==== рыбалка ====
 local FISH_TYPES = RS:FindFirstChild("WaterTypes")
 local ITEMS = RS:FindFirstChild("Items")
+local fishStatusLbl
+
+local function fstat(t)
+	if fishStatusLbl and fishStatusLbl.Parent then fishStatusLbl.Text = "рыбалка: " .. t end
+end
 
 local function digits(s)
 	local d = tostring(s):gsub("%D", "")
@@ -509,19 +524,28 @@ local function digits(s)
 	if n and n > 0 then return n end
 	return nil
 end
-local function fishGui()
+
+local function fishRoot()
 	local pg = LP:FindFirstChild("PlayerGui")
-	return pg and pg:FindFirstChild("FishingGui")
+	if not pg then return nil end
+	local direct = pg:FindFirstChild("FishingGui")
+	if direct then return direct end
+	for _, g in ipairs(pg:GetChildren()) do
+		if g:IsA("ScreenGui") and g.Name:lower():find("fish", 1, true) then return g end
+	end
+	for _, g in ipairs(pg:GetChildren()) do
+		if g:IsA("ScreenGui") and g:FindFirstChild("Background") then return g end
+	end
+	return nil
 end
-local function fishList()
-	local fg = fishGui()
-	if not fg then return {} end
+
+local function fishButtons(fg)
 	local out = {}
 	for _, d in ipairs(fg:GetDescendants()) do
 		if (d:IsA("TextButton") or d:IsA("ImageButton")) and d.Name ~= "Background" and d.Name ~= "Skip" then
 			local n
 			for _, t in ipairs(d:GetDescendants()) do
-				if t:IsA("TextLabel") or t:IsA("TextButton") then
+				if t:IsA("TextLabel") or t:IsA("TextButton") or t:IsA("TextBox") then
 					n = digits(t.Text)
 					if n then break end
 				end
@@ -532,12 +556,13 @@ local function fishList()
 				local cc = it and it:FindFirstChild("CatchClicks")
 				if cc then n = cc.Value end
 			end
-			if n then table.insert(out, { b = d, n = math.clamp(n, 1, 500) }) end
+			table.insert(out, { b = d, n = math.clamp(n or 1, 1, 500) })
 		end
 	end
 	table.sort(out, function(a, b) return a.n < b.n end)
 	return out
 end
+
 local function fishArea(name)
 	if not FISH_TYPES then return nil end
 	for _, area in ipairs(FISH_TYPES:GetChildren()) do
@@ -591,41 +616,68 @@ local function goFish(fishName)
 end
 
 task.spawn(function()
-	local emptyChecks, bgWas = 0, false
+	local empty, bgWas, dumped = 0, false, false
 	while SG.Parent do
-		task.wait(0.12)
-		if not st.autoFish then bgWas = false continue end
-		local fg = fishGui()
-		if not fg then bgWas = false task.wait(0.3) continue end
+		task.wait(0.1)
+		if not st.autoFish then
+			bgWas = false
+			empty = 0
+			dumped = false
+			fstat("выкл")
+			task.wait(0.4)
+			continue
+		end
+		local fg = fishRoot()
+		if not fg then
+			bgWas = false
+			fstat("окно не найдено")
+			task.wait(0.3)
+			continue
+		end
 		local bg = fg:FindFirstChild("Background")
 		if bg and bg.Visible and not bgWas then clickBtn(bg) end
 		bgWas = bg and bg.Visible or false
-		local list = fishList()
+		local list = fishButtons(fg)
+		fstat("окно есть, рыб: " .. #list)
 		if #list == 0 then
-			emptyChecks += 1
-			if emptyChecks > 8 then
+			empty += 1
+			if empty == 5 then fstat("рыб нет — жму Skip") end
+			if empty > 6 then
 				local sk = fg:FindFirstChild("Skip")
 				if st.autoReel and sk and sk.Visible then clickBtn(sk) end
 			end
-			task.wait(0.25)
+			if empty == 12 and not dumped then
+				dumped = true
+				log("в окне " .. fg:GetFullName() .. " нет распознанных рыб")
+				local c = 0
+				for _, d in ipairs(fg:GetDescendants()) do
+					if d:IsA("GuiButton") or d:IsA("TextLabel") then
+						c += 1
+						if c <= 30 then log("  " .. d.ClassName .. " " .. d.Name) end
+					end
+				end
+			end
+			task.wait(0.2)
 			continue
 		end
-		emptyChecks = 0
+		empty = 0
 		local pick = list[1]
+		fstat("клик " .. pick.b.Name .. " x" .. pick.n)
 		for i = 1, pick.n do
 			if not pick.b.Parent or not st.autoFish then break end
 			pcall(function() firesignal(pick.b.MouseButton1Click) end)
-			if i % 20 == 0 then task.wait() end
+			if i % 15 == 0 then task.wait() end
 		end
 		local t0 = os.clock()
-		while pick.b.Parent and os.clock() - t0 < 0.5 do task.wait() end
+		while pick.b.Parent and os.clock() - t0 < 0.45 do task.wait() end
 		if pick.b.Parent then
-			for _ = 1, 2 do
-				pcall(function() firesignal(pick.b.MouseButton1Click) end)
-				task.wait(0.04)
+			fstat("не ушла — жёсткий клик")
+			for _ = 1, 3 do
+				hardClick(pick.b)
+				task.wait(0.05)
 			end
 		end
-		task.wait(0.05)
+		task.wait(0.04)
 	end
 end)
 
@@ -976,11 +1028,19 @@ toggle(pgs[1], "Вейпоинты", "espWaypoints")
 toggle(pgs[1], "Алерты спавнов", "rareAlerts")
 
 -- === ВКЛАДКА 2: ФАРМ ===
-toggle(pgs[2], "Авто-фарм", "autoFarm", nil)
+toggle(pgs[2], "Авто-фарм", "autoFarm")
 toggle(pgs[2], "Авто-кокосы", "autoCoco")
 toggle(pgs[2], "Авто-кости", "autoBones")
 toggle(pgs[2], "Авто-рыбалка", "autoFish")
 toggle(pgs[2], "Авто-подсечка", "autoReel")
+fishStatusLbl = Instance.new("TextLabel", pgs[2])
+fishStatusLbl.Size = UDim2.new(1, 0, 0, 16)
+fishStatusLbl.BackgroundTransparency = 1
+fishStatusLbl.Font = Enum.Font.GothamMedium
+fishStatusLbl.TextSize = 10
+fishStatusLbl.TextXAlignment = Enum.TextXAlignment.Left
+fishStatusLbl.TextColor3 = Color3.fromRGB(150, 220, 170)
+fishStatusLbl.Text = "рыбалка: выкл"
 head(pgs[2], "ВОДОЁМЫ")
 for _, area in ipairs(FISH_TYPES and FISH_TYPES:GetChildren() or {}) do
 	local rod = area:FindFirstChild("RequiredRodType")
@@ -990,6 +1050,23 @@ end
 toggle(pgs[2], "Только сундуки", "chestOnly")
 toggle(pgs[2], "Авто-еда", "autoEat")
 stepper(pgs[2], "Порог HP, %", "eatAt", 10, 90, 5)
+local bProbe = btn(pgs[2], "Пробник окна рыбалки", false)
+bind(bProbe.MouseButton1Click, function()
+	local fg = fishRoot()
+	if not fg then log("окно рыбалки не найдено") return end
+	log("окно: " .. fg:GetFullName())
+	local c = 0
+	for _, d in ipairs(fg:GetDescendants()) do
+		if d:IsA("GuiButton") or d:IsA("TextLabel") then
+			c += 1
+			if c <= 40 then
+				local txt = (d:IsA("TextLabel") and (" text=" .. d.Text)) or ""
+				log("  " .. d.ClassName .. " " .. d.Name .. " vis=" .. tostring(d.Visible) .. txt)
+			end
+		end
+	end
+	log("всего узлов: " .. c)
+end)
 local bW = btn(pgs[2], "Погода", false)
 bind(bW.MouseButton1Click, function()
 	local w = weatherNow()
