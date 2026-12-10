@@ -1,6 +1,6 @@
---[[ CoolHub // Studlands FE  build: 2026-12-10-10.1 ]]
+--[[ CoolHub // Studlands FE  build: 2026-12-10-10.2 ]]
 
-local BUILD = "2026-12-10-10.1"
+local BUILD = "2026-12-10-10.2"
 
 local P, CG, RS, Run, UIS = game:GetService("Players"), game:GetService("CoreGui"), game:GetService("ReplicatedStorage"), game:GetService("RunService"), game:GetService("UserInputService")
 local SGui, Light, Tween = game:GetService("StarterGui"), game:GetService("Lighting"), game:GetService("TweenService")
@@ -362,13 +362,47 @@ local function hitboxOf(tool)
 	return nil
 end
 
+local function jointOf(hb)
+	return hb:FindFirstChildOfClass("Weld") or hb:FindFirstChildOfClass("Motor6D")
+end
+
+local function detachHitbox(hb)
+	if not hb or hb:GetAttribute("CH_Joint") then return end
+	local j = jointOf(hb)
+	hb:SetAttribute("CH_Anch", hb.Anchored)
+	hb:SetAttribute("CH_Coll", hb.CanCollide)
+	if j then
+		local p0, p1 = j.Part0, j.Part1
+		hb:SetAttribute("CH_JC", j.ClassName)
+		hb:SetAttribute("CH_J0", p0 and p0.Name)
+		hb:SetAttribute("CH_J1", p1 and p1.Name)
+		hb:SetAttribute("CH_J0C", j.C0)
+		hb:SetAttribute("CH_J1C", j.C1)
+		j:Destroy()
+	end
+	hb:SetAttribute("CH_Joint", true)
+end
+
 local function releaseHitbox(hb)
-	if not hb then return end
-	if hb:GetAttribute("CH_Anch") ~= nil then
-		hb.Anchored = hb:GetAttribute("CH_Anch")
-		if hb:GetAttribute("CH_Coll") ~= nil then hb.CanCollide = hb:GetAttribute("CH_Coll") end
-		hb:SetAttribute("CH_Anch", nil)
-		hb:SetAttribute("CH_Coll", nil)
+	if not hb or not hb:GetAttribute("CH_Joint") then return end
+	local parent = hb.Parent
+	local p0 = parent and hb:GetAttribute("CH_J0") and parent:FindFirstChild(hb:GetAttribute("CH_J0"))
+	local p1 = parent and hb:GetAttribute("CH_J1") and parent:FindFirstChild(hb:GetAttribute("CH_J1"))
+	hb.Anchored = hb:GetAttribute("CH_Anch") or false
+	if hb:GetAttribute("CH_Coll") ~= nil then hb.CanCollide = hb:GetAttribute("CH_Coll") end
+	if p0 and p1 and not jointOf(hb) then
+		local cls = hb:GetAttribute("CH_JC")
+		local j
+		if cls == "Motor6D" then j = Instance.new("Motor6D") else j = Instance.new("Weld") end
+		j.Name = cls == "Motor6D" and "Motor6D" or "Weld"
+		j.Part0 = p0
+		j.Part1 = p1
+		j.C0 = hb:GetAttribute("CH_J0C") or CFrame.new()
+		j.C1 = hb:GetAttribute("CH_J1C") or CFrame.new()
+		j.Parent = hb
+	end
+	for _, k in ipairs({ "CH_Joint", "CH_JC", "CH_J0", "CH_J1", "CH_J0C", "CH_J1C", "CH_Anch", "CH_Coll" }) do
+		hb:SetAttribute(k, nil)
 	end
 end
 
@@ -377,8 +411,8 @@ local function applyHitbox(tool)
 	if not hb or not hb:IsA("BasePart") then return end
 	if not hb:GetAttribute("CH_Base") then
 		hb:SetAttribute("CH_Base", hb.Size)
-		local w0 = hb:FindFirstChildOfClass("Weld")
-		if w0 then w0:SetAttribute("CH_C0", w0.C0) end
+		local w0 = hitboxOf(tool) and jointOf(hb)
+		if w0 and w0:IsA("Weld") then w0:SetAttribute("CH_C0", w0.C0) end
 	end
 	local base = hb:GetAttribute("CH_Base")
 	local w = hb:FindFirstChildOfClass("Weld")
@@ -400,9 +434,8 @@ end
 
 local hbWarned = false
 
--- переносит хитбокс в цель, не двигая персонажа:
--- сварка у оружия направлена наоборот (Part0 = хитбокс), поэтому C0 тянет рукоять и руку.
--- Анкор снимает влияние сварки, позиция пишется прямо в CFrame.
+-- выносит хитбокс из руки: сварка рукоять-хитбокс рвётся, чтобы анкор не тянул тело
+local hbFlip = false
 local function pushHitbox(tgt)
 	local c = char()
 	local t = c and c:FindFirstChildOfClass("Tool")
@@ -413,21 +446,16 @@ local function pushHitbox(tgt)
 	end
 	local part = tgt and partOf(tgt)
 	if not part then return end
-	if hb:GetAttribute("CH_Anch") == nil then hb:SetAttribute("CH_Anch", hb.Anchored) end
-	if hb:GetAttribute("CH_Coll") == nil then hb:SetAttribute("CH_Coll", hb.CanCollide) end
+	detachHitbox(hb)
 	hb.CanCollide = false
 	hb.CanTouch = true
 	hb.Anchored = true
-	hb.CFrame = CFrame.new(part.Position)
+	hbFlip = not hbFlip
+	hb.CFrame = CFrame.new(part.Position + Vector3.new(0, hbFlip and 0.45 or -0.45, 0))
 end
 
 local function resetHitboxC0(tool)
-	local hb = hitboxOf(tool)
-	if not hb then return end
-	releaseHitbox(hb)
-	local w = hb:FindFirstChildOfClass("Weld")
-	local c0 = w and w:GetAttribute("CH_C0")
-	if w and c0 then w.C0 = c0 end
+	releaseHitbox(hitboxOf(tool))
 end
 
 local function applyCombat(tool)
@@ -1209,6 +1237,12 @@ task.spawn(function()
 			end
 		else
 			if lockTarget and not st.hold then exitLock(false) end
+			if st.hitTp then
+				local c = char()
+				local t = c and c:FindFirstChildOfClass("Tool")
+				local hb = t and hitboxOf(t)
+				if hb then releaseHitbox(hb) end
+			end
 			task.wait(0.3)
 		end
 	end
