@@ -1,6 +1,6 @@
---[[ CoolHub // Studlands FE  build: 2026-12-10-10.3 ]]
+--[[ CoolHub // Studlands FE  build: 2026-12-10-10.6 ]]
 
-local BUILD = "2026-12-10-10.3"
+local BUILD = "2026-12-10-10.6"
 
 local P, CG, RS, Run, UIS = game:GetService("Players"), game:GetService("CoreGui"), game:GetService("ReplicatedStorage"), game:GetService("RunService"), game:GetService("UserInputService")
 local SGui, Light, Tween = game:GetService("StarterGui"), game:GetService("Lighting"), game:GetService("TweenService")
@@ -555,7 +555,7 @@ end
 --==================== Захват цели ====================
 local lockTarget, lockHits, lockHp, lockBack = nil, 0, nil, nil
 
-local function pinTo(tgt)
+local function pinTo(tgt, gap)
 	local r = hrp()
 	local part = tgt and partOf(tgt)
 	if not r or not part then return end
@@ -563,7 +563,7 @@ local function pinTo(tgt)
 	if dir.Magnitude < 0.1 then dir = Vector3.new(0, 0, -1) end
 	local py = r.Position.Y
 	if math.abs(py - part.Position.Y) > 6 then py = part.Position.Y + 2 end
-	local spot = part.Position - dir.Unit * 3
+	local spot = part.Position - dir.Unit * (gap or 3)
 	local pos = Vector3.new(spot.X, py, spot.Z)
 	r.CFrame = CFrame.new(pos, Vector3.new(part.Position.X, py, part.Position.Z))
 	r.AssemblyLinearVelocity = Vector3.zero
@@ -988,12 +988,12 @@ farmHdr2.Font = Enum.Font.GothamBold farmHdr2.TextSize = 10 farmHdr2.TextColor3 
 local bChest = btn(pgs[2], "Авто-сундуки: OFF", false)
 local bRes = btn(pgs[2], "Авто-ресурсы (по инструменту): OFF", false)
 local bFish = btn(pgs[2], "Авто-рыбалка: OFF", false)
-local bCoco = btn(pgs[2], "Авто-какосы (ножницы): OFF", false)
+local bCoco = btn(pgs[2], "Авто-кокосы (ножницы): OFF", false)
 
 bind(bChest.MouseButton1Click, function() st.autoChest = not st.autoChest tog(bChest, st.autoChest, "Авто-сундуки") end)
 bind(bRes.MouseButton1Click, function() st.autoRes = not st.autoRes tog(bRes, st.autoRes, "Авто-ресурсы (по инструменту)") end)
 bind(bFish.MouseButton1Click, function() st.autoFish = not st.autoFish tog(bFish, st.autoFish, "Авто-рыбалка") end)
-bind(bCoco.MouseButton1Click, function() st.autoCoco = not st.autoCoco tog(bCoco, st.autoCoco, "Авто-какосы (ножницы)") end)
+bind(bCoco.MouseButton1Click, function() st.autoCoco = not st.autoCoco tog(bCoco, st.autoCoco, "Авто-кокосы (ножницы)") end)
 
 local farmNote = Instance.new("TextLabel", pgs[2])
 farmNote.Size = UDim2.new(1, 0, 0, 56) farmNote.BackgroundTransparency = 1
@@ -1231,8 +1231,18 @@ task.spawn(function()
 					task.delay(12, function() badEnemy[bad] = nil end)
 					exitLock(st.autoBone)
 				else
+					local changed = lockHp and h.Health < lockHp - 0.01
 					lockHp = h.Health
-					if st.hitTp then pushHitbox(lockTarget) else pinTo(lockTarget) end
+					if st.hitTp then
+						local part = partOf(lockTarget)
+						local far = part and dist(part.Position) > 20
+						if far or lockHits == 0 or (not changed and lockHits % 12 == 0) then
+							pinTo(lockTarget, 12)
+						end
+						pushHitbox(lockTarget)
+					else
+						pinTo(lockTarget)
+					end
 					local t = meleeTool()
 					local eq = t and equipToolObj(t)
 					if eq then
@@ -1360,47 +1370,29 @@ task.spawn(function()
 end)
 
 --==================== Авто-рыбалка ====================
-local FISH_WORDS = { "fish", "fishing", "rod", "reel", "catch", "bobber", "minigame", "angler" }
-
-local function isFishName(n)
-	local s = string.lower(n)
-	for _, w in ipairs(FISH_WORDS) do
-		if string.find(s, w, 1, true) then return true end
-	end
-	return false
-end
-
--- ищем окно миниигры в любом месте PlayerGui и CoreGui
-local function findFishGui()
-	local roots = { LP:FindFirstChild("PlayerGui"), CG }
-	for _, root in ipairs(roots) do
-		if root then
-			for _, d in ipairs(root:GetDescendants()) do
-				if d:IsA("ScreenGui") then
-					if d.Enabled and isFishName(d.Name) then return d end
-				elseif d:IsA("GuiObject") and d.Visible and isFishName(d.Name) then
-					return d
-				end
-			end
-		end
-	end
-	for _, root in ipairs(roots) do
-		if root then
-			for _, d in ipairs(root:GetDescendants()) do
-				if d:IsA("ScreenGui") and d.Enabled then
-					for _, sub in ipairs(d:GetDescendants()) do
-						if sub:IsA("GuiButton") and sub.Visible and isFishName(sub.Name) then return sub end
-					end
-				end
-			end
-		end
-	end
-	return nil
-end
-
 local fishWarned = false
 local fishWater, fishWaterAt = nil, 0
-local fishCast, fishCastAt = false, 0
+local fishCast, fishCastAt = 0, 0
+local fishDone, fishCaughtAt, fishIdle = {}, 0, 0
+
+local function fishGui()
+	local pg = LP:FindFirstChild("PlayerGui")
+	local g = pg and pg:FindFirstChild("FishingGui")
+	if g and g:IsA("ScreenGui") and g.Enabled then return g end
+end
+
+local function fishPond(g)
+	local main = g and g:FindFirstChild("Main")
+	return main and main:FindFirstChild("Pond")
+end
+
+local function fishHit(b)
+	pcall(function()
+		firesignal(b.MouseButton1Click)
+		firesignal(b.MouseButton1Down)
+		firesignal(b.MouseButton1Up)
+	end)
+end
 
 local function waterSpot()
 	local best, bd = nil, math.huge
@@ -1419,28 +1411,73 @@ local function waterSpot()
 	return best, bd
 end
 
+local fishRes = RS:FindFirstChild("ClientRemotes")
+fishRes = fishRes and fishRes:FindFirstChild("UI")
+fishRes = fishRes and fishRes:FindFirstChild("FishResult")
+if fishRes then
+	fishRes.OnClientEvent:Connect(function() fishCaughtAt = os.clock() end)
+end
+
 task.spawn(function()
 	while SG.Parent do
 		if st.autoFish then
-			local gui = findFishGui()
-			if gui then
+			local g = fishGui()
+			if g then
 				fishWarned = false
-				fishCast = true
+				fishCast = 1
 				fishCastAt = os.clock()
-				if gui:IsA("GuiButton") then
-					clickBtn(gui)
+				local pond = fishPond(g)
+				local pick
+				if pond then
+					for _, f in ipairs(pond:GetChildren()) do
+						if not fishDone[f] then
+							local b = f:FindFirstChild("Button")
+							local h = b and b:FindFirstChild("Hold")
+							local n = h and h:FindFirstChild("Number")
+							local num = n and tonumber(n.Text)
+							if b and b.Visible and num and (not pick or num < pick.n) then
+								pick = { b = b, n = num, f = f }
+							end
+						end
+					end
+				end
+				if pick then
+					fishIdle = 0
+					local need = math.min(pick.n, 500)
+					for i = 1, need do
+						if not pick.f.Parent then break end
+						fishHit(pick.b)
+						if i % 25 == 0 then task.wait() end
+					end
+					for _ = 1, 6 do
+						if not pick.f.Parent then break end
+						fishHit(pick.b)
+						task.wait(0.05)
+					end
+					fishDone[pick.f] = true
+					task.wait(0.08)
 				else
-					clickAt(gui.AbsolutePosition + gui.AbsoluteSize / 2)
+					fishIdle += 1
+					if fishIdle > 25 then
+						fishIdle = 0
+						fishDone = {}
+						local rod = bestTool("rod", 1) or findTool("fishing rod") or findTool("rod")
+						if rod then
+							local eq = equipToolObj(rod)
+							if eq then pcall(function() eq:Activate() end) end
+						end
+						task.wait(0.6)
+					else
+						task.wait(0.1)
+					end
 				end
-				for _, b in ipairs(gui:GetDescendants()) do
-					if b:IsA("GuiButton") and b.Visible then clickBtn(b) end
-				end
-				task.wait(0.06)
-			elseif fishCast and os.clock() - fishCastAt < 7 then
-				-- снасть в воде, ждём поклёвку, удочку не трогаем
-				task.wait(0.2)
+			elseif fishCaughtAt > 0 and os.clock() - fishCaughtAt < 1 then
+				fishDone = {}
+				task.wait(0.12)
 			else
-				fishCast = false
+				fishIdle = 0
+				fishDone = {}
+				fishCast = 0
 				local rod = bestTool("rod", 1) or findTool("fishing rod") or findTool("rod")
 				if not rod then
 					if not fishWarned then
@@ -1449,26 +1486,28 @@ task.spawn(function()
 					end
 					task.wait(2)
 				else
-					if not fishWater or not fishWater.Parent or os.clock() - fishWaterAt > 15 then
+					if not fishWater or not fishWater.Parent or os.clock() - fishWaterAt > 20 then
 						fishWater, fishWaterAt = waterSpot()
 					end
-					if fishWater and dist(fishWater.Position) > 18 then
+					if fishWater and dist(fishWater.Position) > 30 then
 						local top = fishWater.Position.Y + fishWater.Size.Y / 2
 						tp(Vector3.new(fishWater.Position.X, top - 3, fishWater.Position.Z), nil)
-						task.wait(0.9)
+						task.wait(1.4)
 					else
 						local eq = equipToolObj(rod)
 						if eq then pcall(function() eq:Activate() end) end
-						fishCast = true
+						fishCast = 1
 						fishCastAt = os.clock()
-						task.wait(0.3)
+						task.wait(0.5)
 					end
 				end
 			end
 		else
 			fishWarned = false
 			fishWater = nil
-			fishCast = false
+			fishCast = 0
+			fishDone = {}
+			fishIdle = 0
 			task.wait(0.5)
 		end
 	end
@@ -1498,42 +1537,31 @@ end)
 task.spawn(function()
 	while SG.Parent do
 		if st.autoCoco and not st.hold then
-			local bay = workspace:FindFirstChild("ResourceSpawns") and workspace.ResourceSpawns:FindFirstChild("Coconut Bay")
-			local target, d
-			if bay then
-				for _, region in ipairs(bay:GetChildren()) do
-					local cur = region:FindFirstChild("CurrentResources")
-					if cur then
-						for _, inst in ipairs(cur:GetDescendants()) do
-							if inst:IsA("Model") or inst:IsA("BasePart") then
-								local part = partOf(inst)
-								if part and string.find(string.lower(inst.Name), "golden coconut", 1, true) then
-									local dd = dist(part.Position)
-									if not d or dd < d then target, d = part, dd end
-								end
-							end
-						end
-					end
-				end
-			end
-			if not target then target, d = nearestRes("coconut") end
-
+			local target, d = nearestRes("coconut")
 			if target then
 				if d and d > 12 then
 					tp(target.Position, nil)
+					task.wait(0.8)
 				elseif activateShears() then
 					cocoWarned = false
+					task.wait(0.7)
 				elseif not cocoWarned then
 					cocoWarned = true
 					notify("Нужны ножницы в рюкзаке")
+					task.wait(1)
+				else
+					task.wait(1)
 				end
-				task.wait(0.6)
 			else
-				local region = bay and bay:FindFirstChild("SpawnRegion")
+				local sp = workspace:FindFirstChild("ResourceSpawns")
+				local bay = sp and (sp:FindFirstChild("Coconut Bay") or sp:FindFirstChild("Coconuts"))
+				local region = bay and (bay:FindFirstChild("SpawnRegion") or bay:FindFirstChildWhichIsA("BasePart", true))
 				if region and region:IsA("BasePart") and dist(region.Position) > 25 then
 					tp(region.Position, nil)
+					task.wait(1.5)
+				else
+					task.wait(2)
 				end
-				task.wait(1.5)
 			end
 		else
 			task.wait(0.6)
