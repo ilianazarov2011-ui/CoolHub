@@ -1,11 +1,13 @@
--- BUILD: 2026-12-10-10.11 · studlands-dark-panel
+-- BUILD: 2026-12-10-10.13 · studlands-dark-panel
 local P, CG, RS, Run, UIS = game:GetService("Players"), game:GetService("CoreGui"), game:GetService("ReplicatedStorage"), game:GetService("RunService"), game:GetService("UserInputService")
 local SGui, Light = game:GetService("StarterGui"), game:GetService("Lighting")
 local LP = P.LocalPlayer
 
-local BUILD = "2026-12-10-10.11"
-local VIM
+local BUILD = "2026-12-10-10.13"
+local VIM, VU
 pcall(function() VIM = game:GetService("VirtualInputManager") end)
+pcall(function() VU = game:GetService("VirtualUser") end)
+if VU then pcall(function() VU:CaptureController() end) end
 
 local function addHubStat(key, val, isMax)
 	local fn = (type(getgenv) == "function" and getgenv().CoolHub_AddStat) or _G.CoolHub_AddStat
@@ -234,14 +236,6 @@ local function clickBtn(b)
 	pcall(function() firesignal(b.MouseButton1Click) end)
 	pcall(function() firesignal(b.MouseButton1Down) end)
 	pcall(function() firesignal(b.MouseButton1Up) end)
-end
-local function hardClick(b)
-	if not b or not b.Parent then return end
-	if VIM then
-		local p = b.AbsolutePosition + b.AbsoluteSize / 2
-		pcall(function() VIM:SendMouseButtonEvent(p.X, p.Y, 0, true, game, 1) end)
-		pcall(function() VIM:SendMouseButtonEvent(p.X, p.Y, 0, false, game, 1) end)
-	end
 end
 local function bp() return LP:FindFirstChild("Backpack") end
 local function findTool(pat)
@@ -513,6 +507,11 @@ end
 local FISH_TYPES = RS:FindFirstChild("WaterTypes")
 local ITEMS = RS:FindFirstChild("Items")
 local fishStatusLbl
+local fishResults = 0
+local fishMethod
+local capturedArgs
+local cfRemote
+local hookDone = false
 
 local function fstat(t)
 	if fishStatusLbl and fishStatusLbl.Parent then fishStatusLbl.Text = "рыбалка: " .. t end
@@ -561,6 +560,82 @@ local function fishButtons(fg)
 	end
 	table.sort(out, function(a, b) return a.n < b.n end)
 	return out
+end
+
+local function overHub(p)
+	local ap, asz = M.AbsolutePosition, M.AbsoluteSize
+	return p.X >= ap.X and p.X <= ap.X + asz.X and p.Y >= ap.Y and p.Y <= ap.Y + asz.Y
+end
+
+local function hookCatch()
+	if hookDone then return end
+	hookDone = true
+	local fre = RS:FindFirstChild("ClientRemotes")
+	local ch = fre and fre:FindFirstChild("Character")
+	cfRemote = ch and ch:FindFirstChild("CatchFish")
+	if not cfRemote then return end
+	local ok = pcall(function()
+		local old
+		old = hookfunction(cfRemote.FireServer, newcclosure(function(self, ...)
+			capturedArgs = { ... }
+			return old(self, ...)
+		end))
+	end)
+	if ok then log("хук CatchFish: стоит") else log("хук CatchFish: не встал") end
+end
+hookCatch()
+
+local function oneClick(b, method)
+	if not b or not b.Parent then return end
+	local p = b.AbsolutePosition + b.AbsoluteSize / 2
+	if method == "vu" then
+		if VU then pcall(function() VU:ClickButton1(p) end) end
+	elseif method == "sig" then
+		pcall(function() firesignal(b.MouseButton1Click) end)
+		pcall(function() firesignal(b.MouseButton1Down) end)
+		pcall(function() firesignal(b.MouseButton1Up) end)
+	elseif method == "sig2" then
+		pcall(function() firesignal(b.MouseButton1Click) end)
+		for _, c in ipairs(b:GetDescendants()) do
+			if c:IsA("GuiButton") then pcall(function() firesignal(c.MouseButton1Click) end) end
+		end
+	elseif method == "vim" then
+		if VIM then
+			local hide = overHub(p)
+			if hide then M.Visible = false end
+			pcall(function() VIM:SendMouseButtonEvent(p.X, p.Y, 0, true, game, 1) end)
+			pcall(function() VIM:SendMouseButtonEvent(p.X, p.Y, 0, false, game, 1) end)
+			if hide then M.Visible = true end
+		end
+	elseif method == "direct" then
+		if cfRemote and capturedArgs then pcall(function() cfRemote:FireServer(unpack(capturedArgs)) end) end
+	end
+end
+
+local function clickN(b, n, method)
+	for i = 1, n do
+		if not b.Parent then break end
+		oneClick(b, method)
+		if i % 15 == 0 then task.wait() end
+	end
+end
+
+local function calibrate(fg)
+	local list = fishButtons(fg)
+	if #list == 0 then return nil end
+	local b = list[1].b
+	for _, m in ipairs({ "sig", "sig2", "vu", "vim" }) do
+		if not b.Parent then break end
+		local before = fishResults
+		oneClick(b, m)
+		task.wait(0.3)
+		if fishResults > before then
+			log("калибровка: рабочий метод " .. m)
+			if capturedArgs then log("CatchFish получил аргументов: " .. #capturedArgs) end
+			return m
+		end
+	end
+	return nil
 end
 
 local function fishArea(name)
@@ -615,14 +690,26 @@ local function goFish(fishName)
 	goFishArea(area.Name)
 end
 
+do
+	local fre = RS:FindFirstChild("ClientRemotes")
+	local uif = fre and fre:FindFirstChild("UI")
+	local fr = uif and uif:FindFirstChild("FishResult")
+	if fr then
+		bind(fr.OnClientEvent, function(v)
+			fishResults += 1
+			log("FishResult: " .. tostring(v) .. " (#" .. fishResults .. ")")
+		end)
+	end
+end
+
 task.spawn(function()
-	local empty, bgWas, dumped = 0, false, false
+	local empty, bgWas, lastCal, calFails = 0, false, 0, 0
 	while SG.Parent do
 		task.wait(0.1)
 		if not st.autoFish then
 			bgWas = false
 			empty = 0
-			dumped = false
+			calFails = 0
 			fstat("выкл")
 			task.wait(0.4)
 			continue
@@ -638,46 +725,48 @@ task.spawn(function()
 		if bg and bg.Visible and not bgWas then clickBtn(bg) end
 		bgWas = bg and bg.Visible or false
 		local list = fishButtons(fg)
-		fstat("окно есть, рыб: " .. #list)
-		if #list == 0 then
-			empty += 1
-			if empty == 5 then fstat("рыб нет — жму Skip") end
-			if empty > 6 then
-				local sk = fg:FindFirstChild("Skip")
-				if st.autoReel and sk and sk.Visible then clickBtn(sk) end
-			end
-			if empty == 12 and not dumped then
-				dumped = true
-				log("в окне " .. fg:GetFullName() .. " нет распознанных рыб")
-				local c = 0
-				for _, d in ipairs(fg:GetDescendants()) do
-					if d:IsA("GuiButton") or d:IsA("TextLabel") then
-						c += 1
-						if c <= 30 then log("  " .. d.ClassName .. " " .. d.Name) end
-					end
+		fstat("рыб: " .. #list .. " | сервер: " .. fishResults .. " | метод: " .. tostring(fishMethod or "?"))
+
+		if not fishMethod and #list > 0 and os.clock() - lastCal > 2 then
+			lastCal = os.clock()
+			fstat("калибровка...")
+			local m = calibrate(fg)
+			if m then
+				fishMethod = m
+				calFails = 0
+			else
+				calFails += 1
+				if calFails >= 3 then
+					log("калибровка не нашла способ — клик не доходит до рыбы")
+					calFails = 0
 				end
 			end
 			task.wait(0.2)
 			continue
 		end
-		empty = 0
-		local pick = list[1]
-		fstat("клик " .. pick.b.Name .. " x" .. pick.n)
-		for i = 1, pick.n do
-			if not pick.b.Parent or not st.autoFish then break end
-			pcall(function() firesignal(pick.b.MouseButton1Click) end)
-			if i % 15 == 0 then task.wait() end
+
+		if #list == 0 then
+			empty += 1
+			if empty > 6 then
+				local sk = fg:FindFirstChild("Skip")
+				if st.autoReel and sk and sk.Visible then clickBtn(sk) end
+			end
+			task.wait(0.2)
+			continue
 		end
-		local t0 = os.clock()
-		while pick.b.Parent and os.clock() - t0 < 0.45 do task.wait() end
-		if pick.b.Parent then
-			fstat("не ушла — жёсткий клик")
-			for _ = 1, 3 do
-				hardClick(pick.b)
-				task.wait(0.05)
+		empty = 0
+		if fishMethod then
+			local pick = list[1]
+			fstat("метод " .. fishMethod .. ": " .. pick.b.Name .. " x" .. pick.n)
+			clickN(pick.b, pick.n, fishMethod)
+			local t0 = os.clock()
+			while pick.b.Parent and os.clock() - t0 < 0.4 do task.wait() end
+			if pick.b.Parent then
+				fstat("не ушла, перекалибровка")
+				fishMethod = nil
 			end
 		end
-		task.wait(0.04)
+		task.wait(0.05)
 	end
 end)
 
@@ -1050,6 +1139,19 @@ end
 toggle(pgs[2], "Только сундуки", "chestOnly")
 toggle(pgs[2], "Авто-еда", "autoEat")
 stepper(pgs[2], "Порог HP, %", "eatAt", 10, 90, 5)
+local bRecal = btn(pgs[2], "Сбросить метод (перекалибровка)", false)
+bind(bRecal.MouseButton1Click, function()
+	fishMethod = nil
+	log("метод сброшен")
+end)
+local bArgs = btn(pgs[2], "Что шлёт CatchFish", false)
+bind(bArgs.MouseButton1Click, function()
+	if not capturedArgs then log("пока ничего не поймано") return end
+	log("аргументов: " .. #capturedArgs)
+	for i, v in ipairs(capturedArgs) do
+		log("  " .. i .. ": " .. typeof(v) .. " = " .. tostring(v))
+	end
+end)
 local bProbe = btn(pgs[2], "Пробник окна рыбалки", false)
 bind(bProbe.MouseButton1Click, function()
 	local fg = fishRoot()
