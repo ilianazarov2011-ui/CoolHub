@@ -1,9 +1,9 @@
--- BUILD: 2026-12-10-1.7 · coolhub-freaks
+-- BUILD: 2026-12-10-1.8 · coolhub-freaks
 local P, CG, RS, Run, UIS, Tween = game:GetService("Players"), game:GetService("CoreGui"), game:GetService("ReplicatedStorage"), game:GetService("RunService"), game:GetService("UserInputService"), game:GetService("TweenService")
 local SGui, Light = game:GetService("StarterGui"), game:GetService("Lighting")
 local LP = P.LocalPlayer
 
-local BUILD = "1.7"
+local BUILD = "1.8"
 local function log(t) print("[CoolHub] " .. tostring(t)) end
 local function notify(t)
 	pcall(function() SGui:SetCore("SendNotification", { Title = "Freaks", Text = tostring(t), Duration = 3 }) end)
@@ -202,7 +202,8 @@ local function tp(pos)
 end
 local function fire(remote, ...)
 	if not remote then return false end
-	return pcall(function() remote:FireServer(...) end)
+	local args = table.pack(...)
+	return pcall(function() remote:FireServer(table.unpack(args, 1, args.n)) end)
 end
 local function gv() return RS:FindFirstChild("Game_Values") end
 local function curLap()
