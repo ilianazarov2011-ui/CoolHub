@@ -1,6 +1,6 @@
---[[ CoolHub // Studlands FE  build: 2026-12-09-10 ]]
+--[[ CoolHub // Studlands FE  build: 2026-12-10-10.1 ]]
 
-local BUILD = "2026-12-09-10"
+local BUILD = "2026-12-10-10.1"
 
 local P, CG, RS, Run, UIS = game:GetService("Players"), game:GetService("CoreGui"), game:GetService("ReplicatedStorage"), game:GetService("RunService"), game:GetService("UserInputService")
 local SGui, Light, Tween = game:GetService("StarterGui"), game:GetService("Lighting"), game:GetService("TweenService")
@@ -184,6 +184,11 @@ end
 
 --==================== Клик по GUI ====================
 local VU = nil
+local function vu()
+	VU = VU or game:GetService("VirtualUser")
+	return VU
+end
+
 local function clickBtn(b)
 	if not b or not b.Visible then return end
 	local fired = false
@@ -195,9 +200,17 @@ local function clickBtn(b)
 	end)
 	if fired then return end
 	pcall(function()
-		VU = VU or game:GetService("VirtualUser")
-		VU:CaptureController()
-		VU:ClickButton1(b.AbsolutePosition + b.AbsoluteSize / 2)
+		local v = vu()
+		v:CaptureController()
+		v:ClickButton1(b.AbsolutePosition + b.AbsoluteSize / 2)
+	end)
+end
+
+local function clickAt(pos)
+	pcall(function()
+		local v = vu()
+		v:CaptureController()
+		v:ClickButton1(pos)
 	end)
 end
 
@@ -349,6 +362,16 @@ local function hitboxOf(tool)
 	return nil
 end
 
+local function releaseHitbox(hb)
+	if not hb then return end
+	if hb:GetAttribute("CH_Anch") ~= nil then
+		hb.Anchored = hb:GetAttribute("CH_Anch")
+		if hb:GetAttribute("CH_Coll") ~= nil then hb.CanCollide = hb:GetAttribute("CH_Coll") end
+		hb:SetAttribute("CH_Anch", nil)
+		hb:SetAttribute("CH_Coll", nil)
+	end
+end
+
 local function applyHitbox(tool)
 	local hb = hitboxOf(tool)
 	if not hb or not hb:IsA("BasePart") then return end
@@ -362,7 +385,10 @@ local function applyHitbox(tool)
 	local c0 = w and w:GetAttribute("CH_C0")
 	if not st.hitbox then
 		hb.Size = base
-		if w and c0 and not st.hitTp then w.C0 = c0 end
+		if not st.hitTp then
+			releaseHitbox(hb)
+			if w and c0 then w.C0 = c0 end
+		end
 		return
 	end
 	local s = math.clamp(st.hitboxScale, 1, 20)
@@ -374,7 +400,9 @@ end
 
 local hbWarned = false
 
--- переносит хитбокс в цель, не двигая персонажа
+-- переносит хитбокс в цель, не двигая персонажа:
+-- сварка у оружия направлена наоборот (Part0 = хитбокс), поэтому C0 тянет рукоять и руку.
+-- Анкор снимает влияние сварки, позиция пишется прямо в CFrame.
 local function pushHitbox(tgt)
 	local c = char()
 	local t = c and c:FindFirstChildOfClass("Tool")
@@ -385,19 +413,19 @@ local function pushHitbox(tgt)
 	end
 	local part = tgt and partOf(tgt)
 	if not part then return end
-	local w = hb:FindFirstChildOfClass("Weld")
-	if not w then
-		pcall(function() hb.CFrame = CFrame.new(part.Position) end)
-		return
-	end
-	local base = w.Part0
-	if not base then return end
-	w.C0 = base.CFrame:Inverse() * CFrame.new(part.Position)
+	if hb:GetAttribute("CH_Anch") == nil then hb:SetAttribute("CH_Anch", hb.Anchored) end
+	if hb:GetAttribute("CH_Coll") == nil then hb:SetAttribute("CH_Coll", hb.CanCollide) end
+	hb.CanCollide = false
+	hb.CanTouch = true
+	hb.Anchored = true
+	hb.CFrame = CFrame.new(part.Position)
 end
 
 local function resetHitboxC0(tool)
 	local hb = hitboxOf(tool)
-	local w = hb and hb:FindFirstChildOfClass("Weld")
+	if not hb then return end
+	releaseHitbox(hb)
+	local w = hb:FindFirstChildOfClass("Weld")
 	local c0 = w and w:GetAttribute("CH_C0")
 	if w and c0 then w.C0 = c0 end
 end
@@ -493,7 +521,7 @@ end
 local function exitLock(keep)
 	local back = lockBack
 	lockTarget, lockHits, lockHp, lockBack = nil, 0, nil, nil
-	if not keep and back then
+	if not keep and back and not st.hitTp then
 		local r = hrp()
 		if r then
 			r.CFrame = back
@@ -907,8 +935,8 @@ bind(bFish.MouseButton1Click, function() st.autoFish = not st.autoFish tog(bFish
 bind(bCoco.MouseButton1Click, function() st.autoCoco = not st.autoCoco tog(bCoco, st.autoCoco, "Авто-какосы (ножницы)") end)
 
 local farmNote = Instance.new("TextLabel", pgs[2])
-farmNote.Size = UDim2.new(1, 0, 0, 42) farmNote.BackgroundTransparency = 1
-farmNote.Text = "Фарм костей сам ищет Bonezo, бьёт его и возвращается. Остальные фармы работают по кнопке и не мешают бою."
+farmNote.Size = UDim2.new(1, 0, 0, 56) farmNote.BackgroundTransparency = 1
+farmNote.Text = "Фарм костей сам ищет Bonezo, бьёт его и возвращается. Остальные фармы работают по кнопке и не мешают бою. Авто-рыбалка сама подходит к воде, забрасывает удочку и добивает миниигру."
 farmNote.Font = Enum.Font.Gotham farmNote.TextSize = 9 farmNote.TextColor3 = Color3.fromRGB(150, 150, 150)
 farmNote.TextWrapped = true farmNote.TextXAlignment = Enum.TextXAlignment.Left
 
@@ -1264,36 +1292,112 @@ task.spawn(function()
 	end
 end)
 
+--==================== Авто-рыбалка ====================
+local FISH_WORDS = { "fish", "fishing", "rod", "reel", "catch", "bobber", "minigame", "angler" }
+
+local function isFishName(n)
+	local s = string.lower(n)
+	for _, w in ipairs(FISH_WORDS) do
+		if string.find(s, w, 1, true) then return true end
+	end
+	return false
+end
+
+-- ищем окно миниигры в любом месте PlayerGui и CoreGui
+local function findFishGui()
+	local roots = { LP:FindFirstChild("PlayerGui"), CG }
+	for _, root in ipairs(roots) do
+		if root then
+			for _, d in ipairs(root:GetDescendants()) do
+				if d:IsA("ScreenGui") then
+					if d.Enabled and isFishName(d.Name) then return d end
+				elseif d:IsA("GuiObject") and d.Visible and isFishName(d.Name) then
+					return d
+				end
+			end
+		end
+	end
+	for _, root in ipairs(roots) do
+		if root then
+			for _, d in ipairs(root:GetDescendants()) do
+				if d:IsA("ScreenGui") and d.Enabled then
+					for _, sub in ipairs(d:GetDescendants()) do
+						if sub:IsA("GuiButton") and sub.Visible and isFishName(sub.Name) then return sub end
+					end
+				end
+			end
+		end
+	end
+	return nil
+end
+
 local fishWarned = false
+local fishWater, fishWaterAt = nil, 0
+
+local function waterSpot()
+	local best, bd = nil, math.huge
+	local root = workspace:FindFirstChild("Areas") or workspace
+	for _, o in ipairs(root:GetDescendants()) do
+		if o:IsA("BasePart") then
+			local low = string.lower(o.Name)
+			local isW = false
+			pcall(function() isW = o.Material == Enum.Material.Water end)
+			if isW or string.find(low, "water", 1, true) or string.find(low, "ocean", 1, true) then
+				local d = dist(o.Position)
+				if d < bd then best, bd = o, d end
+			end
+		end
+	end
+	return best, bd
+end
+
 task.spawn(function()
 	while SG.Parent do
 		if st.autoFish then
-			local pg = LP:FindFirstChild("PlayerGui")
-			local fg = pg and pg:FindFirstChild("FishingGui")
-			local bg = fg and fg:FindFirstChild("Background")
-			local sk = fg and fg:FindFirstChild("Skip")
-			if bg and bg.Visible then
+			local gui = findFishGui()
+			if gui then
 				fishWarned = false
-				clickBtn(bg)
-				if sk and sk.Visible then clickBtn(sk) end
-				task.wait(0.1)
-			else
-				local rod = bestTool("rod", 1)
-				if rod then
-					fishWarned = false
-					local eq = equipToolObj(rod)
-					if eq then pcall(function() eq:Activate() end) end
-					task.wait(0.9)
+				if gui:IsA("GuiButton") then
+					clickBtn(gui)
 				else
+					clickAt(gui.AbsolutePosition + gui.AbsoluteSize / 2)
+				end
+				for _, b in ipairs(gui:GetDescendants()) do
+					if b:IsA("GuiButton") and b.Visible then clickBtn(b) end
+				end
+				task.wait(0.06)
+			else
+				local rod = bestTool("rod", 1) or findTool("fishing rod") or findTool("rod")
+				if not rod then
 					if not fishWarned then
 						fishWarned = true
 						notify("Нет удочки в рюкзаке")
 					end
 					task.wait(2)
+				else
+					if not fishWater or not fishWater.Parent or os.clock() - fishWaterAt > 15 then
+						fishWater, fishWaterAt = waterSpot()
+					end
+					if fishWater then
+						local top = fishWater.Position.Y + fishWater.Size.Y / 2
+						if dist(fishWater.Position) > 18 then
+							tp(Vector3.new(fishWater.Position.X, top - 3, fishWater.Position.Z), nil)
+							task.wait(0.9)
+						else
+							local eq = equipToolObj(rod)
+							if eq then pcall(function() eq:Activate() end) end
+							task.wait(1.1)
+						end
+					else
+						local eq = equipToolObj(rod)
+						if eq then pcall(function() eq:Activate() end) end
+						task.wait(1.1)
+					end
 				end
 			end
 		else
 			fishWarned = false
+			fishWater = nil
 			task.wait(0.5)
 		end
 	end
@@ -1369,9 +1473,9 @@ end)
 bind(LP.Idled, function()
 	if st.antiAfk then
 		pcall(function()
-			VU = VU or game:GetService("VirtualUser")
-			VU:CaptureController()
-			VU:ClickButton2(Vector2.new())
+			local v = vu()
+			v:CaptureController()
+			v:ClickButton2(Vector2.new())
 		end)
 	end
 end)
