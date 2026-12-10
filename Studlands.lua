@@ -1,6 +1,6 @@
---[[ CoolHub // Studlands FE  build: 2026-12-09-8 ]]
+--[[ CoolHub // Studlands FE  build: 2026-12-09-9 ]]
 
-local BUILD = "2026-12-09-8"
+local BUILD = "2026-12-09-9"
 
 local P, CG, RS, Run, UIS = game:GetService("Players"), game:GetService("CoreGui"), game:GetService("ReplicatedStorage"), game:GetService("RunService"), game:GetService("UserInputService")
 local SGui, Light, Tween = game:GetService("StarterGui"), game:GetService("Lighting"), game:GetService("TweenService")
@@ -156,7 +156,7 @@ local function tog(b, s, t) b.Text = t .. (s and ": ON" or ": OFF") b.Background
 
 local st = {
 	enemies = true, resources = true, chests = true, npcs = false, portals = true, players = true,
-	hitbox = false, hitboxScale = 3, noCd = false, autoSwing = false, reach = false, reachRange = 60,
+	hitbox = false, hitboxScale = 3, hitTp = false, noCd = false, autoSwing = false, reach = false, reachRange = 60,
 	autoChest = false, autoRes = false, autoFish = false, autoCoco = false, autoKill = false, autoBone = false,
 	boneGoal = 10, hold = false,
 	killFilter = {}, autoQuest = false,
@@ -339,8 +339,13 @@ local function restoreCd(tool)
 	if tool then pcall(applyCd, tool, false) end
 end
 
+local function hitboxOf(tool)
+	if not tool then return nil end
+	return tool:FindFirstChild("HitBox") or tool:FindFirstChild("Hitbox") or tool:FindFirstChild("HitboxPart")
+end
+
 local function applyHitbox(tool)
-	local hb = tool:FindFirstChild("HitBox") or tool:FindFirstChild("Hitbox") or tool:FindFirstChild("HitboxPart")
+	local hb = hitboxOf(tool)
 	if not hb or not hb:IsA("BasePart") then return end
 	if not hb:GetAttribute("CH_Base") then
 		hb:SetAttribute("CH_Base", hb.Size)
@@ -352,14 +357,38 @@ local function applyHitbox(tool)
 	local c0 = w and w:GetAttribute("CH_C0")
 	if not st.hitbox then
 		hb.Size = base
-		if w and c0 then w.C0 = c0 end
+		if w and c0 and not st.hitTp then w.C0 = c0 end
 		return
 	end
 	local s = math.clamp(st.hitboxScale, 1, 20)
 	local crossF = math.min(HIT_CAP / math.max(math.max(base.X, base.Y), 0.1), s)
 	local lenF = math.min(HIT_CAP / math.max(base.Z, 0.1), 1 + (s - 1) * 0.35)
 	hb.Size = Vector3.new(base.X * crossF, base.Y * crossF, base.Z * lenF)
-	if w and c0 then w.C0 = c0 * CFrame.new(0, 0, -(hb.Size.Z - base.Z) / 2) end
+	if w and c0 and not st.hitTp then w.C0 = c0 * CFrame.new(0, 0, -(hb.Size.Z - base.Z) / 2) end
+end
+
+-- переносит хитбокс в цель, не двигая персонажа
+local function pushHitbox(tgt)
+	local c = char()
+	local t = c and c:FindFirstChildOfClass("Tool")
+	local hb = t and hitboxOf(t)
+	local part = tgt and partOf(tgt)
+	if not hb or not part then return end
+	local w = hb:FindFirstChildOfClass("Weld")
+	if not w then
+		pcall(function() hb.CFrame = CFrame.new(part.Position) end)
+		return
+	end
+	local base = w.Part0
+	if not base then return end
+	w.C0 = base.CFrame:Inverse() * CFrame.new(part.Position)
+end
+
+local function resetHitboxC0(tool)
+	local hb = hitboxOf(tool)
+	local w = hb and hb:FindFirstChildOfClass("Weld")
+	local c0 = w and w:GetAttribute("CH_C0")
+	if w and c0 then w.C0 = c0 end
 end
 
 local function applyCombat(tool)
@@ -439,7 +468,7 @@ local function enterLock(tgt)
 	if not r then return end
 	lockBack = r.CFrame
 	lockTarget, lockHits, lockHp = tgt, 0, nil
-	pinTo(tgt)
+	if not st.hitTp then pinTo(tgt) end
 end
 
 local function exitLock(keep)
@@ -867,6 +896,7 @@ farmNote.TextWrapped = true farmNote.TextXAlignment = Enum.TextXAlignment.Left
 --==================== ВКЛАДКА 3: БОЙ ====================
 local bSwing = btn(pgs[3], "Авто-удар: OFF", true)
 local bReach = btn(pgs[3], "Дальний удар: OFF", false)
+local bHitTp = btn(pgs[3], "Хитбокс в цель: OFF", false)
 local bCd = btn(pgs[3], "Убрать кулдаун: OFF", false)
 local bHit = btn(pgs[3], "Хитбокс (визуал): OFF", false)
 local bKill = btn(pgs[3], "Авто-килл: OFF", false)
@@ -908,6 +938,15 @@ end)
 
 bind(bSwing.MouseButton1Click, function() st.autoSwing = not st.autoSwing tog(bSwing, st.autoSwing, "Авто-удар") end)
 bind(bReach.MouseButton1Click, function() st.reach = not st.reach tog(bReach, st.reach, "Дальний удар") end)
+bind(bHitTp.MouseButton1Click, function()
+	st.hitTp = not st.hitTp
+	tog(bHitTp, st.hitTp, "Хитбокс в цель")
+	if not st.hitTp then
+		local c = char()
+		local t = c and c:FindFirstChildOfClass("Tool")
+		if t then resetHitboxC0(t) end
+	end
+end)
 bind(bCd.MouseButton1Click, function()
 	st.noCd = not st.noCd tog(bCd, st.noCd, "Убрать кулдаун")
 	local c = char()
@@ -1084,11 +1123,12 @@ task.spawn(function()
 					exitLock(st.autoBone)
 				else
 					lockHp = h.Health
-					pinTo(lockTarget)
+					if st.hitTp then pushHitbox(lockTarget) else pinTo(lockTarget) end
 					local t = meleeTool()
 					local eq = t and equipToolObj(t)
 					if eq then
 						pcall(applyCd, eq, true)
+						if st.hitTp then pcall(pushHitbox, lockTarget) end
 						pcall(function() eq:Activate() end)
 					end
 					lockHits += 1
@@ -1288,9 +1328,7 @@ task.spawn(function()
 					tp(target.Position, nil)
 				elseif activateShears() then
 					cocoWarned = false
-				elseif not cocoWarned then
-					cocoWarned = true
-					notify("Нужны ножницы в рюкзаке")
+				elseif not cocoCoco then
 				end
 				task.wait(0.6)
 			else
